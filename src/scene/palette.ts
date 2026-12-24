@@ -15,6 +15,12 @@ export const WAITING: Rgb = [255, 190, 92];
 export const CARRIED: Rgb = [150, 178, 203];
 /** 车上的人 */
 export const RIDING: Rgb = [236, 214, 178];
+/** 改搭其他线的人 */
+export const REROUTED: Rgb = [198, 240, 108];
+/** 人工驾驶、列车慢的路段 */
+export const SLOW: Rgb = [226, 232, 240];
+/** 没有资料的线 */
+export const UNKNOWN: Rgb = [52, 68, 90];
 /** 巴士 */
 export const BUS: Rgb = [122, 224, 190];
 /** 掉头的列车 */

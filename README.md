@@ -17,6 +17,8 @@ npm run dev
 
 打开 http://localhost:5173 。没有网络也看得到，只是少了街道和建筑。
 
+左上角选哪一场断线。也可以直接打开某一场，例如 http://localhost:5173/#2026-12-08 。
+
 ## 跑测试
 
 ```
@@ -37,7 +39,7 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `docs/FINDINGS.md` | 已证实的数字，和不能说的话 |
 | `data/` | 车站、路线、乘客、4 场断线、假设 |
 | `src/engine/` | 正式版的计算：转线、派车、积压、缺车范围 |
-| `src/story/` | 重播某一刻的数字 |
+| `src/story/` | 四场断线怎么讲：章节、公告、每一刻的数字 |
 | `src/ui/` | 派车面板和时间轴 |
 | `src/scene/` | 3D 地图、断口、人柱 |
 | `src/data/` | 读取资料 |

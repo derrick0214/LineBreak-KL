@@ -1,4 +1,5 @@
 /** 镜头：从整个 KL 飞到断口。 */
+import type { Story } from "../story/stories";
 import type { LngLat } from "./geometry";
 
 export interface Camera {
@@ -9,26 +10,32 @@ export interface Camera {
 }
 
 const CITY: Camera = { center: [101.643, 3.083], zoom: 11.62, pitch: 50, bearing: 52 };
-/** 从西边望过去：Lembah Subang 在左，Subang Jaya 在右，市中心在远处 */
-const BREAK: Camera = { center: [101.6045, 3.1025], zoom: 13.55, pitch: 54, bearing: 90 };
-/** 手机上文字占了下半边，镜头往西移，人柱就会往上 */
-const BREAK_ON_PHONE: Camera = { ...BREAK, center: [101.58, 3.099] };
 
 /** 开场时慢慢转，画面才不会死 */
 const DRIFT_PER_SECOND = 0.7;
 
-/** 面板打开时，画面往左让开几度 */
-const MAKE_ROOM = 0.0068;
+interface View {
+  t: number;
+  fly: number;
+  /** 0 = 右边的面板没开，1 = 开着 */
+  room: number;
+  /** 看转线时往后退：0 至 1 */
+  back: number;
+  width: number;
+  height: number;
+}
 
-/** room：0 = 面板没开，1 = 开着 */
-export function cameraAt(t: number, fly: number, room: number, width: number, height: number): Camera {
-  const to = width < 700 ? BREAK_ON_PHONE : BREAK;
-  const mix = (a: number, b: number) => a + (b - a) * fly;
+export function cameraAt(story: Story, { t, fly, room, back, width, height }: View): Camera {
+  const { camera: to, phoneShift, panelShift } = story;
+  const mix = (a: number, b: number, f = fly) => a + (b - a) * f;
+  const shift = (i: 0 | 1) => to.center[i] + (width < 700 ? phoneShift[i] : 0) + (width < 900 ? 0 : panelShift[i] * room);
+  // 转最短的方向
+  const turn = ((((to.bearing - CITY.bearing) % 360) + 540) % 360) - 180;
   return {
-    center: [mix(CITY.center[0], to.center[0]), mix(CITY.center[1], to.center[1]) - (width < 900 ? 0 : MAKE_ROOM * room)],
-    // 屏幕小就拉远，四根人柱都要看得到
-    zoom: mix(CITY.zoom, to.zoom) + Math.log2(Math.max(0.35, Math.min(width / 1920, height / 1080))),
+    center: [mix(CITY.center[0], shift(0)), mix(CITY.center[1], shift(1))],
+    // 屏幕小就拉远，所有人柱都要看得到
+    zoom: mix(CITY.zoom, to.zoom) - back + Math.log2(Math.max(0.35, Math.min(width / 1920, height / 1080))),
     pitch: mix(CITY.pitch, to.pitch),
-    bearing: mix(CITY.bearing + Math.min(t, 15) * DRIFT_PER_SECOND, to.bearing),
+    bearing: mix(CITY.bearing + Math.min(t, 15) * DRIFT_PER_SECOND, CITY.bearing + turn),
   };
 }

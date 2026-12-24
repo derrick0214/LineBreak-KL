@@ -1,8 +1,16 @@
 import { type CSSProperties, useEffect } from "react";
-import { CHAPTERS, DURATION } from "../story/timeline";
+import { type Chapter, durationOf } from "../story/timeline";
 import type { Player } from "./usePlayer";
 
-export function Timeline({ player: { t, playing, seek, toggle }, chapter }: { player: Player; chapter: number }) {
+interface Props {
+  player: Player;
+  chapters: readonly Chapter[];
+  /** 现在第几章 */
+  index: number;
+}
+
+export function Timeline({ player: { t, playing, seek, toggle }, chapters, index }: Props) {
+  const duration = durationOf(chapters);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || e.target instanceof HTMLButtonElement) return;
@@ -24,21 +32,21 @@ export function Timeline({ player: { t, playing, seek, toggle }, chapter }: { pl
         <input
           type="range"
           min={0}
-          max={DURATION}
+          max={duration}
           step={0.1}
           value={t}
           onChange={(e) => seek(e.currentTarget.valueAsNumber)}
           aria-label="时间轴"
-          aria-valuetext={`第 ${Math.floor(t)} 秒，${CHAPTERS[chapter]!.title}`}
-          style={{ "--done": `${(100 * t) / DURATION}%` } as CSSProperties}
+          aria-valuetext={`第 ${Math.floor(t)} 秒，${chapters[index]!.title}`}
+          style={{ "--done": `${(100 * t) / duration}%` } as CSSProperties}
         />
         <div className="chapters">
-          {CHAPTERS.map((c, i) => (
+          {chapters.map((c, i) => (
             <button
               key={c.title}
               type="button"
               style={{ flexGrow: c.end - c.start }}
-              aria-current={i === chapter ? "step" : undefined}
+              aria-current={i === index ? "step" : undefined}
               onClick={() => seek(c.start)}
             >
               {c.title}

@@ -3,14 +3,16 @@ import type { Layer } from "@deck.gl/core";
 import { ColumnLayer, PathLayer, PointCloudLayer, ScatterplotLayer } from "@deck.gl/layers";
 import { type Network, trackKey } from "../engine/network";
 import type { Plan } from "../engine/plan";
-import { type Nov26, type Peak, START_HOUR } from "../story/nov26";
-import { type Frame, pillarAt, stepAt, waitingAt } from "../story/timeline";
+import type { Day, Peak } from "../story/incident";
+import { runTimes } from "../story/moment";
+import type { Status } from "../story/notices";
+import { clamp01, type Frame, pillarAt, SETTLE, stepAt, waitingAt } from "../story/timeline";
 import { busesOn, type BusSpot } from "./buses";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
-import { BREAK, BUS, CARRIED, dimmed, type Rgb, RIDING, TRAIN, VOID, WAITING } from "./palette";
-import { METRES_PER_PERSON, PEOPLE_PER_DOT, Stack } from "./pillars";
-import { runAlong, shuttleTrains, turningTrains } from "./trains";
+import { BREAK, BUS, CARRIED, dimmed, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, VOID, WAITING } from "./palette";
+import { PEOPLE_PER_DOT, Stack } from "./pillars";
+import { type Run, runAlong, shuttleTrains, turningTrains } from "./trains";
 
 /** 贴在画面上的字，位置跟着镜头走 */
 export interface Anchor {
@@ -31,14 +33,18 @@ export interface Picture {
   pillars: Map<string, PillarText>;
 }
 
-/** 面板改了之后会变的东西 */
+/** 面板改了之后会变的东西，和公告说到哪里 */
 export interface Live {
   peak: Peak;
   plan: Plan;
   busCycleMin: number;
+  status: Status | null;
 }
 
-export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Nov26): (f: Frame, live: Live) => Picture {
+export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Day): (f: Frame, live: Live) => Picture {
+  const { story, shuttle } = day;
+  /** 镜头拉近时，列车、人柱、巴士都要缩小：以 11 月 26 日为 1 */
+  const scale = 2 ** (13.55 - story.camera.zoom);
   const stretches = trackStretches(net, routes);
   const stretchOf = (from: string, to: string) => {
     const key = trackKey(from, to);
@@ -46,31 +52,37 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const minutes = net.trackMinutes.get(key)!;
     return net.tracks.get(key)![0] === from ? { ...s, minutes } : { route: s.route, from: s.to, to: s.from, minutes };
   };
-  const usual = new Flow(day.usual, PEOPLE_PER_DOT, stretchOf);
-  const after = new Flow(day.aboard, PEOPLE_PER_DOT, stretchOf);
+  const [usual, after, rerouted] = [day.usual, day.aboard, day.rerouted].map((m) => new Flow(m, PEOPLE_PER_DOT, stretchOf)) as [Flow, Flow, Flow];
   const place = (platform: string): LngLat => {
     const s = net.stations.get(platform)!;
     return [s.lon, s.lat];
   };
+  /** 某个闸口在某条线上的月台，和它在路线上第几米 */
+  const platformOn = (gate: string, line: string) => net.platformsAt(gate).find((p) => net.stations.get(p)!.line === line);
+  const metresOn = (gate: string, line: string) => routes.get(line)!.path.locate(place(platformOn(gate, line)!));
 
-  // 断口在同一条线上：找出两端，断口从中间往两边变黑
-  const cut = cutSection([...day.closed].map((k) => stretches.get(k)!));
-  const { path } = cut.route;
-  const line = [...net.stations.values()].filter((s) => s.line === cut.route.line).map((s) => s.id);
-  const gap = line.filter((id) => day.mainStop.has(net.gateOf(id)));
-  const [first, last] = [line.indexOf(gap[0]!), line.indexOf(gap.at(-1)!)];
-  const sides = [line.slice(0, first + 1).reverse(), line.slice(last)].map((ids) => runAlong(net, stretches, ids));
-  const shuttles = [gap, [...gap].reverse()].map((ids) => runAlong(net, stretches, ids));
   const stops = new Map(
-    gap.map((id) => [net.gateOf(id), { at: place(id), metres: path.locate(place(id)), stack: new Stack(place(id)) }]),
+    [...day.mainStop].map(([gate, { line, to }]) => {
+      const at = place(net.platformsAt(gate)[0]!);
+      const size = { metresPerPerson: story.metresPerPerson, radius: 135 * scale, fall: 200 * scale };
+      return [gate, { at, stack: new Stack(at, size), path: routes.get(line)!.path, from: metresOn(gate, line), to: metresOn(to, line) }];
+    }),
   );
+  const cuts = cutSections([...day.closed].map((k) => stretches.get(k)!));
+  const sides = turningRuns(net, stretches, day);
+  const shuttles = shuttle ? shuttleRuns(net, stretches, shuttle.gates) : [];
+  const trainLength = 260 * scale;
+  // 开始前的列车也照一样的间隔，画面才不会空
+  const first = day.headwayMin(story.startMin);
+  const times = [...Array.from({ length: 40 }, (_, i) => -i * first), ...runTimes(story.startMin, day.headwayMin)];
+  for (let t = 60 + first; t < 60 + 40 * first; t += first) times.push(t);
 
   const base = [
     new PathLayer<Route>({
-      id: "routes",
+      id: `routes-${day.id}`,
       data: [...routes.values()],
       getPath: (r) => r.path.points as LngLat[],
-      getColor: (r) => dimmed(r.color, 0.5),
+      getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : dimmed(r.color, 0.5)),
       getWidth: 3.5,
       widthUnits: "pixels",
       capRounded: true,
@@ -85,76 +97,140 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     radiusUnits: "pixels",
     getFillColor: [112, 134, 160],
   });
+  const sectionOf = ([a, b]: readonly [string, string]): Stretch => {
+    const route = routes.get(day.lines[0]!)!;
+    const [x, y] = [route.path.locate(place(a)), route.path.locate(place(b))];
+    return { route, from: Math.min(x, y), to: Math.max(x, y) };
+  };
 
-  return (f, { peak, plan, busCycleMin }) => {
-    const half = (f.cut * (cut.to - cut.from)) / 2;
-    const middle = (cut.from + cut.to) / 2;
-    const broken = half > 0 ? [path.slice(middle - half, middle + half)] : [];
+  return (f, { peak, plan, busCycleMin, status }) => {
+    let black = f.cut > 0 ? cuts.map((c) => grow(c, f.cut)) : [];
+    let slow: LngLat[][] = [];
+    let broken = f.broken;
+    if (status && f.noticeMinute !== null) {
+      const spread = clamp01((f.noticeMinute - status.since) / SETTLE);
+      if (status.slow) slow = pieces(sectionOf(status.slow), 90 * scale, 70 * scale);
+      if (status.split) {
+        const s = sectionOf(status.split);
+        // 说法互相矛盾：画成一截断、一截通，不选哪一边
+        black = status.claims ? pieces(s, 330 * scale, 330 * scale) : [grow(s, spread)];
+        broken = status.claims ? 0.5 : spread;
+      }
+    }
+
     const carried: number[] = [];
     const waiting: number[] = [];
     const buses: BusSpot[] = [];
     const pillars = new Map<string, PillarText>();
+    const [longest] = cuts;
     const anchors: Anchor[] = [
       { key: "city", at: place("KJ15"), metres: 0 },
-      { key: "break", at: path.at(middle), metres: 0 },
+      { key: "break", at: longest!.route.path.at((longest!.from + longest!.to) / 2), metres: 0 },
     ];
     for (const p of peak.pillars) {
-      const { at, metres, stack } = stops.get(p.gate)!;
+      const { at, stack, path, from, to } = stops.get(p.gate)!;
       let height: number;
       if (f.dispatch === 0) {
-        const state = pillarAt(p, f.t, day.headwayMin, day.trainEveryMin);
+        const state = pillarAt(p, f.t, f.hourStart);
         pillars.set(p.gate, state);
-        stack.addFalling(f.t, p.people, state.carried, day.headwayMin, carried, waiting);
+        stack.addFalling(f.t, f.hourStart, p.landings, state.carried, carried, waiting);
         height = state.people;
       } else {
         height = waitingAt(plan, p.gate, f.busMinute);
         pillars.set(p.gate, { people: null, waiting: height });
         stack.addWaiting(height, waiting);
         const count = stepAt(plan, f.busMinute).buses.get(p.gate)!;
-        const to = stops.get(day.mainStop.get(p.gate)!)!.metres;
-        buses.push(...busesOn(path, metres, to, count, f.busMinute, busCycleMin));
+        buses.push(...busesOn(path, from, to, count, f.busMinute, busCycleMin, story.camera.bearing, scale));
       }
-      anchors.push({ key: p.gate, at, metres: height * METRES_PER_PERSON });
+      anchors.push({ key: p.gate, at, metres: height * story.metresPerPerson });
     }
 
     const layers: Layer[] = [
       ...base,
-      strokes("break-edge", broken, BREAK, 22),
-      strokes("break", broken, VOID, 17),
+      strokes("slow", slow, SLOW, 9, 0.85),
+      strokes("break-edge", black, BREAK, 22, 1, !status?.claims),
+      strokes("break", black, VOID, 17, 1, !status?.claims),
       stations,
     ];
     // 远看时光点小一点，路线的颜色才看得出来
     const dot = 0.8 + 0.5 * f.fly;
-    const hour = START_HOUR + Math.floor(f.busMinute / 60 - 1e-6);
-    const busy = f.dispatch > 0 ? Math.min(1, day.hourShare[Math.max(START_HOUR, hour)]! / day.hourShare[START_HOUR]!) : 1;
-    if (f.broken < 1) layers.push(cloud("riding-usual", usual.at(f.ride, 1), RIDING, 0.78 * (1 - f.broken), dot, "pixels"));
-    if (f.broken > 0) layers.push(cloud("riding-after", after.at(f.ride, busy), RIDING, 0.78 * f.broken, dot, "pixels"));
+    const startHour = Math.floor(story.startMin / 60);
+    const hour = Math.floor((story.startMin + Math.max(0, f.busMinute - 1e-6)) / 60);
+    const busy = f.dispatch > 0 ? Math.min(1, day.hourShare[hour % 24]! / day.hourShare[startHour]!) : 1;
+    const dim = 1 - 0.55 * f.reroute;
+    if (broken < 1) layers.push(cloud("riding-usual", usual.at(f.ride, 1), RIDING, 0.78 * (1 - broken), dot, "pixels"));
+    if (broken > 0) layers.push(cloud("riding-after", after.at(f.ride, busy), RIDING, 0.78 * broken * dim, dot, "pixels"));
+    if (f.reroute > 0) layers.push(cloud("rerouted", rerouted.at(f.ride, 1), REROUTED, f.reroute, 2.1, "pixels"));
     if (f.trains > 0) {
-      const turning = sides.flatMap((run) => turningTrains(run, f.minute, day.headwayMin));
-      const shuttle = shuttles.flatMap((run) => shuttleTrains(run, f.minute, day.trainEveryMin));
-      layers.push(strokes("trains", turning, TRAIN, 6, f.trains), strokes("shuttles", shuttle, CARRIED, 8, f.trains));
+      const turning = sides.flatMap((run) => turningTrains(run, f.minute, times, trainLength));
+      layers.push(strokes("trains", turning, TRAIN, 6, f.trains));
     }
-    if (f.dispatch > 0) {
-      const shuttle = shuttles.flatMap((run) => shuttleTrains(run, f.busMinute, day.trainEveryMin));
-      layers.push(strokes("shuttles", shuttle, CARRIED, 8, f.dispatch));
+    if (shuttle && (f.trains > 0 || f.dispatch > 0)) {
+      const now = f.dispatch > 0 ? f.busMinute : f.minute;
+      const moving = shuttles.flatMap((run) => shuttleTrains(run, now, shuttle.everyMin, trainLength));
+      layers.push(strokes("shuttles", moving, CARRIED, 8, Math.max(f.trains, f.dispatch)));
     }
+    const pile = f.dispatch > 0 ? 1 : f.replay * (1 - 0.6 * f.reroute);
     layers.push(
-      blocks(buses, f.dispatch), // 没有巴士时也放着，第一次出现才不会卡
-      cloud("carried", Float32Array.from(carried), CARRIED, 0.75 * f.replay, 12.5, "meters"),
-      cloud("waiting", Float32Array.from(waiting), WAITING, f.dispatch > 0 ? 1 : f.replay, 17, "meters"),
+      blocks(buses, f.dispatch, scale), // 没有巴士时也放着，第一次出现才不会卡
+      cloud("carried", Float32Array.from(carried), CARRIED, 0.75 * pile, 12.5 * scale, "meters"),
+      cloud("waiting", Float32Array.from(waiting), WAITING, pile, 17 * scale, "meters"),
     );
     return { layers, anchors, pillars };
   };
 }
 
-function cutSection(parts: readonly Stretch[]): Stretch {
-  const route = parts[0]?.route;
-  if (!route || parts.some((s) => s.route !== route)) throw new Error("断口要在同一条线上");
-  const ends = parts.flatMap((s) => [s.from, s.to]);
-  return { route, from: Math.min(...ends), to: Math.max(...ends) };
+/** 断口按线分开，每条线一段，长的在前 */
+function cutSections(parts: readonly Stretch[]): Stretch[] {
+  const byRoute = new Map<Route, number[]>();
+  for (const { route, from, to } of parts) byRoute.set(route, [...(byRoute.get(route) ?? []), from, to]);
+  return [...byRoute]
+    .map(([route, ends]) => ({ route, from: Math.min(...ends), to: Math.max(...ends) }))
+    .sort((a, b) => b.to - b.from - (a.to - a.from));
 }
 
-const strokes = (id: string, paths: LngLat[][], color: Rgb, width: number, opacity = 1) =>
+/** 从中间往两边长 */
+function grow({ route, from, to }: Stretch, done: number): LngLat[] {
+  const middle = (from + to) / 2;
+  const half = Math.max(1, (done * (to - from)) / 2);
+  return route.path.slice(middle - half, middle + half);
+}
+
+/** 一截一截：画 on 米，空 off 米 */
+function pieces({ route, from, to }: Stretch, on: number, off: number): LngLat[][] {
+  const count = Math.max(1, Math.round((to - from + off) / (on + off)));
+  const unit = (to - from + off) / count;
+  return Array.from({ length: count }, (_, i) => route.path.slice(from + i * unit, from + i * unit + unit - off));
+}
+
+/** 掉头的列车：从折返站往外，离开断口的方向 */
+function turningRuns(net: Network, stretches: ReadonlyMap<string, Stretch>, day: Day): Run[] {
+  const runs: Run[] = [];
+  const seen = new Set<string>();
+  for (const line of new Set([...day.closed].flatMap((k) => net.tracks.get(k)!.map((p) => net.stations.get(p)!.line)))) {
+    const ids = [...net.stations.values()].filter((s) => s.line === line).map((s) => s.id);
+    const cut = [...day.closed].flatMap((k) => net.tracks.get(k)!).map((p) => ids.indexOf(p)).filter((i) => i >= 0);
+    for (const gate of day.turnbacks) {
+      const i = ids.findIndex((id) => net.gateOf(id) === gate);
+      if (i < 0 || seen.has(gate)) continue; // 两条线共用的站只画一次
+      const away = i <= Math.min(...cut) ? ids.slice(0, i + 1).reverse() : i >= Math.max(...cut) ? ids.slice(i) : [];
+      if (away.length < 2) continue;
+      seen.add(gate);
+      runs.push(runAlong(net, stretches, away));
+    }
+  }
+  return runs;
+}
+
+/** 接驳列车：资料只写两端时，补上中间的站，来回各一条 */
+function shuttleRuns(net: Network, stretches: ReadonlyMap<string, Stretch>, gates: readonly string[]): Run[] {
+  const [start, end] = [net.platformsAt(gates[0]!)[0]!, net.platformsAt(gates.at(-1)!)[0]!];
+  const ids = [...net.stations.values()].filter((s) => s.line === net.stations.get(start)!.line).map((s) => s.id);
+  const between = ids.slice(ids.indexOf(start), ids.indexOf(end) + 1);
+  return [between, [...between].reverse()].map((list) => runAlong(net, stretches, list));
+}
+
+const strokes = (id: string, paths: LngLat[][], color: Rgb, width: number, opacity = 1, round = true) =>
   new PathLayer<LngLat[]>({
     id,
     data: paths,
@@ -162,12 +238,12 @@ const strokes = (id: string, paths: LngLat[][], color: Rgb, width: number, opaci
     getColor: color,
     getWidth: width,
     widthUnits: "pixels",
-    capRounded: true,
+    capRounded: round,
     jointRounded: true,
     opacity,
   });
 
-const blocks = (buses: BusSpot[], opacity: number) =>
+const blocks = (buses: BusSpot[], opacity: number, scale: number) =>
   new ColumnLayer<BusSpot>({
     id: "buses",
     data: buses,
@@ -175,9 +251,9 @@ const blocks = (buses: BusSpot[], opacity: number) =>
     getFillColor: (b) => (b.full ? BUS : [...BUS, 95]),
     material: { ambient: 0.85, diffuse: 0.35, shininess: 1, specularColor: [0, 0, 0] },
     diskResolution: 4,
-    radius: 62,
+    radius: 62 * scale,
     angle: 45,
-    getElevation: 85,
+    getElevation: 85 * scale,
     extruded: true,
     opacity,
   });

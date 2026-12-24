@@ -1,9 +1,15 @@
 /**
- * 画面某一刻的数字：每个站有多少人被放下来，路网上有多少人在车上。
+ * 放人那一小时的数字：每个站有多少人被放下来，路网上有多少人在车上。
  * 全部是模拟：平常人数 × 那个小时的比例，再走一遍 src/engine 的计算。
  */
 import { type Closure, type Network, type Split, trackKey, type Trip } from "../engine/network";
 import type { Plan } from "../engine/plan";
+
+/** 第几分钟，几个人 */
+export interface Wave {
+  minute: number;
+  people: number;
+}
 
 /** 一个站这一小时要接驳的人 */
 export interface Pillar {
@@ -16,19 +22,61 @@ export interface Pillar {
   byTrain: number;
   /** 载不走，要等巴士的 */
   waiting: number;
+  /** 每班掉头列车放下几人 */
+  landings: Wave[];
+  /** 每班接驳列车载走几人 */
+  departures: Wave[];
 }
 
-export function pillarsAt(net: Network, plan: Plan, at: number, turnbacks: readonly string[]): Pillar[] {
-  const step = plan.steps.findLast((s) => s.at <= at);
-  if (!step) throw new Error(`没有第 ${at} 分钟的资料`);
-  return [...step.demand].map(([gate, people]) => {
-    const waiting = step.need.get(gate)!;
-    const name = net.stations.get(net.platformsAt(gate)[0]!)!.name.replace("Cgc", "CGC"); // 资料里大小写不对
-    return { gate, name, turnback: turnbacks.includes(gate), people, byTrain: people - waiting, waiting };
+/**
+ * plan：没有巴士的一小时。arrivals：掉头列车几分钟到，最后一班要在第 60 分钟。
+ * departures：接驳列车几分钟开，也是最后一班在第 60 分钟；没有接驳列车就是空的。
+ */
+export function pillarsOf(
+  net: Network,
+  plan: Plan,
+  turnbacks: readonly string[],
+  arrivals: readonly number[],
+  departures: readonly number[],
+): Pillar[] {
+  const step = 60 / plan.steps.length;
+  /** 从头到第几分钟，一共几人 */
+  const upTo = (minute: number, perHour: (s: Plan["steps"][number]) => number) =>
+    plan.steps.reduce((n, s) => n + (perHour(s) * Math.min(step, Math.max(0, minute - s.at))) / 60, 0);
+  const waves = (times: readonly number[], perHour: (s: Plan["steps"][number]) => number): Wave[] =>
+    times.map((minute, i) => ({ minute, people: upTo(minute, perHour) - upTo(times[i - 1] ?? 0, perHour) }));
+  return [...plan.steps[0]!.demand.keys()].map((gate) => {
+    const all = (s: Plan["steps"][number]) => s.demand.get(gate)!;
+    const left = (s: Plan["steps"][number]) => s.need.get(gate)!;
+    const people = upTo(60, all);
+    const waiting = upTo(60, left);
+    return {
+      gate,
+      name: nameOf(net, gate),
+      turnback: turnbacks.includes(gate),
+      people,
+      byTrain: people - waiting,
+      waiting,
+      landings: waves(arrivals, all),
+      departures: waves(departures, (s) => all(s) - left(s)),
+    };
   });
 }
 
-/** 这些站占受影响 4 站进站人数的几成 */
+/** 资料里 CGC 的大小写不对 */
+export const nameOf = (net: Network, gate: string): string =>
+  net.stations.get(net.platformsAt(gate)[0]!)!.name.replace("Cgc", "CGC");
+
+/** 一小时里几分钟有一班车。班次照当时的间隔，最后一班算在第 60 分钟，人数才加得齐。 */
+export function runTimes(startMin: number, everyMin: (minute: number) => number): number[] {
+  const out: number[] = [];
+  for (let m = everyMin(startMin); m < 60 - 1e-6; m += everyMin(startMin + m)) out.push(m);
+  // 最后一班太靠近第 60 分钟就合成一班
+  if (out.length > 1 && 60 - out.at(-1)! < everyMin(startMin + 59) / 2) out.pop();
+  return [...out, 60];
+}
+
+/** 这些站占受影响各站进站人数的几成 */
 export function entryShare(trips: readonly Trip[], some: readonly string[], all: readonly string[]): number {
   let part = 0;
   let total = 0;
@@ -56,6 +104,7 @@ export function peopleOnTracks(
   const out = new Map<string, number>();
   const cutTrees = new Map<string, ReturnType<Network["tree"]>>();
   trips.forEach((trip, i) => {
+    if (trip.count === 0) return;
     let tree = net.tree(trip.from);
     if (split.kinds[i] === "reroute") {
       tree = cutTrees.get(trip.from) ?? net.tree(trip.from, closed);

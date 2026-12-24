@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { loadIncidentTrips } from "../src/data/load";
-import { loadNov26, REAL_TRIPS } from "../src/story/nov26";
+import { loadDay, REAL_TRIPS } from "../src/story/incident";
 import { metresBetween, parseRoutes, seeded, trackStretches } from "../src/scene/geometry";
-import { base, read, sum } from "./helpers";
+import { base, IDS, incident, KINDS, read, readAnswer, sum } from "./helpers";
 
 const { net } = base;
-const day = await loadNov26(base, read);
+const days = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, await loadDay(base, read, id)] as const)));
+const day = days.A!;
 const m = { ...day, ...day.peak(day.defaults) };
 const stretches = trackStretches(net, parseRoutes(await read("lines.geojson")));
 
@@ -51,6 +52,48 @@ describe("路线图", () => {
   it("同一个种子，每次的随机数一样", () => {
     const [a, b] = [seeded(26), seeded(26)];
     expect(Array.from({ length: 5 }, a)).toEqual(Array.from({ length: 5 }, b));
+  });
+});
+
+describe("四场断线", () => {
+  it("当天真实的变化，跟 reference/fair_check.json 一致", async () => {
+    const fair = await readAnswer<Record<string, Record<string, number>>>("fair_check.json");
+    for (const id of IDS) for (const kind of KINDS) expect(Math.abs(100 * days[id]!.change[kind] - fair[id]![kind]!), `${id} ${kind}`).toBeLessThanOrEqual(0.1);
+  });
+
+  it("人柱放在对的站，折返站也对", () => {
+    const at = (id: string) => days[id]!.peak(days[id]!.defaults).pillars;
+    expect(at("B").filter((p) => p.turnback).map((p) => p.gate)).toEqual(["KJ20", "KJ25"]);
+    expect(at("C").map((p) => p.gate)).toEqual(["KJ15", "KJ16"]);
+    // 从 Putra Heights 来的列车停在 SP15，但人在 SP12 等接驳
+    expect(at("D").filter((p) => p.turnback).map((p) => p.gate)).toEqual(["AG10", "AG14", "SP12"]);
+  });
+
+  it("5 月 28 日的接驳列车没有穿过断口，不能算它载人过去", () => {
+    expect(days.D!.shuttle).toMatchObject({ crosses: false });
+    for (const p of days.D!.peak(days.D!.defaults).pillars) expect(p.byTrain).toBe(0);
+  });
+
+  it("巴士数量找不到时说不知道，不当成知道是 0", () => {
+    expect(incident("C").buses.count).toBeNull();
+    expect(days.C!.knownBuses).toBeNull();
+    expect([days.A!, days.B!, days.D!].map((d) => d.knownBuses)).toEqual([6, 6, 8]);
+  });
+
+  it("没有资料的线要标出来，也不画人", () => {
+    expect([days.A!, days.B!].map((d) => d.missingLines)).toEqual([[], []]);
+    for (const d of [days.C!, days.D!]) {
+      expect(d.missingLines).toEqual(["SA"]);
+      expect([...d.usual.keys(), ...d.aboard.keys()].filter((way) => way.startsWith("SA"))).toEqual([]);
+    }
+  });
+
+  it("巴士去的站都在同一条线上", () => {
+    for (const d of Object.values(days)) {
+      for (const [gate, { line, to }] of d.mainStop) {
+        for (const g of [gate, to]) expect(net.platformsAt(g).some((p) => net.stations.get(p)!.line === line)).toBe(true);
+      }
+    }
   });
 });
 

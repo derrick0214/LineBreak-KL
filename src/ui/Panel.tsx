@@ -1,17 +1,17 @@
 import { type ReactNode, useId } from "react";
 import type { Pillar } from "../story/moment";
-import { type Dispatch, type Nov26, REAL_TRIPS, type Settings } from "../story/nov26";
+import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/incident";
 import { clockText, stepAt, waitingAt } from "../story/timeline";
 import { people, percent, shortText, span } from "./words";
 
 const MOST_BUSES = 200;
 
 interface Props {
-  day: Nov26;
+  day: Day;
   stations: readonly Pillar[];
   settings: Settings;
   dispatch: Dispatch;
-  /** 8 点后几分钟 */
+  /** 开始派车后几分钟 */
   minute: number;
   onChange: (s: Settings) => void;
   onClose: () => void;
@@ -26,7 +26,8 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   const { buses } = stepAt(plan, minute);
   const spare = here - [...buses.values()].reduce((a, b) => a + b, 0);
   const sameResult = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
-  const { limits, defaults } = day;
+  const { limits, defaults, story } = day;
+  const clock = (after: number) => clockText(story.startMin + after);
   const assumedChanged = (["busCycleMin", "busSeats", "cityShare", "trainCapacity"] as const).some((k) => s[k] !== defaults[k]);
 
   return (
@@ -38,6 +39,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
           最忙时需要 {span(plan.busesNeeded)} 辆，手上有 {owned} 辆。
           {plan.busesNeeded.min !== plan.busesNeeded.max && "少的是来回都载满，多的是只有一边载满。"}
         </p>
+        {story.warnings.map((w) => <p key={w} className="warning">{w}</p>)}
       </div>
 
       <section>
@@ -60,6 +62,9 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
             加一批晚到的
           </button>
         )}
+        <p className="note">
+          {day.knownBuses === null ? `当天有几辆：不知道，先当作 0 辆。${day.busNote}。` : `当天：${day.busNote}。`}
+        </p>
         <fieldset className="choice">
           <legend>预计还要修多久</legend>
           {[1, 2, 3].map((h) => (
@@ -72,7 +77,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
       </section>
 
       <section>
-        <h3>{clockText(stepAt(plan, minute).at)} 派去哪里</h3>
+        <h3>{clock(stepAt(plan, minute).at)} 派去哪里</h3>
         <table>
           <thead><tr><th>站</th><th>巴士</th><th>在等的人</th></tr></thead>
           <tbody>
@@ -91,7 +96,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
       <section>
         <h3>换一种派法会怎样</h3>
         <table>
-          <thead><tr><th>派法</th><th>最多时在等</th><th>{clockText(s.durationMin)} 在等</th></tr></thead>
+          <thead><tr><th>派法</th><th>最多时在等</th><th>{clock(s.durationMin)} 在等</th></tr></thead>
           <tbody>
             {rivals.map((r) => (
               <tr key={r.name}><th scope="row">{r.name}</th><td>{people(r.most)}</td><td>{people(r.atEnd)}</td></tr>
@@ -105,7 +110,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <h3>假设，不是量出来的</h3>
         <Slide label="巴士来回一趟" value={s.busCycleMin} limit={limits.busCycleMin} step={5} show={(x) => `${x} 分钟`} note={day.cycleNote} onChange={(busCycleMin) => set({ busCycleMin })} />
         <Slide label="往市中心的人" value={s.cityShare} limit={limits.cityShare} step={0.05} show={percent} note="没有资料，早上通常较多" onChange={(cityShare) => set({ cityShare })} />
-        <Slide label="接驳列车一列载" value={s.trainCapacity} limit={limits.trainCapacity} step={8} show={(x) => `${x} 人`} note="当天的车型不明" onChange={(trainCapacity) => set({ trainCapacity })} />
+        {day.shuttle?.crosses && <Slide label="接驳列车一列载" value={s.trainCapacity} limit={limits.trainCapacity} step={8} show={(x) => `${x} 人`} note="当天的车型不明" onChange={(trainCapacity) => set({ trainCapacity })} />}
         <fieldset className="choice">
           <legend>一辆巴士载</legend>
           {limits.busSeats.map((seats, i) => (
@@ -128,14 +133,31 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
 
       <section>
         <h3>当天真实的数字</h3>
+        <Real day={day} />
+      </section>
+    </aside>
+  );
+}
+
+/** 闸机真的录到的变化，不是派车方案的效果 */
+function Real({ day: { id, change } }: { day: Day }) {
+  if (id === "A") {
+    return (
+      <>
         <p>
           少了约 {people(Math.round((REAL_TRIPS.usual - REAL_TRIPS.actual) / 100) * 100)} 趟行程，约 {percent(1 - REAL_TRIPS.actual / REAL_TRIPS.usual)}。
         </p>
         <p className="note">
           平常约 {people(REAL_TRIPS.usual)} 趟用到这一段，当天 {people(REAL_TRIPS.actual)} 趟，只算 Kelana Jaya 线内。这不是派车方案的效果。
         </p>
-      </section>
-    </aside>
+      </>
+    );
+  }
+  return (
+    <>
+      <p>没路可转的行程少了 {percent(-change.bridge)}，有路可转的少了 {percent(-change.reroute)}。</p>
+      <p className="note">整天的闸机人数跟平常比，只看出事的线。这不是派车方案的效果。</p>
+    </>
   );
 }
 

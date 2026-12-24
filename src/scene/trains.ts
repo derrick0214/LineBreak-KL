@@ -3,9 +3,6 @@ import type { Network } from "../engine/network";
 import { trackKey } from "../engine/network";
 import type { LngLat, RoutePath, Stretch } from "./geometry";
 
-/** 画得比真车长，远处才看得到 */
-const TRAIN_METRES = 260;
-
 /** 一串车站：离第一站几分钟、在路线上第几米 */
 export interface Run {
   path: RoutePath;
@@ -33,32 +30,28 @@ export function runAlong(net: Network, stretches: ReadonlyMap<string, Stretch>, 
 
 export const runMinutes = (run: Run): number => run.minutes.at(-1)!;
 
-/** 离第一站几分钟的地方，画一列车 */
-function trainAt(run: Run, minute: number): LngLat[] {
+/** 离第一站几分钟的地方，画一列车。length 画得比真车长，远处才看得到。 */
+function trainAt(run: Run, minute: number, length: number): LngLat[] {
   const i = Math.max(1, run.minutes.findIndex((m) => m >= minute));
   const f = (minute - run.minutes[i - 1]!) / (run.minutes[i]! - run.minutes[i - 1]!);
   const middle = run.metres[i - 1]! + (run.metres[i]! - run.metres[i - 1]!) * f;
   // 车头不能超出终点站
   const [low, high] = [Math.min(run.metres[0]!, run.metres.at(-1)!), Math.max(run.metres[0]!, run.metres.at(-1)!)];
-  const start = Math.min(high - TRAIN_METRES, Math.max(low, middle - TRAIN_METRES / 2));
-  return run.path.slice(start, start + TRAIN_METRES);
+  const start = Math.max(low, Math.min(high - length, middle - length / 2));
+  return run.path.slice(start, Math.min(high, start + length));
 }
 
-/** 每隔几分钟有一班车到第一站，放下人，再开回去 */
-export function turningTrains(run: Run, now: number, everyMin: number): LngLat[][] {
-  const out: LngLat[][] = [];
+/** 每班车到第一站，放下人，再开回去。times：几分钟到第一站。 */
+export function turningTrains(run: Run, now: number, times: readonly number[], length: number): LngLat[][] {
   const far = runMinutes(run);
-  for (let k = Math.ceil((now - far) / everyMin); k * everyMin <= now + far; k++) {
-    out.push(trainAt(run, Math.abs(k * everyMin - now)));
-  }
-  return out;
+  return times.filter((t) => Math.abs(t - now) <= far).map((t) => trainAt(run, Math.abs(t - now), length));
 }
 
-/** 接驳列车：8 点后每隔几分钟从第一站开出 */
-export function shuttleTrains(run: Run, now: number, everyMin: number): LngLat[][] {
+/** 接驳列车：开始后每隔几分钟从第一站开出 */
+export function shuttleTrains(run: Run, now: number, everyMin: number, length: number): LngLat[][] {
   const out: LngLat[][] = [];
   for (let start = everyMin; start <= now; start += everyMin) {
-    if (now - start <= runMinutes(run)) out.push(trainAt(run, now - start));
+    if (now - start <= runMinutes(run)) out.push(trainAt(run, now - start, length));
   }
   return out;
 }

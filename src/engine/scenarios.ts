@@ -4,7 +4,16 @@ import type { PlanInput, ShuttleTrain } from "./plan";
 
 export type IncidentId = "A" | "B" | "C" | "D";
 
-/** 只列出计算用到的栏位，其余的留给画面 */
+export interface IncidentNotice {
+  time: string;
+  what: string;
+  /** slow 人工驾驶，split 两端折返，conflict 跟别的说法矛盾，restored 恢复 */
+  state?: "slow" | "split" | "conflict" | "restored";
+  confidence: "official" | "news" | "post" | "unknown";
+  note?: string;
+}
+
+/** 只列出用到的栏位 */
 export interface Incident {
   id: IncidentId;
   date: string;
@@ -14,7 +23,9 @@ export interface Incident {
   turnback: Record<string, string>;
   shuttle_train: { every_min: number; stations: string[] } | null;
   /** null = 找不到 */
-  buses: { count: number | null };
+  buses: { count: number | null; note: string };
+  timeline: IncidentNotice[];
+  sources: string[];
 }
 
 export interface Assumptions {

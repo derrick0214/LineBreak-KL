@@ -25,7 +25,13 @@ describe("11 月 26 日 8 点至 9 点", () => {
   });
 
   it("断口上不画车上的人", () => {
-    for (const key of m.closed) expect(m.aboard.has(key)).toBe(false);
+    for (const key of m.closed) {
+      const [a, b] = net.tracks.get(key)!;
+      for (const way of [`${a}>${b}`, `${b}>${a}`]) {
+        expect(m.aboard.has(way)).toBe(false);
+        expect(m.usual.get(way)).toBeGreaterThan(0);
+      }
+    }
   });
 });
 

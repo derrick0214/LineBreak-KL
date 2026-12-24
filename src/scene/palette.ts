@@ -15,6 +15,8 @@ export const WAITING: Rgb = [255, 190, 92];
 export const CARRIED: Rgb = [150, 178, 203];
 /** 车上的人 */
 export const RIDING: Rgb = [236, 214, 178];
+/** 掉头的列车 */
+export const TRAIN: Rgb = [255, 255, 255];
 /** 红色只留给断口 */
 export const BREAK: Rgb = [255, 59, 48];
 export const VOID: Rgb = [0, 0, 0];

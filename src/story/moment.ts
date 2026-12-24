@@ -40,7 +40,7 @@ export function entryShare(trips: readonly Trip[], some: readonly string[], all:
 }
 
 /**
- * 某一刻，每段轨道上有多少人坐在车里。
+ * 某一刻，每段轨道、每个方向有多少人坐在车里。key 是「月台>月台」。
  *
  * 人数 = 每小时经过的人 × 那段车程。断口上不画人。
  * 需要接驳的人，过了断口之后只算接驳列车载得走的部分（crossed，0 至 1）。
@@ -73,7 +73,8 @@ export function peopleOnTracks(
         continue;
       }
       const minutes = tree.minutes.get(p[j + 1]!)! - tree.minutes.get(p[j]!)!;
-      out.set(key, (out.get(key) ?? 0) + (perHour * minutes) / 60);
+      const way = `${p[j]}>${p[j + 1]}`;
+      out.set(way, (out.get(way) ?? 0) + (perHour * minutes) / 60);
     }
   });
   return out;

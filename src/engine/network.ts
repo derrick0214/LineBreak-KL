@@ -68,6 +68,8 @@ export class Network {
   /** 闸口 -> 月台，已排序 */
   readonly platforms = new Map<string, string[]>();
   readonly tracks = new Map<string, Pair>();
+  /** 每段轨道的车程，几分钟 */
+  readonly trackMinutes = new Map<string, number>();
   private readonly links = new Map<string, Link[]>();
   /** 没断线时的路径不会变，所以只算一次 */
   private readonly normalTrees = new Map<string, Tree>();
@@ -85,6 +87,7 @@ export class Network {
     for (const t of tracks) {
       const key = trackKey(t.from, t.to);
       this.tracks.set(key, [t.from, t.to]);
+      this.trackMinutes.set(key, t.minutes);
       this.connect(t, key);
     }
     for (const t of transfers) this.connect(t, null);

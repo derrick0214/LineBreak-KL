@@ -1,44 +1,56 @@
-/** 把这一刻的数字变成 deck.gl 图层。 */
+/** 把时间轴上的一刻变成 deck.gl 图层。 */
 import type { Layer } from "@deck.gl/core";
 import { PathLayer, PointCloudLayer, ScatterplotLayer } from "@deck.gl/layers";
-import type { Network } from "../engine/network";
+import { type Network, trackKey } from "../engine/network";
 import type { Moment } from "../story/nov26";
-import { type LngLat, offset, type Route, seeded, type Stretch } from "./geometry";
-import { BREAK, CARRIED, dimmed, type Rgb, RIDING, VOID, WAITING } from "./palette";
+import { type Frame, pillarAt, type PillarState } from "../story/timeline";
+import { Flow } from "./flow";
+import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
+import { BREAK, CARRIED, dimmed, type Rgb, RIDING, TRAIN, VOID, WAITING } from "./palette";
+import { METRES_PER_PERSON, PEOPLE_PER_DOT, PillarDots } from "./pillars";
+import { runAlong, shuttleTrains, turningTrains } from "./trains";
 
-/** 一个光点代表几人。路线上和人柱里都一样。 */
-export const PEOPLE_PER_DOT = 2;
-/** 人柱里一个人占几米高 */
-export const METRES_PER_PERSON = 0.8;
-const PILLAR_RADIUS = 135;
-const DOTS_PER_FLOOR = 24;
-
-type Point = [number, number, number];
-
-interface Dots {
-  id: string;
-  points: Point[];
-  color: Rgb;
-  alpha: number;
-  size: number;
-  units: "meters" | "pixels";
+/** 贴在画面上的字，位置跟着镜头走 */
+export interface Anchor {
+  key: string;
+  at: LngLat;
+  metres: number;
 }
 
-export function sceneLayers(net: Network, routes: ReadonlyMap<string, Route>, stretches: ReadonlyMap<string, Stretch>, m: Moment): Layer[] {
-  const broken = [...m.closed].map((key) => {
+export interface Picture {
+  layers: Layer[];
+  anchors: Anchor[];
+  pillars: Map<string, PillarState>;
+}
+
+export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, m: Moment): (f: Frame) => Picture {
+  const stretches = trackStretches(net, routes);
+  const stretchOf = (from: string, to: string) => {
+    const key = trackKey(from, to);
     const s = stretches.get(key)!;
-    return s.route.path.slice(s.from, s.to);
+    const minutes = net.trackMinutes.get(key)!;
+    return net.tracks.get(key)![0] === from ? { ...s, minutes } : { route: s.route, from: s.to, to: s.from, minutes };
+  };
+  const usual = new Flow(m.usual, PEOPLE_PER_DOT, stretchOf);
+  const after = new Flow(m.aboard, PEOPLE_PER_DOT, stretchOf);
+  const place = (platform: string): LngLat => {
+    const s = net.stations.get(platform)!;
+    return [s.lon, s.lat];
+  };
+  const pillars = m.pillars.map((p) => {
+    const at = place(net.platformsAt(p.gate)[0]!);
+    return { p, at, dots: new PillarDots(at, p.people, m.headwayMin) };
   });
-  const waiting: Point[] = [];
-  const carried: Point[] = [];
-  for (const p of m.pillars) {
-    const s = net.stations.get(net.platformsAt(p.gate)[0]!)!;
-    const dots = pillarDots([s.lon, s.lat], p.people);
-    const cut = Math.round(p.waiting / PEOPLE_PER_DOT);
-    waiting.push(...dots.slice(0, cut));
-    carried.push(...dots.slice(cut));
-  }
-  return [
+
+  // 断口在同一条线上：找出两端，断口从中间往两边变黑
+  const cut = cutSection([...m.closed].map((k) => stretches.get(k)!));
+  const line = [...net.stations.values()].filter((s) => s.line === cut.route.line).map((s) => s.id);
+  const gap = line.filter((id) => m.pillars.some((p) => p.gate === net.gateOf(id)));
+  const [first, last] = [line.indexOf(gap[0]!), line.indexOf(gap.at(-1)!)];
+  const sides = [line.slice(0, first + 1).reverse(), line.slice(last)].map((ids) => runAlong(net, stretches, ids));
+  const shuttles = [gap, [...gap].reverse()].map((ids) => runAlong(net, stretches, ids));
+
+  const base = [
     new PathLayer<Route>({
       id: "routes",
       data: [...routes.values()],
@@ -49,23 +61,64 @@ export function sceneLayers(net: Network, routes: ReadonlyMap<string, Route>, st
       capRounded: true,
       jointRounded: true,
     }),
-    line("break-edge", broken, BREAK, 22),
-    line("break", broken, VOID, 17),
-    new ScatterplotLayer({
-      id: "stations",
-      data: [...net.stations.values()],
-      getPosition: (s) => [s.lon, s.lat],
-      getRadius: 1.8,
-      radiusUnits: "pixels",
-      getFillColor: [112, 134, 160],
-    }),
-    cloud({ id: "riding", points: ridingDots(stretches, m.aboard), color: RIDING, alpha: 200, size: 1.3, units: "pixels" }),
-    cloud({ id: "carried", points: carried, color: CARRIED, alpha: 190, size: 12.5, units: "meters" }),
-    cloud({ id: "waiting", points: waiting, color: WAITING, alpha: 255, size: 17, units: "meters" }),
   ];
+  const stations = new ScatterplotLayer({
+    id: "stations",
+    data: [...net.stations.values()],
+    getPosition: (s) => [s.lon, s.lat],
+    getRadius: 1.8,
+    radiusUnits: "pixels",
+    getFillColor: [112, 134, 160],
+  });
+
+  return (f) => {
+    const half = (f.cut * (cut.to - cut.from)) / 2;
+    const middle = (cut.from + cut.to) / 2;
+    const broken = half > 0 ? [cut.route.path.slice(middle - half, middle + half)] : [];
+    const carried: number[] = [];
+    const waiting: number[] = [];
+    const states = new Map<string, PillarState>();
+    const anchors: Anchor[] = [
+      { key: "city", at: place("KJ15"), metres: 0 },
+      { key: "break", at: cut.route.path.at(middle), metres: 0 },
+    ];
+    for (const { p, at, dots } of pillars) {
+      const state = pillarAt(p, f.t, m.headwayMin, m.trainEveryMin);
+      states.set(p.gate, state);
+      dots.add(f.t, state.carried, carried, waiting);
+      anchors.push({ key: p.gate, at, metres: state.people * METRES_PER_PERSON });
+    }
+    const layers: Layer[] = [
+      ...base,
+      strokes("break-edge", broken, BREAK, 22),
+      strokes("break", broken, VOID, 17),
+      stations,
+    ];
+    // 远看时光点小一点，路线的颜色才看得出来
+    const dot = 0.8 + 0.5 * f.fly;
+    if (f.broken < 1) layers.push(cloud("riding-usual", usual.at(f.ride), RIDING, 0.78 * (1 - f.broken), dot, "pixels"));
+    if (f.broken > 0) layers.push(cloud("riding-after", after.at(f.ride), RIDING, 0.78 * f.broken, dot, "pixels"));
+    if (f.trains > 0) {
+      const turning = sides.flatMap((run) => turningTrains(run, f.minute, m.headwayMin));
+      const shuttle = shuttles.flatMap((run) => shuttleTrains(run, f.minute, m.trainEveryMin));
+      layers.push(strokes("trains", turning, TRAIN, 6, f.trains), strokes("shuttles", shuttle, CARRIED, 8, f.trains));
+    }
+    layers.push(
+      cloud("carried", Float32Array.from(carried), CARRIED, 0.75, 12.5, "meters"),
+      cloud("waiting", Float32Array.from(waiting), WAITING, 1, 17, "meters"),
+    );
+    return { layers, anchors, pillars: states };
+  };
 }
 
-const line = (id: string, paths: LngLat[][], color: Rgb, width: number) =>
+function cutSection(parts: readonly Stretch[]): Stretch {
+  const route = parts[0]?.route;
+  if (!route || parts.some((s) => s.route !== route)) throw new Error("断口要在同一条线上");
+  const ends = parts.flatMap((s) => [s.from, s.to]);
+  return { route, from: Math.min(...ends), to: Math.max(...ends) };
+}
+
+const strokes = (id: string, paths: LngLat[][], color: Rgb, width: number, opacity = 1) =>
   new PathLayer<LngLat[]>({
     id,
     data: paths,
@@ -75,42 +128,16 @@ const line = (id: string, paths: LngLat[][], color: Rgb, width: number) =>
     widthUnits: "pixels",
     capRounded: true,
     jointRounded: true,
+    opacity,
   });
 
-const cloud = ({ id, points, color, alpha, size, units }: Dots) =>
-  new PointCloudLayer<Point>({
+const cloud = (id: string, xyz: Float32Array, color: Rgb, opacity: number, size: number, sizeUnits: "meters" | "pixels") =>
+  new PointCloudLayer({
     id,
-    data: points,
-    getPosition: (p) => p,
-    getColor: [...color, alpha],
+    data: { length: xyz.length / 3, attributes: { getPosition: { value: xyz, size: 3 } } },
+    getColor: color,
     pointSize: size,
-    sizeUnits: units,
+    sizeUnits,
     material: false,
+    opacity,
   });
-
-/** 从地面一层一层往上堆，所以高度就是人数 */
-function pillarDots(centre: LngLat, people: number): Point[] {
-  const floor = DOTS_PER_FLOOR * PEOPLE_PER_DOT * METRES_PER_PERSON;
-  const random = seeded(1);
-  return Array.from({ length: Math.round(people / PEOPLE_PER_DOT) }, (_, i) => {
-    const turn = i * 2.39996; // 黄金角，点不会挤在一起
-    const r = PILLAR_RADIUS * Math.sqrt(((i % DOTS_PER_FLOOR) + 0.5) / DOTS_PER_FLOOR);
-    const [lng, lat] = offset(centre, r * Math.cos(turn), r * Math.sin(turn));
-    return [lng, lat, (i / DOTS_PER_FLOOR + 0.5 * random()) * floor];
-  });
-}
-
-function ridingDots(stretches: ReadonlyMap<string, Stretch>, aboard: ReadonlyMap<string, number>): Point[] {
-  const random = seeded(26);
-  const out: Point[] = [];
-  for (const [key, people] of aboard) {
-    const { route, from, to } = stretches.get(key)!;
-    // 不够一个光点时按机会画，总数才不会偏
-    const dots = Math.floor(people / PEOPLE_PER_DOT + random());
-    for (let i = 0; i < dots; i++) {
-      const p = route.path.at(from + (to - from) * random());
-      out.push([...offset(p, (random() - 0.5) * 60, (random() - 0.5) * 60), 0]);
-    }
-  }
-  return out;
-}

@@ -2,118 +2,120 @@ import { WebMercatorViewport } from "@deck.gl/core";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { Map as MapView, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Network } from "../engine/network";
 import type { Pillar } from "../story/moment";
 import type { Moment } from "../story/nov26";
+import type { Frame, PillarState } from "../story/timeline";
 import { basemap } from "./basemap";
-import { type LngLat, type Route, trackStretches } from "./geometry";
-import { METRES_PER_PERSON, sceneLayers } from "./layers";
+import { cameraAt } from "./camera";
+import type { Route } from "./geometry";
+import { buildScene } from "./layers";
 
 setWorkerUrl(workerUrl);
 
-/** 从西边望过去：Lembah Subang 在左，Subang Jaya 在右，市中心在远处 */
-const CAMERA = { center: [101.6045, 3.1025] as LngLat, pitch: 54, bearing: 90 };
-/** 手机上文字占了下半边，镜头往西移，人柱就会往上 */
-const PHONE_CENTER: LngLat = [101.58, 3.099];
-
-/** 屏幕小就拉远，四根人柱都要看得到 */
-const zoomFor = (width: number, height: number) => 13.55 + Math.log2(Math.max(0.35, Math.min(width / 1920, height / 1080)));
+/** 底图太慢时，几毫秒后照样开始 */
+const PATIENCE = 4000;
 
 interface Props {
   net: Network;
   routes: ReadonlyMap<string, Route>;
   moment: Moment;
+  frame: Frame;
+  onReady: () => void;
 }
 
-export function Scene({ net, routes, moment }: Props) {
+export function Scene({ net, routes, moment, frame, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const labels = useRef(new Map<string, HTMLElement>());
-  const stretches = useMemo(() => trackStretches(net, routes), [net, routes]);
-
-  /** 要贴在画面上的字：[key, 经纬度, 高度] */
-  const anchors = useMemo(() => {
-    const out: [string, LngLat, number][] = moment.pillars.map((p) => {
-      const s = net.stations.get(net.platformsAt(p.gate)[0]!)!;
-      return [p.gate, [s.lon, s.lat], p.people * METRES_PER_PERSON];
-    });
-    const middle = stretches.get([...moment.closed][1]!)!;
-    const centre = net.stations.get("KJ15")!;
-    out.push(["city", [centre.lon, centre.lat], 0]);
-    out.push(["break", middle.route.path.at((middle.from + middle.to) / 2), 0]);
-    return out;
-  }, [net, moment, stretches]);
+  const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
+  const [view, setView] = useState<{ map: MapView; overlay: MapboxOverlay }>();
+  const draw = useMemo(() => buildScene(net, routes, moment), [net, routes, moment]);
+  const picture = useMemo(() => draw(frame), [draw, frame]);
+  const camera = cameraAt(frame.t, frame.fly, size.width, size.height);
+  const firstCamera = useRef(camera);
 
   useEffect(() => {
     const map = new MapView({
       container: box.current!,
       style: basemap,
-      ...CAMERA,
-      ...(box.current!.clientWidth < 700 && { center: PHONE_CENTER }),
-      zoom: zoomFor(box.current!.clientWidth, box.current!.clientHeight),
-      maxPitch: 70,
+      ...firstCamera.current,
+      interactive: false, // 镜头由时间轴决定
       attributionControl: false, // 来源写在页脚
       canvasContextAttributes: { antialias: true },
     });
-    const overlay = new MapboxOverlay({ interleaved: false, layers: sceneLayers(net, routes, stretches, moment) });
+    const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
     map.addControl(overlay);
-    const place = () => {
-      const { lng, lat } = map.getCenter();
-      const { clientWidth: width, clientHeight: height } = map.getContainer();
-      const view = new WebMercatorViewport({
-        width, height, longitude: lng, latitude: lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing(),
-      });
-      for (const [key, [x, y], z] of anchors) {
-        const el = labels.current.get(key);
-        const [left, top] = view.project([x, y, z]);
-        if (el) el.style.transform = `translate(${left}px, ${top}px)`;
-      }
-    };
-    map.on("move", place);
     map.on("resize", () => {
-      map.setZoom(zoomFor(map.getContainer().clientWidth, map.getContainer().clientHeight));
-      place();
+      const { clientWidth: width, clientHeight: height } = map.getContainer();
+      setSize({ width, height });
     });
-    place();
-    map.once("idle", () => (box.current!.dataset.ready = "true"));
-    return () => map.remove();
-  }, [net, routes, stretches, moment, anchors]);
+    setView({ map, overlay });
+    return () => {
+      setView(undefined);
+      map.remove();
+    };
+  }, []);
 
-  const label = (key: string) => (el: HTMLElement | null) => {
-    if (el) labels.current.set(key, el);
-    else labels.current.delete(key);
-  };
+  useEffect(() => {
+    if (!view) return;
+    const timer = setTimeout(onReady, PATIENCE);
+    view.map.once("idle", onReady);
+    return () => {
+      clearTimeout(timer);
+      view.map.off("idle", onReady);
+    };
+  }, [view, onReady]);
+
+  useLayoutEffect(() => {
+    if (!view) return;
+    view.map.jumpTo(camera);
+    view.overlay.setProps({ layers: picture.layers });
+  });
+
+  const [longitude, latitude] = camera.center;
+  const screen = new WebMercatorViewport({ ...size, ...camera, longitude, latitude });
+  const spot = new Map(
+    picture.anchors.map(({ key, at, metres }) => {
+      const [x, y] = screen.project([...at, metres]);
+      return [key, { transform: `translate(${x}px, ${y}px)` }];
+    }),
+  );
   return (
     <div className="scene">
       <div ref={box} className="map" />
-      {moment.pillars.map((p) => (
-        <div key={p.gate} ref={label(p.gate)} className="anchor">
-          <PillarLabel {...p} />
-        </div>
-      ))}
-      <div ref={label("city")} className="anchor">
+      <div className="anchor" style={spot.get("city")}>
         <p className="city-label">KL Sentral</p>
       </div>
-      <div ref={label("break")} className="anchor">
+      <div className="anchor" style={{ ...spot.get("break"), opacity: frame.cut }}>
         <p className="break-label">
           这一段断了
-          <span>只有接驳列车，{moment.trainEveryMin} 分钟一班</span>
+          <span style={{ opacity: frame.trains }}>只有接驳列车，{moment.trainEveryMin} 分钟一班</span>
         </p>
       </div>
+      {moment.pillars.map((p) => {
+        const state = picture.pillars.get(p.gate)!;
+        return (
+          <div key={p.gate} className="anchor" style={{ ...spot.get(p.gate), opacity: state.people > 0 ? 1 : p.turnback ? frame.trains : 0 }}>
+            <PillarLabel pillar={p} state={state} />
+          </div>
+        );
+      })}
     </div>
   );
 }
 
-function PillarLabel({ name, turnback, people, waiting }: Pillar) {
+function PillarLabel({ pillar: { name, turnback }, state: { people, waiting } }: { pillar: Pillar; state: PillarState }) {
   const n = (x: number) => Math.round(x).toLocaleString("en-US");
   return (
     <div className={turnback ? "pillar-label turnback" : "pillar-label"}>
-      <strong>
-        {n(people)}
-        <small>人</small>
-      </strong>
+      {people > 0 && (
+        <strong>
+          {n(people)}
+          <small>人</small>
+        </strong>
+      )}
       <span className="station">{name}</span>
-      {turnback && <span className="waiting">列车载不走 {n(waiting)} 人</span>}
+      {turnback && people > 0 && <span className="waiting">还在等 {n(waiting)} 人</span>}
     </div>
   );
 }

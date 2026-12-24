@@ -69,6 +69,16 @@ export async function loadIncidentTrips(read: Read, id: IncidentId): Promise<Inc
   }));
 }
 
+/** 平常工作日，某条线某个钟头几分钟一班车 */
+export async function loadHeadway(read: Read, line: string, hour: number): Promise<number> {
+  const hours = (s: string) => toNumber(s.split(":")[0]!) + toNumber(s.split(":")[1]!) / 60;
+  const row = parseCsv(await read("headways_weekday.csv"), ["line", "start_time", "end_time", "headway_secs"]).find(
+    (r) => r.line === line && hours(r.start_time) <= hour && hour < hours(r.end_time),
+  );
+  if (!row) throw new Error(`找不到 ${line} 线 ${hour} 点的班次`);
+  return toNumber(row.headway_secs) / 60;
+}
+
 /** 只支持没有引号的 CSV。格式不对就报错，不会静静读错。 */
 export function parseCsv<K extends string>(text: string, columns: readonly K[]): Record<K, string>[] {
   const [head, ...lines] = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);

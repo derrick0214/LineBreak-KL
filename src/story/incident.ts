@@ -1,11 +1,13 @@
-/** 一场断线：路网只算一次，之后改假设值只重算派车。 */
-import { type BaseData, loadHeadway, loadIncidentTrips, type IncidentTrip, type Read } from "../data/load";
+/** 一场断线，真实的或自己点的：路网只算一次，之后改假设值只重算派车。 */
+import { type BaseData, loadHeadway, loadIncidentTrips, loadTypicalTrips, type IncidentTrip, type Read } from "../data/load";
 import { type Assign, splitByWeight } from "../engine/dispatch";
-import { type Closure, type Kind, splitTrips } from "../engine/network";
+import { boardings, type Closure, type Kind, type Network, type Split, splitTrips, type Trip } from "../engine/network";
 import { type BusBatch, makePlan, type Plan } from "../engine/plan";
-import { assumedValues, incidentClosure, type IncidentId, incidentTrain } from "../engine/scenarios";
+import { assumedValues, incidentClosure, type IncidentId } from "../engine/scenarios";
 import { entryShare, nameOf, peopleOnTracks, type Pillar, pillarsOf, runTimes } from "./moment";
 import { type Notice, readNotices } from "./notices";
+import { qualityOf, warningsFor } from "./quality";
+import { PICKING, storyForCut } from "./sandbox";
 import { STORIES, type Story } from "./stories";
 import { type Chapter, chaptersOf } from "./timeline";
 
@@ -21,6 +23,8 @@ export interface Settings {
   busSeats: number;
   cityShare: number;
   trainCapacity: number;
+  /** 接驳列车几分钟一班；null = 没有接驳列车 */
+  trainEveryMin: number | null;
 }
 
 export interface Peak {
@@ -39,14 +43,19 @@ export interface Rival {
 
 export interface Dispatch {
   plan: Plan;
-  /** 第一个是我们的方法 */
+  /** 第一个是我们的方法。没有人要接驳时是空的。 */
   rivals: Rival[];
 }
 
 type Limit = readonly [min: number, max: number];
 
+/** X = 自己点断的 */
+export type DayId = IncidentId | "X";
+
 export interface Day {
-  id: IncidentId;
+  id: DayId;
+  /** 每一场、每一段都不同，用来记住改过的数字 */
+  key: string;
   story: Story;
   chapters: Chapter[];
   notices: Notice[];
@@ -56,6 +65,8 @@ export interface Day {
   lines: string[];
   /** 列车掉头的站，照资料 */
   turnbacks: string[];
+  /** 三类行程，每天几人 */
+  totals: Record<Kind, number>;
   /** 平常这一刻，车上的人 */
   usual: Map<string, number>;
   /** 断线后，车上的人。用原本的假设算，改面板不会重算。 */
@@ -64,8 +75,8 @@ export interface Day {
   rerouted: Map<string, number>;
   /** 平常几分钟一班车，minute 从午夜算起。当天实际的班次不知道。 */
   headwayMin: (minute: number) => number;
-  /** 接驳列车。crosses = 有没有穿过断口。 */
-  shuttle: { everyMin: number; gates: string[]; crosses: boolean } | null;
+  /** 接驳列车走哪里。crosses = 有没有穿过断口。 */
+  shuttle: { gates: string[]; crosses: boolean } | null;
   hourShare: readonly number[];
   /** 折返站占受影响各站进站人数的几成 */
   entryShare: number;
@@ -78,70 +89,87 @@ export interface Day {
   limits: { busCycleMin: Limit; cityShare: Limit; trainCapacity: Limit; busSeats: Limit };
   /** 巴士来回时间的根据 */
   cycleNote: string;
-  /** 当天真实闸机比平常多或少几成。只看出事的线。 */
-  change: Record<Kind, number>;
+  /** 当天真实闸机比平常多或少几成，只看出事的线。自己点断的没有真实数字。 */
+  change: Record<Kind, number> | null;
   /** 资料里完全没有的线 */
   missingLines: string[];
+  /** 断的那条线资料齐不齐；不齐就不能说「够了」 */
+  trusted: boolean;
   peak: (s: Settings) => Peak;
   dispatch: (s: Settings) => Dispatch;
 }
 
-export async function loadDay({ net, hourShare, incidents, assumptions }: BaseData, read: Read, id: IncidentId): Promise<Day> {
-  const incident = incidents.find((i) => i.id === id);
-  if (!incident) throw new Error(`找不到断线 ${id}`);
-  const story = STORIES[id];
-  const closed = incidentClosure(net, incident);
-  const lines = [...new Set(incident.closed_edges.map(([a]) => net.stations.get(a)!.line))];
-  const [trips, headwayMin] = await Promise.all([loadIncidentTrips(read, id), loadHeadway(read, lines[0]!)]);
-  const limit = assumptions.reroute_limit_min.value;
-  const split = splitTrips(net, trips, closed, limit);
-  const notices = readNotices(net, lines[0]!, incident.timeline);
+/** makeDay 要的东西。没写在这里的都从这些算出来。 */
+interface Case {
+  id: DayId;
+  key: string;
+  story: Story;
+  trips: readonly Trip[];
+  split: Split;
+  closed: Closure;
+  lines: string[];
+  turnbacks: string[];
+  notices: Notice[];
+  sources: readonly string[];
+  headwayMin: (minute: number) => number;
+  train: { gates: string[]; everyMin: number } | null;
+  knownBuses: number | null;
+  busNote: string;
+  busCycleMin: number;
+  cycleNote: string;
+  change: Day["change"];
+  trusted: boolean;
+  /** 平常车上的人，算过了就直接用 */
+  usual?: Map<string, number>;
+}
+
+function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
+  const { story, split, closed, trips, train, headwayMin } = c;
   const gates = [...new Set(split.legs.map((l) => l.from))].sort();
-
-  const train = incident.shuttle_train;
   // 5 月 28 日的接驳列车只到断口边上，不能帮忙载人过去
-  const shuttle = train && { everyMin: train.every_min, gates: train.stations, crosses: train.stations.every((g) => gates.includes(g)) };
-  const turnbacks = Object.values(incident.turnback);
+  const shuttle = train && { gates: train.gates, crosses: train.gates.every((g) => gates.includes(g)) };
   // 折返站不在断口边上时，人还是要在断口前的最后一站等
-  const dropOffs = turnbacks.map((g) => (gates.includes(g) ? g : lastBeforeGap(net, g, gates)));
+  const dropOffs = gates.length ? c.turnbacks.map((g) => (gates.includes(g) ? g : lastBeforeGap(net, g, gates))) : [];
 
-  const assumed = assumedValues(assumptions, id);
   const defaults: Settings = {
-    buses: [{ count: incident.buses.count ?? 0, arrivesAt: 0 }],
+    buses: [{ count: c.knownBuses ?? 0, arrivesAt: 0 }],
     durationMin: story.durationMin,
-    busCycleMin: assumed.busCycleMin,
-    busSeats: assumed.busSeats,
-    cityShare: assumed.cityShare,
+    busCycleMin: c.busCycleMin,
+    busSeats: assumptions.bus_single_seats.value,
+    cityShare: assumptions.direction_share.value,
     trainCapacity: assumptions.train_capacity_range.value[0], // 车型不明，用最小的
+    trainEveryMin: train?.everyMin ?? null,
   };
 
-  const planWith = (s: Settings, startMin: number, durationMin: number, buses: BusBatch[], assign?: Assign): Plan =>
+  const planWith = (s: Settings, durationMin: number, buses: BusBatch[], assign?: Assign): Plan =>
     makePlan(net, {
-      legs: split.legs, closed, hourShare, startMin, durationMin, buses,
-      train: shuttle?.crosses ? incidentTrain(incident, s.trainCapacity) : null,
+      legs: split.legs, closed, hourShare, startMin: story.startMin, durationMin, buses,
+      train: shuttle?.crosses && s.trainEveryMin !== null ? { gates: shuttle.gates, everyMin: s.trainEveryMin, capacity: s.trainCapacity } : null,
       busSeats: s.busSeats, busCycleMin: s.busCycleMin, cityShare: s.cityShare,
-      stepMin: assumed.stepMin, minBusPerStation: assumed.minBusPerStation, countWaiting: true,
+      stepMin: assumptions.step_min.value, minBusPerStation: assumptions.min_bus_per_station.value, countWaiting: true,
       ...(assign && { assign }),
     });
 
   const arrivals = runTimes(story.startMin, headwayMin);
-  const departures = shuttle?.crosses ? runTimes(story.startMin, () => shuttle.everyMin) : [];
   const total = (list: readonly Pillar[], of: "people" | "byTrain") => list.reduce((n, p) => n + p[of], 0);
   const peak = (s: Settings): Peak => {
-    const pillars = pillarsOf(net, planWith(s, story.startMin, 60, []), dropOffs, arrivals, departures);
+    const { trainEveryMin } = s;
+    const departures = shuttle?.crosses && trainEveryMin !== null ? runTimes(story.startMin, () => trainEveryMin) : [];
+    const pillars = pillarsOf(net, planWith(s, 60, []), dropOffs, arrivals, departures);
     return { pillars, demandShare: total(pillars.filter((p) => p.turnback), "people") / total(pillars, "people") };
   };
 
   const entries = new Map(gates.map((g) => [g, trips.reduce((n, t) => n + (t.from === g ? t.count : 0), 0)]));
   const same = new Map(gates.map((g) => [g, 1]));
   const dispatch = (s: Settings): Dispatch => {
-    const run = (assign?: Assign) => planWith(s, story.startMin, s.durationMin, s.buses, assign);
+    const run = (assign?: Assign) => planWith(s, s.durationMin, s.buses, assign);
     const rival = (name: string, p: Plan): Rival => ({
       name,
       most: Math.max(...p.steps.map((x) => [...x.backlog.values()].reduce((a, b) => a + b, 0))),
       atEnd: p.backlogAtEnd,
     });
     const plan = run();
+    if (!gates.length) return { plan, rivals: [] };
     return {
       plan,
       rivals: [
@@ -158,30 +186,31 @@ export async function loadDay({ net, hourShare, incidents, assumptions }: BaseDa
   // 没有资料的线上不画人，不然像是知道
   const known = (m: Map<string, number>) =>
     new Map([...m].filter(([way]) => !missingLines.includes(net.stations.get(way.split(">")[0]!)!.line)));
-  const open: Closure = new Set();
   const share = hourShare[Math.floor(story.startMin / 60)]!;
   const usualPeak = peak(defaults).pillars;
-  const crossed = total(usualPeak, "byTrain") / total(usualPeak, "people");
+  const crossed = usualPeak.length ? total(usualPeak, "byTrain") / total(usualPeak, "people") : 0;
   const onlyRerouted = trips.map((t, i) => (split.kinds[i] === "reroute" ? t : { ...t, count: 0 }));
   return {
-    id,
+    id: c.id,
+    key: c.key,
     story,
-    chapters: chaptersOf(story.chapters, notices),
-    notices,
-    sources: incident.sources,
+    chapters: chaptersOf(story.chapters, c.notices),
+    notices: c.notices,
+    sources: c.sources,
     closed,
-    lines,
-    turnbacks,
-    usual: known(peopleOnTracks(net, trips, splitTrips(net, trips, open, limit), open, share, 1)),
-    aboard: known(peopleOnTracks(net, trips, split, closed, share, crossed)),
-    rerouted: known(peopleOnTracks(net, onlyRerouted, split, closed, share, 0)),
+    lines: c.lines,
+    turnbacks: c.turnbacks,
+    totals: split.totals,
+    usual: c.usual ?? known(usualFlow(net, trips, share)),
+    aboard: closed.size ? known(peopleOnTracks(net, trips, split, closed, share, crossed)) : new Map(),
+    rerouted: closed.size ? known(peopleOnTracks(net, onlyRerouted, split, closed, share, 0)) : new Map(),
     headwayMin,
     shuttle,
     hourShare,
     entryShare: entryShare(trips, dropOffs, gates),
     mainStop: new Map(gates.map((g) => [g, mainStop(net, split.legs, g)])),
-    knownBuses: incident.buses.count,
-    busNote: incident.buses.note,
+    knownBuses: c.knownBuses,
+    busNote: c.busNote,
     defaults,
     limits: {
       busCycleMin: assumptions.bus_cycle_min.range,
@@ -189,12 +218,121 @@ export async function loadDay({ net, hourShare, incidents, assumptions }: BaseDa
       trainCapacity: assumptions.train_capacity_range.value,
       busSeats: [assumptions.bus_single_seats.value, assumptions.bus_double_seats.value],
     },
-    cycleNote: assumptions.bus_cycle_min.by_incident[id].why,
-    change: realChange(trips, split.kinds, lines),
+    cycleNote: c.cycleNote,
+    change: c.change,
+    trusted: c.trusted,
     missingLines,
     peak,
     dispatch,
   };
+}
+
+/** 没有断线时，每段轨道上的人 */
+function usualFlow(net: Network, trips: readonly Trip[], share: number): Map<string, number> {
+  const open: Closure = new Set();
+  const all: Split = { kinds: trips.map(() => "ok"), legs: [], totals: { ok: 0, reroute: 0, bridge: 0 } };
+  return peopleOnTracks(net, trips, all, open, share, 1);
+}
+
+/** 真实的四场断线 */
+export async function loadDay(base: BaseData, read: Read, id: IncidentId): Promise<Day> {
+  const { net, incidents, assumptions } = base;
+  const incident = incidents.find((i) => i.id === id);
+  if (!incident) throw new Error(`找不到断线 ${id}`);
+  const closed = incidentClosure(net, incident);
+  const lines = [...new Set(incident.closed_edges.map(([a]) => net.stations.get(a)!.line))];
+  const [trips, headwayMin] = await Promise.all([loadIncidentTrips(read, id), loadHeadway(read, lines[0]!)]);
+  const split = splitTrips(net, trips, closed, assumptions.reroute_limit_min.value);
+  const train = incident.shuttle_train;
+  return makeDay(base, {
+    id,
+    key: id,
+    story: STORIES[id],
+    trips,
+    split,
+    closed,
+    lines,
+    turnbacks: Object.values(incident.turnback),
+    notices: readNotices(net, lines[0]!, incident.timeline),
+    sources: incident.sources,
+    headwayMin,
+    train: train && { gates: train.stations, everyMin: train.every_min },
+    knownBuses: incident.buses.count,
+    busNote: incident.buses.note,
+    busCycleMin: assumedValues(assumptions, id).busCycleMin,
+    cycleNote: assumptions.bus_cycle_min.by_incident[id].why,
+    change: realChange(trips, split.kinds, lines),
+    trusted: true,
+  });
+}
+
+/** 自己点断：平常工作日的早上 8 点，任何一段轨道 */
+export interface Sandbox {
+  /** 还没点断时的画面 */
+  whole: Day;
+  /** track：trackKey */
+  cut: (track: string) => Promise<Day>;
+  /** 每条线的资料有什么问题；没问题就是空的 */
+  warnings: ReadonlyMap<string, string[]>;
+}
+
+/** 自己点断时，接驳列车预设几分钟一班：跟 11 月 26 日一样 */
+const SANDBOX_TRAIN_MIN = 12;
+
+export async function loadSandbox(base: BaseData, read: Read, lineNames: ReadonlyMap<string, string>): Promise<Sandbox> {
+  const { net, hourShare, assumptions } = base;
+  const trips = await loadTypicalTrips(read);
+  const usual = usualFlow(net, trips, hourShare[Math.floor(PICKING.startMin / 60)]!);
+  const warnings = new Map([...qualityOf(net, trips)].map(([line, q]) => [line, warningsFor(lineNames.get(line) ?? line, q)]));
+  const common = {
+    id: "X" as const,
+    trips,
+    usual,
+    notices: [],
+    sources: [],
+    knownBuses: null,
+    busNote: "",
+    // 没查过车程的断线都用同一个假设
+    busCycleMin: assumptions.bus_cycle_min.by_incident.A.value,
+    cycleNote: "这一段没查过车程，纯假设",
+    change: null,
+    trusted: true,
+  };
+  const whole = makeDay(base, {
+    ...common,
+    key: "X",
+    story: PICKING,
+    split: { kinds: trips.map(() => "ok"), legs: [], totals: { ok: 0, reroute: 0, bridge: 0 } },
+    closed: new Set(),
+    lines: [],
+    turnbacks: [],
+    headwayMin: () => 60,
+    train: null,
+  });
+
+  const cut = async (track: string): Promise<Day> => {
+    const pair = net.tracks.get(track);
+    if (!pair) throw new Error(`没有这一段轨道：${track}`);
+    const line = net.stations.get(pair[0])!.line;
+    const headwayMin = await loadHeadway(read, line);
+    const closed = net.close([pair]);
+    const split = splitTrips(net, trips, closed, assumptions.reroute_limit_min.value);
+    const ends = pair.map((p) => net.gateOf(p)) as [string, string];
+    // 最高的人柱大约几人，用来决定画多高
+    const tallest = Math.max(0, ...boardings(split.legs).values()) * hourShare[Math.floor(PICKING.startMin / 60)]!;
+    return makeDay(base, {
+      ...common, split, closed, headwayMin,
+      key: `X ${track}`,
+      story: storyForCut(net, pair, split.totals, warnings.get(line)!, tallest),
+      lines: [line],
+      turnbacks: ends,
+      trusted: warnings.get(line)!.length === 0,
+      train: { gates: ends, everyMin: SANDBOX_TRAIN_MIN },
+    });
+  };
+  // 点选时没有时间轴，光点一直走
+  const chapters: Chapter[] = [{ kind: "usual", title: PICKING.usual.title, start: 0, end: 3600 }];
+  return { whole: { ...whole, chapters }, cut, warnings };
 }
 
 /** 跟 reference/fair_check.py 一样：只看出事的线，不算代替出来的平常值 */
@@ -211,12 +349,12 @@ function realChange(trips: readonly IncidentTrip[], kinds: readonly Kind[], line
 }
 
 /** 从折返站往断口走，第一个要等接驳的站 */
-function lastBeforeGap(net: BaseData["net"], from: string, gates: readonly string[]): string {
+function lastBeforeGap(net: Network, from: string, gates: readonly string[]): string {
   const tree = net.tree(from);
   return gates.reduce((a, b) => (net.path(tree, b).minutes < net.path(tree, a).minutes ? b : a));
 }
 
-function mainStop(net: BaseData["net"], legs: readonly { from: string; to: string; count: number }[], gate: string) {
+function mainStop(net: Network, legs: readonly { from: string; to: string; count: number }[], gate: string) {
   const linesAt = (g: string) => net.platformsAt(g).map((p) => net.stations.get(p)!.line);
   const reachable = legs
     .filter((l) => l.from === gate)

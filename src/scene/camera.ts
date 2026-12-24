@@ -23,19 +23,23 @@ interface View {
   back: number;
   width: number;
   height: number;
+  /** 从哪里飞过来；不填就是从整个 KL */
+  from?: Camera | undefined;
 }
 
-export function cameraAt(story: Story, { t, fly, room, back, width, height }: View): Camera {
+export function cameraAt(story: Story, { t, fly, room, back, width, height, from }: View): Camera {
   const { camera: to, phoneShift, panelShift } = story;
-  const mix = (a: number, b: number, f = fly) => a + (b - a) * f;
+  // 屏幕小就拉远，所有人柱都要看得到
+  const fit = Math.log2(Math.max(0.35, Math.min(width / 1920, height / 1080)));
+  const start = from ?? { ...CITY, zoom: CITY.zoom + fit, bearing: CITY.bearing + Math.min(t, 15) * DRIFT_PER_SECOND };
+  const mix = (a: number, b: number) => a + (b - a) * fly;
   const shift = (i: 0 | 1) => to.center[i] + (width < 700 ? phoneShift[i] : 0) + (width < 900 ? 0 : panelShift[i] * room);
   // 转最短的方向
-  const turn = ((((to.bearing - CITY.bearing) % 360) + 540) % 360) - 180;
+  const turn = ((((to.bearing - start.bearing) % 360) + 540) % 360) - 180;
   return {
-    center: [mix(CITY.center[0], shift(0)), mix(CITY.center[1], shift(1))],
-    // 屏幕小就拉远，所有人柱都要看得到
-    zoom: mix(CITY.zoom, to.zoom) - back + Math.log2(Math.max(0.35, Math.min(width / 1920, height / 1080))),
-    pitch: mix(CITY.pitch, to.pitch),
-    bearing: mix(CITY.bearing + Math.min(t, 15) * DRIFT_PER_SECOND, CITY.bearing + turn),
+    center: [mix(start.center[0], shift(0)), mix(start.center[1], shift(1))],
+    zoom: mix(start.zoom, to.zoom + fit) - back,
+    pitch: mix(start.pitch, to.pitch),
+    bearing: start.bearing + turn * fly,
   };
 }

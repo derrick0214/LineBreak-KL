@@ -93,35 +93,35 @@ export function frameAt(second: number, chapters: readonly Chapter[], notices: r
   const bulletin = find("notices");
   const down = find("setdown");
   const reroute = find("reroute");
-  const buses = find("dispatch")!;
-  const zoom = (cut ?? bulletin)!;
+  const buses = find("dispatch");
+  const zoom = cut ?? bulletin;
+  const busesAt = buses?.start ?? Infinity;
   const hourStart = down?.start ?? Infinity;
-  const busStart = buses.start + BUSES_IN;
-  const busEnd = buses.end - BUSES_HOLD;
+  const busStart = busesAt + BUSES_IN;
+  const busEnd = buses ? buses.end - BUSES_HOLD : Infinity;
   const afterHour = down ? (reroute ?? buses) : null;
 
   // 时钟停住时，车上的人也停住
   const stops: [number, number][] = [
     ...(down ? [[hourStart + HOUR_SECONDS, down.end] as [number, number]] : []),
-    [buses.start, busStart],
-    [busEnd, buses.end],
+    ...(buses ? ([[busesAt, busStart], [busEnd, buses.end]] as [number, number][]) : []),
   ];
   const still = stops.reduce((n, [a, b]) => n + Math.min(b - a, Math.max(0, t - a)), 0);
   return {
     t,
     index,
     kind: chapters[index]!.kind,
-    fly: ease(between(t, zoom.start, zoom.start + 5)),
-    cut: cut ? ease(between(t, cut.start + 4, cut.start + 6)) : t >= buses.start ? 1 : 0,
-    broken: cut ? between(t, cut.start + 4, cut.start + 5.5) : t >= buses.start ? 1 : 0,
+    fly: zoom ? ease(between(t, zoom.start, zoom.start + 5)) : 0,
+    cut: cut ? ease(between(t, cut.start + 4, cut.start + 6)) : t >= busesAt ? 1 : 0,
+    broken: cut ? between(t, cut.start + 4, cut.start + 5.5) : t >= busesAt ? 1 : 0,
     trains: cut && afterHour ? between(t, cut.start + 7.5, cut.start + 9) * (1 - between(t, afterHour.start, afterHour.start + 1)) : 0,
     minute: down ? Math.min(60, (t - hourStart) * MINUTES_PER_SECOND) : -Infinity,
     hourStart,
     ride: (t - still) * MINUTES_PER_SECOND,
-    replay: down ? 1 - between(t, buses.start, buses.start + 1) : 0,
-    reroute: reroute ? between(t, reroute.start, reroute.start + 2) * (1 - between(t, reroute.end - 1, reroute.end)) : 0,
-    dispatch: between(t, buses.start + 1, busStart),
-    busMinute: between(t, busStart, busEnd) * durationMin,
+    replay: down ? 1 - (buses ? between(t, busesAt, busesAt + 1) : 0) : 0,
+    reroute: reroute ? between(t, reroute.start, reroute.start + 2) * (1 - (buses ? between(t, reroute.end - 1, reroute.end) : 0)) : 0,
+    dispatch: buses ? between(t, busesAt + 1, busStart) : 0,
+    busMinute: buses ? between(t, busStart, busEnd) * durationMin : 0,
     noticeMinute: bulletin && t >= bulletin.start && t < bulletin.end ? noticeClock(t - bulletin.start, notices) : null,
   };
 }

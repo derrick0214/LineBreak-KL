@@ -1,4 +1,4 @@
-/** 四场断线各自怎么讲：章节、文字、镜头。数字都从资料算，不写在这里。 */
+/** 每场断线怎么讲：章节、文字、镜头。数字都从资料算，不写在这里。 */
 import type { IncidentId } from "../engine/scenarios";
 import type { ChapterKind } from "./timeline";
 
@@ -18,6 +18,8 @@ export interface Story {
   ifSent: string;
   /** 一定要让人看到的提醒 */
   warnings: readonly string[];
+  /** 断口本身有争议，派车是假设它一直断着 */
+  disputed?: true;
   camera: { center: [number, number]; zoom: number; pitch: number; bearing: number };
   /** 手机上镜头往后退几度，人柱才不会被文字盖住 */
   phoneShift: [number, number];
@@ -65,6 +67,7 @@ export const STORIES: Record<IncidentId, Story> = {
     durationMin: 180,
     broken: { title: "12 月 8 日，信号故障", lines: ["", ""] },
     ifSent: "假设从 10:20 起一直断着，马上派出",
+    disputed: true,
     warnings: ["11:06 的声明说 10:00 已经恢复。如果那是真的，就不用派这些车。这里照折返公告算。"],
     // 从南边望过去：Lembah Subang 在左，Taman Jaya 在右
     camera: { center: [101.6195, 3.1105], zoom: 13, pitch: 54, bearing: 8 },

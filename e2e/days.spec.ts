@@ -71,7 +71,7 @@ test("换一场就从头播，改过的数字还在", async ({ page }) => {
   await goTo(page, "60");
   const count = page.getByRole("spinbutton", { name: "现在几辆" });
   await count.fill("36");
-  await page.getByRole("navigation", { name: "四场真实断线" }).getByRole("button", { name: "11 月 26 日" }).click();
+  await page.getByRole("navigation", { name: "选哪一场断线" }).getByRole("button", { name: "11 月 26 日" }).click();
   await expect(heading(page)).toHaveText("平常的星期四");
   expect(page.url()).toContain("#2026-11-26");
   await page.getByRole("navigation").getByRole("button", { name: "12 月 8 日" }).click();

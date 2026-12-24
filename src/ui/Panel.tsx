@@ -15,9 +15,14 @@ interface Props {
   minute: number;
   onChange: (s: Settings) => void;
   onClose: () => void;
+  /** 放在最上面，例如选哪一段 */
+  children?: ReactNode;
 }
 
-export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, minute, onChange, onClose }: Props) {
+/** 自己点断时，接驳列车可以选几分钟一班：11 月 26 日是 12，5 月 12 日是 6 */
+const TRAIN_CHOICES = [null, 12, 6];
+
+export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, minute, onChange, onClose, children }: Props) {
   const set = (change: Partial<Settings>) => onChange({ ...s, ...change });
   const setBatch = (i: number, change: Partial<Settings["buses"][number]>) =>
     set({ buses: s.buses.map((b, j) => (j === i ? { ...b, ...change } : b)) });
@@ -28,19 +33,37 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   const sameResult = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
   const { limits, defaults, story } = day;
   const clock = (after: number) => clockText(story.startMin + after);
-  const assumedChanged = (["busCycleMin", "busSeats", "cityShare", "trainCapacity"] as const).some((k) => s[k] !== defaults[k]);
+  const assumedChanged = (["busCycleMin", "busSeats", "cityShare", "trainCapacity", "trainEveryMin"] as const).some((k) => s[k] !== defaults[k]);
+
+  const sandbox = day.id === "X";
+  const warnings = story.warnings.map((w) => <p key={w} className="warning">{w}</p>);
+  if (stations.length === 0) {
+    return (
+      <aside className="panel" aria-label="派车面板">
+        <div className="answer">
+          <h2>不用派巴士</h2>
+          <button type="button" className="close" onClick={onClose}>收起</button>
+          <p>会经过这一段的人都能改搭其他线，多花不超过 15 分钟。</p>
+          {warnings}
+        </div>
+        {children}
+      </aside>
+    );
+  }
 
   return (
     <aside className="panel" aria-label="派车面板">
       <div className="answer">
-        <h2 aria-live="polite">{shortText(plan.busesShort)}</h2>
+        <h2 aria-live="polite">{shortText(plan, day.trusted)}</h2>
         <button type="button" className="close" onClick={onClose}>收起</button>
         <p>
-          最忙时需要 {span(plan.busesNeeded)} 辆，手上有 {owned} 辆。
+          {day.trusted ? "最忙时需要" : "照现有的资料，最忙时需要"} {span(plan.busesNeeded)} 辆，手上有 {owned} 辆。
+          {day.trusted && plan.busesNeeded.max === 0 && "接驳列车载得完。"}
           {plan.busesNeeded.min !== plan.busesNeeded.max && "少的是来回都载满，多的是只有一边载满。"}
         </p>
-        {story.warnings.map((w) => <p key={w} className="warning">{w}</p>)}
+        {warnings}
       </div>
+      {children}
 
       <section>
         <h3>手上的巴士</h3>
@@ -63,7 +86,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
           </button>
         )}
         <p className="note">
-          {day.knownBuses === null ? `当天有几辆：不知道，先当作 0 辆。${day.busNote}。` : `当天：${day.busNote}。`}
+          {sandbox ? "填上手上有几辆，马上重算。" : day.knownBuses === null ? `当天有几辆：不知道，先当作 0 辆。${day.busNote}。` : `当天：${day.busNote}。`}
         </p>
         <fieldset className="choice">
           <legend>预计还要修多久</legend>
@@ -110,7 +133,18 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <h3>假设，不是量出来的</h3>
         <Slide label="巴士来回一趟" value={s.busCycleMin} limit={limits.busCycleMin} step={5} show={(x) => `${x} 分钟`} note={day.cycleNote} onChange={(busCycleMin) => set({ busCycleMin })} />
         <Slide label="往市中心的人" value={s.cityShare} limit={limits.cityShare} step={0.05} show={percent} note="没有资料，早上通常较多" onChange={(cityShare) => set({ cityShare })} />
-        {day.shuttle?.crosses && <Slide label="接驳列车一列载" value={s.trainCapacity} limit={limits.trainCapacity} step={8} show={(x) => `${x} 人`} note="当天的车型不明" onChange={(trainCapacity) => set({ trainCapacity })} />}
+        {sandbox && (
+          <fieldset className="choice">
+            <legend>接驳列车</legend>
+            {TRAIN_CHOICES.map((every) => (
+              <label key={every}>
+                <input type="radio" name="train" checked={s.trainEveryMin === every} onChange={() => set({ trainEveryMin: every })} />
+                <span>{every === null ? "没有" : `${every} 分钟`}</span>
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {day.shuttle?.crosses && s.trainEveryMin !== null && <Slide label="接驳列车一列载" value={s.trainCapacity} limit={limits.trainCapacity} step={8} show={(x) => `${x} 人`} note="当天的车型不明" onChange={(trainCapacity) => set({ trainCapacity })} />}
         <fieldset className="choice">
           <legend>一辆巴士载</legend>
           {limits.busSeats.map((seats, i) => (
@@ -124,7 +158,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
           <button
             type="button"
             className="text"
-            onClick={() => set({ busCycleMin: defaults.busCycleMin, busSeats: defaults.busSeats, cityShare: defaults.cityShare, trainCapacity: defaults.trainCapacity })}
+            onClick={() => onChange({ ...defaults, buses: s.buses, durationMin: s.durationMin })}
           >
             改回原本的假设
           </button>
@@ -153,6 +187,7 @@ function Real({ day: { id, change } }: { day: Day }) {
       </>
     );
   }
+  if (!change) return <p className="note">这是假设的断线，用平常工作日的人数，没有真实数字可以对照。</p>;
   return (
     <>
       <p>没路可转的行程少了 {percent(-change.bridge)}，有路可转的少了 {percent(-change.reroute)}。</p>

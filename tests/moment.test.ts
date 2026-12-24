@@ -58,7 +58,7 @@ describe("路线图", () => {
 describe("四场断线", () => {
   it("当天真实的变化，跟 reference/fair_check.json 一致", async () => {
     const fair = await readAnswer<Record<string, Record<string, number>>>("fair_check.json");
-    for (const id of IDS) for (const kind of KINDS) expect(Math.abs(100 * days[id]!.change[kind] - fair[id]![kind]!), `${id} ${kind}`).toBeLessThanOrEqual(0.1);
+    for (const id of IDS) for (const kind of KINDS) expect(Math.abs(100 * days[id]!.change![kind] - fair[id]![kind]!), `${id} ${kind}`).toBeLessThanOrEqual(0.1);
   });
 
   it("人柱放在对的站，折返站也对", () => {
@@ -102,7 +102,7 @@ describe("派车面板", () => {
 
   it("一开始用公告的 6 辆巴士和原本的假设", () => {
     expect(day.defaults).toEqual({
-      buses: [{ count: 6, arrivesAt: 0 }], durationMin: 120, busCycleMin: 30, busSeats: 58, cityShare: 0.5, trainCapacity: 472,
+      buses: [{ count: 6, arrivesAt: 0 }], durationMin: 120, busCycleMin: 30, busSeats: 58, cityShare: 0.5, trainCapacity: 472, trainEveryMin: 12,
     });
   });
 

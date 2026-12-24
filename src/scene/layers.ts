@@ -38,7 +38,11 @@ export interface Live {
   peak: Peak;
   plan: Plan;
   busCycleMin: number;
+  /** 接驳列车几分钟一班；null = 没有 */
+  trainEveryMin: number | null;
   status: Status | null;
+  /** 点选时指着的那一段 */
+  preview: string | null;
 }
 
 export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Day): (f: Frame, live: Live) => Picture {
@@ -77,6 +81,8 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
   const times = [...Array.from({ length: 40 }, (_, i) => -i * first), ...runTimes(story.startMin, day.headwayMin)];
   for (let t = 60 + first; t < 60 + 40 * first; t += first) times.push(t);
 
+  const picking = day.closed.size === 0;
+
   const base = [
     new PathLayer<Route>({
       id: `routes-${day.id}`,
@@ -103,7 +109,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     return { route, from: Math.min(x, y), to: Math.max(x, y) };
   };
 
-  return (f, { peak, plan, busCycleMin, status }) => {
+  return (f, { peak, plan, busCycleMin, trainEveryMin, status, preview }) => {
     let black = f.cut > 0 ? cuts.map((c) => grow(c, f.cut)) : [];
     let slow: LngLat[][] = [];
     let broken = f.broken;
@@ -125,8 +131,10 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const [longest] = cuts;
     const anchors: Anchor[] = [
       { key: "city", at: place("KJ15"), metres: 0 },
-      { key: "break", at: longest!.route.path.at((longest!.from + longest!.to) / 2), metres: 0 },
     ];
+    if (longest) anchors.push({ key: "break", at: longest.route.path.at((longest.from + longest.to) / 2), metres: 0 });
+    const pointed = preview === null ? undefined : stretches.get(preview);
+    if (pointed) anchors.push({ key: "preview", at: pointed.route.path.at((pointed.from + pointed.to) / 2), metres: 0 });
     for (const p of peak.pillars) {
       const { at, stack, path, from, to } = stops.get(p.gate)!;
       let height: number;
@@ -165,9 +173,9 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       const turning = sides.flatMap((run) => turningTrains(run, f.minute, times, trainLength));
       layers.push(strokes("trains", turning, TRAIN, 6, f.trains));
     }
-    if (shuttle && (f.trains > 0 || f.dispatch > 0)) {
+    if (shuttle && trainEveryMin !== null && (f.trains > 0 || f.dispatch > 0)) {
       const now = f.dispatch > 0 ? f.busMinute : f.minute;
-      const moving = shuttles.flatMap((run) => shuttleTrains(run, now, shuttle.everyMin, trainLength));
+      const moving = shuttles.flatMap((run) => shuttleTrains(run, now, trainEveryMin, trainLength));
       layers.push(strokes("shuttles", moving, CARRIED, 8, Math.max(f.trains, f.dispatch)));
     }
     const pile = f.dispatch > 0 ? 1 : f.replay * (1 - 0.6 * f.reroute);
@@ -176,6 +184,9 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       cloud("carried", Float32Array.from(carried), CARRIED, 0.75 * pile, 12.5 * scale, "meters"),
       cloud("waiting", Float32Array.from(waiting), WAITING, pile, 17 * scale, "meters"),
     );
+    if (picking) {
+      layers.push(strokes("pointed", pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [], TRAIN, 9));
+    }
     return { layers, anchors, pillars };
   };
 }

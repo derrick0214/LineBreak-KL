@@ -69,20 +69,22 @@ export class RoutePath {
 
 export interface Route {
   line: string;
+  /** 例如 Kelana Jaya */
+  name: string;
   color: string;
   path: RoutePath;
 }
 
 interface LinesFile {
-  features: { properties: { line: string; color: string }; geometry: { coordinates: LngLat[] } }[];
+  features: { properties: { line: string; name: string; color: string }; geometry: { coordinates: LngLat[] } }[];
 }
 
 export function parseRoutes(geojson: string): Map<string, Route> {
   const { features } = JSON.parse(geojson) as LinesFile;
   return new Map(
-    features.map(({ properties: { line, color }, geometry }) => [
+    features.map(({ properties: { line, name, color }, geometry }) => [
       line,
-      { line, color, path: new RoutePath(geometry.coordinates) },
+      { line, name: name.replace(/^KL /, "").replace(/ Line$/, ""), color, path: new RoutePath(geometry.coordinates) },
     ]),
   );
 }

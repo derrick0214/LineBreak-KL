@@ -8,11 +8,21 @@
 
 电脑要先有 Node.js 和 Python。
 
+## 看画面
+
+```
+npm install
+npm run dev
+```
+
+打开 http://localhost:5173 。没有网络也看得到，只是少了街道和建筑。
+
 ## 跑测试
 
 ```
 npm install
 npm test
+npm run e2e    # 用 Edge 打开画面检查
 ```
 
 Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`。
@@ -27,6 +37,8 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `docs/FINDINGS.md` | 已证实的数字，和不能说的话 |
 | `data/` | 车站、路线、乘客、4 场断线、假设 |
 | `src/engine/` | 正式版的计算：转线、派车、积压、缺车范围 |
+| `src/story/` | 重播某一刻的数字 |
+| `src/scene/` | 3D 地图、断口、人柱 |
 | `src/data/` | 读取资料 |
 | `tests/` | 正式版的测试，核对标准答案 |
 | `reference/` | 参考计算和 18 个测试 |

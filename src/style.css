@@ -1,0 +1,74 @@
+:root {
+  --night: #122033;
+  --text: #edf1f5;
+  --quiet: #a3b4c7;
+  --waiting: #ffbe5c;
+  --carried: #96b2cb;
+  --riding: #ecd6b2;
+  --break: #ff3b30;
+  color-scheme: dark;
+  font-family: "Overpass Variable", "Noto Sans SC Variable", "Microsoft YaHei UI", sans-serif;
+  color: var(--text);
+  background: var(--night);
+}
+
+* { box-sizing: border-box; margin: 0; }
+html, body, #root, main { height: 100%; }
+body { overflow: hidden; }
+
+.scene, .map { position: absolute; inset: 0; }
+.scene { overflow: hidden; }
+/* 地图里的画布留在自己那一层，不盖住文字 */
+.map { isolation: isolate; }
+.failed { padding: 48px; font-size: 20px; }
+
+header { position: absolute; left: 48px; bottom: 150px; pointer-events: none; }
+h1 { font-size: 52px; font-weight: 650; line-height: 1.2; }
+header p { margin-top: 12px; font-size: 22px; line-height: 1.6; }
+
+.anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
+/* 中间两站的字放在人柱右边，不跟折返站抢 */
+.pillar-label { position: absolute; left: 30px; top: 0; display: grid; white-space: nowrap; line-height: 1.2; }
+.pillar-label strong { font-size: 22px; font-weight: 600; }
+.pillar-label .station { font-size: 15px; color: var(--quiet); }
+.pillar-label small { margin-left: 0.15em; font-size: 0.6em; font-weight: 500; }
+.pillar-label.turnback { left: 0; top: auto; bottom: 12px; transform: translateX(-50%); justify-items: center; }
+.turnback strong { font-size: 68px; font-weight: 700; line-height: 1; }
+.turnback small { font-size: 0.4em; }
+.turnback .station { font-size: 22px; color: var(--text); }
+.pillar-label .waiting { margin-top: 2px; font-size: 18px; color: var(--waiting); }
+
+.city-label { position: absolute; left: 14px; top: -10px; white-space: nowrap; font-size: 15px; color: var(--quiet); }
+.break-label { position: absolute; top: 30px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 26px; font-weight: 650; color: var(--break); }
+.break-label span { display: block; margin-top: 2px; font-size: 16px; font-weight: 450; color: var(--text); }
+
+footer { position: absolute; left: 48px; right: 48px; bottom: 28px; font-size: 13px; line-height: 1.6; color: var(--quiet); }
+.legend { display: flex; gap: 28px; padding: 0; margin-bottom: 8px; list-style: none; font-size: 16px; color: var(--text); }
+.dot { display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; }
+.riding { background: var(--riding); }
+.carried { background: var(--carried); }
+.dot.waiting { background: var(--waiting); }
+
+@media (max-width: 1500px), (max-height: 850px) {
+  header { left: 32px; bottom: 128px; }
+  h1 { font-size: 36px; }
+  header p { margin-top: 8px; font-size: 17px; }
+  footer { left: 32px; right: 32px; bottom: 18px; font-size: 12px; }
+  .turnback strong { font-size: 48px; }
+  .turnback .station { font-size: 18px; }
+  .pillar-label .waiting { font-size: 15px; }
+  .break-label { font-size: 21px; }
+  .break-label span { font-size: 14px; }
+}
+
+@media (max-width: 700px) {
+  header { left: 20px; right: 20px; bottom: 236px; }
+  h1 { font-size: 28px; }
+  header p { font-size: 15px; }
+  header br { display: none; }
+  footer { left: 20px; right: 20px; }
+  .legend { flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
+  .turnback strong { font-size: 30px; }
+  .turnback .station, .pillar-label .waiting { font-size: 13px; }
+  .pillar-label:not(.turnback), .city-label { display: none; }
+}

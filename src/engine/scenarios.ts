@@ -10,6 +10,8 @@ export interface Incident {
   date: string;
   title: string;
   closed_edges: Pair[];
+  /** 列车掉头的站，用闸口编号 */
+  turnback: Record<string, string>;
   shuttle_train: { every_min: number; stations: string[] } | null;
 }
 

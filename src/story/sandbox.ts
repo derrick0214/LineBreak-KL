@@ -70,13 +70,26 @@ export function storyForCut(net: Network, [a, b]: Pair, totals: Record<Kind, num
   };
 }
 
-/** 网址里的 KJ14-KJ15 变成 trackKey；不是一段轨道就是 null */
-export function trackFromSlug(net: Network, slug: string): string | null {
+/** 同一条线上连续的几段轨道，从一端到另一端的月台 */
+export type Section = readonly string[];
+
+/** 两个月台之间的整段；不同线、不相连就是 null */
+export function sectionBetween(net: Network, a: string, b: string): Section | null {
+  const line = net.stations.get(a)?.line;
+  if (!line || a === b || net.stations.get(b)?.line !== line) return null;
+  const ids = [...net.stations.values()].filter((s) => s.line === line).map((s) => s.id);
+  const [i, j] = [ids.indexOf(a), ids.indexOf(b)].sort((x, y) => x - y) as [number, number];
+  const section = ids.slice(i, j + 1);
+  return section.slice(1).every((id, k) => net.tracks.has(trackKey(section[k]!, id))) ? section : null;
+}
+
+export const tracksOf = (section: Section): Pair[] => section.slice(1).map((id, i) => [section[i]!, id]);
+
+/** 网址里的 KJ14-KJ15（一段）或 KJ25-KJ28（一整段）；不对就是 null */
+export function sectionFromSlug(net: Network, slug: string): Section | null {
   const [head, pair] = slug.split("/");
   const [a, b] = (pair ?? "").split("-");
-  if (head !== SLUG || !a || !b) return null;
-  const key = trackKey(a, b);
-  return net.tracks.has(key) ? key : null;
+  return head === SLUG && a && b ? sectionBetween(net, a, b) : null;
 }
 
 export const isSandboxSlug = (slug: string): boolean => slug.split("/")[0] === SLUG;

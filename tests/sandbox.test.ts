@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { loadTypicalTrips } from "../src/data/load";
-import { trackKey } from "../src/engine/network";
+import { splitTrips } from "../src/engine/network";
 import { loadSandbox } from "../src/story/incident";
 import { qualityOf, warningsFor } from "../src/story/quality";
-import { trackFromSlug } from "../src/story/sandbox";
+import { sectionFromSlug } from "../src/story/sandbox";
 import { type LngLat, parseRoutes, RoutePath } from "../src/scene/geometry";
 import { nearestTrack, segmentsOf } from "../src/scene/pick";
 import { shortText } from "../src/ui/words";
@@ -27,7 +27,7 @@ describe("资料齐不齐，从资料算出来", () => {
   });
 
   it("资料不齐时，不能说够了或最多差几辆", async () => {
-    const day = await box.cut(trackKey("PYL20", "PYL21"));
+    const day = await box.cut(["PYL20", "PYL21"]);
     const { plan } = day.dispatch(day.defaults);
     expect(shortText(plan, day.trusted)).toBe("资料不齐，说不准");
     const none = day.dispatch({ ...day.defaults, trainEveryMin: null });
@@ -62,16 +62,25 @@ describe("点选", () => {
 });
 
 describe("自己点断", () => {
+  it("公告写的一整段，跟真实断线同一段轨道、同一种算法", async () => {
+    const day = await box.cut(["KJ25", "KJ26", "KJ27", "KJ28"]);
+    expect([...day.closed].sort()).toEqual([...net.close([["KJ25", "KJ26"], ["KJ26", "KJ27"], ["KJ27", "KJ28"]])].sort());
+    const want = splitTrips(net, await loadTypicalTrips(read), day.closed, 15).totals;
+    expect(day.totals).toEqual(want);
+    expect(day.peak(day.defaults).pillars.filter((p) => p.turnback).map((p) => p.gate)).toEqual(["KJ25", "KJ28"]);
+    expect(day.shuttle).toMatchObject({ crosses: true });
+  });
+
   it("没有接驳列车时，要的巴士更多", async () => {
-    const day = await box.cut(trackKey("KJ14", "KJ15"));
+    const day = await box.cut(["KJ14", "KJ15"]);
     const need = (trainEveryMin: number | null) => day.dispatch({ ...day.defaults, trainEveryMin }).plan.busesNeeded.max;
     expect(need(null)).toBeGreaterThan(need(12));
     expect(need(12)).toBeGreaterThan(need(6));
   });
 
   it("网址里的路段：对的打得开，乱写的当作没选", () => {
-    expect(trackFromSlug(net, "pick/KJ14-KJ15")).toBe(trackKey("KJ14", "KJ15"));
-    expect(trackFromSlug(net, "pick/KJ15-KJ14")).toBe(trackKey("KJ14", "KJ15"));
-    for (const bad of ["pick", "pick/KJ14", "pick/KJ14-KJ20", "pick/x-y", "2026-12-08"]) expect(trackFromSlug(net, bad)).toBeNull();
+    expect(sectionFromSlug(net, "pick/KJ14-KJ15")).toEqual(["KJ14", "KJ15"]);
+    expect(sectionFromSlug(net, "pick/KJ28-KJ25")).toEqual(["KJ25", "KJ26", "KJ27", "KJ28"]);
+    for (const bad of ["pick", "pick/KJ14", "pick/KJ14-KJ14", "pick/KJ14-SP20", "pick/x-y", "2026-12-08"]) expect(sectionFromSlug(net, bad)).toBeNull();
   });
 });

@@ -11,3 +11,6 @@ test-results/
 *.log
 .DS_Store
 .claude/settings.local.json
+
+# 公告原文有版权，只留在自己电脑
+exam/texts/

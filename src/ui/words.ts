@@ -2,6 +2,8 @@ import type { Plan, Range } from "../engine/plan";
 
 export const people = (x: number): string => Math.round(x).toLocaleString("en-US");
 export const percent = (x: number): string => `${Math.round(x * 100)}%`;
+/** 60 -> 1 小时，95 -> 95 分钟 */
+export const hours = (min: number): string => (min % 60 === 0 ? `${min / 60} 小时` : `${min} 分钟`);
 export const span = ({ min, max }: Range): string => (min === max ? `${min}` : `${min} 至 ${max}`);
 
 /**

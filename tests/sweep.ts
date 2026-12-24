@@ -10,7 +10,7 @@ export async function sweep(part: 0 | 1) {
   let slowest = 0;
   for (const track of tracks) {
     const start = performance.now();
-    const day = await box.cut(track);
+    const day = await box.cut(base.net.tracks.get(track)!);
     const { pillars } = day.peak(day.defaults);
     const { plan } = day.dispatch(day.defaults);
     slowest = Math.max(slowest, performance.now() - start);

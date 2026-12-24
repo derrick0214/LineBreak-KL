@@ -19,12 +19,15 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src",
     "tests",
     "e2e",
-    "*.config.ts"
+    "*.config.ts",
+    "server",
+    "scripts"
   ]
 }

@@ -7,7 +7,7 @@ import { assumedValues, incidentClosure, type IncidentId } from "../engine/scena
 import { entryShare, nameOf, peopleOnTracks, type Pillar, pillarsOf, runTimes } from "./moment";
 import { type Notice, readNotices } from "./notices";
 import { qualityOf, warningsFor } from "./quality";
-import { PICKING, storyForCut } from "./sandbox";
+import { PICKING, type Section, storyForCut, tracksOf } from "./sandbox";
 import { STORIES, type Story } from "./stories";
 import { type Chapter, chaptersOf } from "./timeline";
 
@@ -266,12 +266,11 @@ export async function loadDay(base: BaseData, read: Read, id: IncidentId): Promi
   });
 }
 
-/** 自己点断：平常工作日的早上 8 点，任何一段轨道 */
+/** 自己点断：平常工作日的早上 8 点，任何一段，或公告写的一整段 */
 export interface Sandbox {
   /** 还没点断时的画面 */
   whole: Day;
-  /** track：trackKey */
-  cut: (track: string) => Promise<Day>;
+  cut: (section: Section) => Promise<Day>;
   /** 每条线的资料有什么问题；没问题就是空的 */
   warnings: ReadonlyMap<string, string[]>;
 }
@@ -310,24 +309,23 @@ export async function loadSandbox(base: BaseData, read: Read, lineNames: Readonl
     train: null,
   });
 
-  const cut = async (track: string): Promise<Day> => {
-    const pair = net.tracks.get(track);
-    if (!pair) throw new Error(`没有这一段轨道：${track}`);
+  const cut = async (section: Section): Promise<Day> => {
+    const pair = [section[0]!, section.at(-1)!] as const;
     const line = net.stations.get(pair[0])!.line;
     const headwayMin = await loadHeadway(read, line);
-    const closed = net.close([pair]);
+    const closed = net.close(tracksOf(section));
     const split = splitTrips(net, trips, closed, assumptions.reroute_limit_min.value);
     const ends = pair.map((p) => net.gateOf(p)) as [string, string];
     // 最高的人柱大约几人，用来决定画多高
     const tallest = Math.max(0, ...boardings(split.legs).values()) * hourShare[Math.floor(PICKING.startMin / 60)]!;
     return makeDay(base, {
       ...common, split, closed, headwayMin,
-      key: `X ${track}`,
+      key: `X ${pair.join("-")}`,
       story: storyForCut(net, pair, split.totals, warnings.get(line)!, tallest),
       lines: [line],
       turnbacks: ends,
       trusted: warnings.get(line)!.length === 0,
-      train: { gates: ends, everyMin: SANDBOX_TRAIN_MIN },
+      train: { gates: section.map((p) => net.gateOf(p)), everyMin: SANDBOX_TRAIN_MIN },
     });
   };
   // 点选时没有时间轴，光点一直走

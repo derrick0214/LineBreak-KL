@@ -2,7 +2,8 @@ import { type ReactNode, useId } from "react";
 import type { Pillar } from "../story/moment";
 import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/incident";
 import { clockText, stepAt, waitingAt } from "../story/timeline";
-import { people, percent, shortText, span } from "./words";
+import { SpeechReader } from "./Reader";
+import { hours, people, percent, shortText, span } from "./words";
 
 const MOST_BUSES = 200;
 
@@ -67,6 +68,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
 
       <section>
         <h3>手上的巴士</h3>
+        <SpeechReader settings={s} cycleLimit={limits.busCycleMin} onConfirm={onChange} />
         <div className="batch">
           <Count label="现在几辆" value={s.buses[0]!.count} max={MOST_BUSES} onChange={(count) => setBatch(0, { count })} />
           辆，现在就能派
@@ -90,10 +92,10 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         </p>
         <fieldset className="choice">
           <legend>预计还要修多久</legend>
-          {[1, 2, 3].map((h) => (
-            <label key={h}>
-              <input type="radio" name="duration" checked={s.durationMin === h * 60} onChange={() => set({ durationMin: h * 60 })} />
-              <span>{h} 小时</span>
+          {[...new Set([60, 120, 180, s.durationMin])].sort((a, b) => a - b).map((min) => (
+            <label key={min}>
+              <input type="radio" name="duration" checked={s.durationMin === min} onChange={() => set({ durationMin: min })} />
+              <span>{hours(min)}</span>
             </label>
           ))}
         </fieldset>

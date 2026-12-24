@@ -7,11 +7,12 @@ import { PEOPLE_PER_DOT } from "./scene/pillars";
 import { Scene } from "./scene/Scene";
 import { type Day, type Dispatch, loadDay, loadSandbox, type Peak, type Sandbox, type Settings } from "./story/incident";
 import { type Status, statusAt } from "./story/notices";
-import { isSandboxSlug, PICKING, trackFromSlug } from "./story/sandbox";
+import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
 import { clockText, durationOf, type Frame, frameAt } from "./story/timeline";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
+import { NoticeReader } from "./ui/Reader";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Timeline } from "./ui/Timeline";
 import { usePlayer } from "./ui/usePlayer";
@@ -43,8 +44,8 @@ function makeLoader() {
     if (isSandboxSlug(slug)) {
       sandbox ??= loadSandbox(base, readBundled, new Map([...routes].map(([line, r]) => [line, r.name])));
       const box = await sandbox;
-      const track = trackFromSlug(base.net, slug);
-      return { base, routes, sandbox: box, day: track ? await box.cut(track) : box.whole };
+      const section = sectionFromSlug(base.net, slug);
+      return { base, routes, sandbox: box, day: section ? await box.cut(section) : box.whole };
     }
     const id = IDS.find((i) => STORIES[i].slug === slug) ?? "A";
     let day = days.get(id);
@@ -131,10 +132,10 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
   const anyPanel = showPanel || showBoard || showPicker;
   // 面板打开时，画面让开几成
   const room = !anyPanel ? 0 : picking ? 1 : own || status ? frame.fly : frame.replay > 0 ? 1 - frame.replay : 1;
+  const openSection = (a: string, b: string) => onOpen(`${PICKING.slug}/${a}-${b}`);
   const cut = (track: string) => {
-    const [a, b] = net.tracks.get(track)!;
     setPreview(track);
-    onOpen(`${PICKING.slug}/${a}-${b}`);
+    openSection(...net.tracks.get(track)!);
   };
   const pickerFor = (track: string | null) =>
     sandbox && <SegmentPicker done={own} net={net} routes={routes} warnings={sandbox.warnings} track={track} onPreview={setPreview} onCut={cut} />;
@@ -182,7 +183,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
           onChange={(s) => setChanged((all) => ({ ...all, [day.key]: s }))}
           onClose={() => setOpen(false)}
         >
-          {own && pickerFor([...day.closed][0]!)}
+          {own && pickerFor(day.closed.size === 1 ? [...day.closed][0]! : null)}
         </Panel>
       )}
       {showPicker && (
@@ -193,6 +194,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
             <p>直接点地图上的轨道，或者从这里选。</p>
           </div>
           {pickerFor(preview)}
+          <NoticeReader onConfirm={(section) => openSection(...section)} />
         </aside>
       )}
       {showBoard && <NoticeBoard status={status} sources={day.sources} onClose={() => setOpen(false)} />}

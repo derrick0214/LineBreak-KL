@@ -19,6 +19,18 @@ npm run dev
 
 左上角选哪一场断线，或选“自己点断”，点地图上任何一段轨道。也可以直接打开，例如 http://localhost:5173/#2026-12-08 或 http://localhost:5173/#pick/KJ14-KJ15 。
 
+## 让 AI 读口语和公告（可以不用）
+
+把 `.env.example` 复制成 `.env`，填上自己的 Claude API key，重开 `npm run dev`。没有 key 也能用，同一张表自己填。
+
+```
+npm run exam practice        # 练习题，AI 和规则同场
+npm run exam freeze speech   # 冻结提示词
+npm run exam blind speech    # 盲测，只能考一次
+```
+
+公告盲测要先由两个人填好 `exam/unseen_answers.csv`，原文存成 `exam/texts/<编号>.txt`。
+
 ## 跑测试
 
 ```
@@ -43,6 +55,9 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `src/ui/` | 派车面板和时间轴 |
 | `src/scene/` | 3D 地图、断口、人柱 |
 | `src/data/` | 读取资料 |
+| `src/reading/` | 口语和公告的表，确认后才变成数字 |
+| `server/` | 本机服务：请 AI 填表。key 只在这里用 |
+| `scripts/exam.ts` | 考 AI 的工具 |
 | `tests/` | 正式版的测试，核对标准答案 |
 | `reference/` | 参考计算和 21 个测试 |
 | `exam/` | 考 AI 用的题目和答案 |

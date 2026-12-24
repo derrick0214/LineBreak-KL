@@ -128,6 +128,19 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 .sources a { display: inline-block; margin-right: 12px; color: var(--quiet); }
 .sources a:hover { color: var(--text); }
 
+/* 贴一句话或公告，核对后才用 */
+.ask, .check { margin: 10px 0 14px; padding: 12px; border-radius: 6px; background: #14253a; }
+.ask label { display: grid; gap: 6px; }
+.ask textarea { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: #1d3049; color: inherit; font: inherit; resize: vertical; }
+.ask .row, .check .row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.ask .cut, .check .cut { padding: 0 16px; }
+.original { margin-bottom: 8px; white-space: pre-wrap; max-height: 6em; overflow-y: auto; }
+.field { display: grid; grid-template-columns: 8.4em 1fr; align-items: center; gap: 0 8px; padding: 4px 0; }
+.field > :nth-child(3) { grid-column: 2; }
+.field input { width: 48px; height: 30px; border: 0; border-radius: 6px; background: #1d3049; color: inherit; font: inherit; font-weight: 600; text-align: center; }
+.field select { width: 100%; height: 34px; padding: 0 8px; border: 0; border-radius: 6px; background: #1d3049; color: inherit; font: inherit; }
+.doubt { font-size: 13px; color: var(--waiting); }
+
 /* 自己点断：选线、选段 */
 .picker { display: grid; gap: 8px; margin-top: 14px; }
 .picker label { display: grid; grid-template-columns: 4.2em 1fr; align-items: center; }
@@ -148,7 +161,7 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 
 .open-panel { position: absolute; top: 28px; right: 28px; padding: 10px 16px; border: 0; border-radius: 6px; background: #2b4463; color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
 .open-panel:hover { background: #365479; }
-.panel :focus-visible, .open-panel:focus-visible, .days :focus-visible, .picker :focus-visible, .choice input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
+.panel :focus-visible, .open-panel:focus-visible, .days :focus-visible, .picker :focus-visible, .ask :focus-visible, .check :focus-visible, .choice input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
 
 @media (max-width: 1500px), (max-height: 850px) {
   .words { left: 32px; right: 32px; bottom: 14px; gap: 10px; }

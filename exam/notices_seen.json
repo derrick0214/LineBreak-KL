@@ -1,0 +1,271 @@
+{
+ "note": "标准答案。文字没有附上，要自己打开链接，把原文存成 exam/texts/<id>.txt。seen_by_rules = 写规则时已经看过，不能当成盲测。",
+ "fields": [
+  "status: split 断开 / slow 慢驶 / restored 恢复 / info 其他",
+  "from_gombak: 从 Gombak 来的列车在哪折返",
+  "from_putra: 从 Putra Heights 来的列车在哪折返",
+  "bus: 巴士两端"
+ ],
+ "items": [
+  {
+   "id": "18May-17",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-17/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "Kelana Jaya",
+    "from_putra": "Ara Damansara",
+    "bus": [
+     "Ara Damansara",
+     "Kelana Jaya"
+    ]
+   }
+  },
+  {
+   "id": "18May-34",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-34/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": [
+     "Ara Damansara",
+     "Taman Jaya"
+    ]
+   }
+  },
+  {
+   "id": "15Jun-37",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-37/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "Kelana Jaya",
+    "from_putra": "Ara Damansara",
+    "bus": null
+   }
+  },
+  {
+   "id": "15Jun-pulih",
+   "url": "https://myrapid.com.my/perkhidmatan-pulih-laluan-kelana-jaya-3/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "restored",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "26Nov-84",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-84/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "Lembah Subang",
+    "from_putra": "Subang Jaya",
+    "bus": [
+     "Subang Jaya",
+     "Lembah Subang"
+    ]
+   }
+  },
+  {
+   "id": "26Nov-157",
+   "url": "https://myrapid.com.my/kemas-kini-kekerapan-tren-7-00-am-9-30-am-157/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "Lembah Subang",
+    "from_putra": "Subang Jaya",
+    "bus": null
+   }
+  },
+  {
+   "id": "8Dec-91",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-91/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "8Dec-94",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-94/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "Taman Jaya",
+    "from_putra": "Lembah Subang",
+    "bus": [
+     "Taman Jaya",
+     "Lembah Subang"
+    ]
+   }
+  },
+  {
+   "id": "8Dec-1013",
+   "url": "https://lrtdown.my/incidents",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "12May-6",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-6/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "KL Sentral",
+    "from_putra": "Bangsar",
+    "bus": null
+   }
+  },
+  {
+   "id": "13May-36",
+   "url": "https://myrapid.com.my/kemas-kini-laluan-kelana-jaya-36/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "28Jul-39",
+   "url": "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-39/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "15Jun-46",
+   "url": "https://myrapid.com.my/kemas-kini-laluan-kelana-jaya-46/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "7Jul-54",
+   "url": "https://myrapid.com.my/kemas-kini-laluan-kelana-jaya-54/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "22Sep-66",
+   "url": "https://myrapid.com.my/kemas-kini-laluan-kelana-jaya-66/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "9Mar",
+   "url": "https://myrapid.com.my/kemas-kini-lrt-kelana-jaya-perkhidmatan-tren-sedang-mengalami-kelewatan-di-stesen-sri-rampai-berikutan-sebuah-tren-sedang-dipandu-secara-manual/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "6Nov-33",
+   "url": "https://myrapid.com.my/kemaskini-perkhidmatan-laluan-kelana-jaya-33/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "works-SS15",
+   "url": "https://myrapid.com.my/kemas-kini-laluan-lrt-kelana-jayaperkhidmatan-tren-sedang-mengalami-kelewatan-berikutan-daripada-kerja-kerja-baik-pulih-landasan-diantara-subang-jaya-dan-glenmarie/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": "Kelana Jaya",
+    "from_putra": "SS 15",
+    "bus": null
+   }
+  },
+  {
+   "id": "28Oct25",
+   "url": "https://myrapid.com.my/%F0%9F%9A%87kemas-kini-laluan-lrt-kelana-jaya-%F0%9F%9A%87-lrt-kelana-jaya-line-update/",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "split",
+    "from_gombak": null,
+    "from_putra": "Wangsa Maju",
+    "bus": [
+     "Wangsa Maju",
+     "Gombak"
+    ]
+   }
+  },
+  {
+   "id": "18Jul",
+   "url": "https://x.com/askrapidkl/status/2078422151670157427",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "restored",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "26Nov-media",
+   "url": "https://newswav.com/article/kelana-jaya-lrt-services-restored-after-power-disruption-at-four-stations-A2611_Pw8dE6",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "restored",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": null
+   }
+  },
+  {
+   "id": "8Dec-media",
+   "url": "https://www.nst.com.my/news/nation/2026/12/1594736/kelana-jaya-lrt-line-resumes-normal-service",
+   "seen_by_rules": true,
+   "answer": {
+    "status": "slow",
+    "from_gombak": null,
+    "from_putra": null,
+    "bus": [
+     "Lembah Subang",
+     "Taman Jaya"
+    ]
+   }
+  }
+ ]
+}

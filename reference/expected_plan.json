@@ -1,0 +1,501 @@
+{
+ "A_no_train": {
+  "input": {
+   "incident": "A",
+   "start_min": 360,
+   "minutes": 240,
+   "buses": [
+    [
+     6,
+     0
+    ]
+   ]
+  },
+  "output": {
+   "need_total": 18933.7,
+   "first_step_need_per_hour": {
+    "KJ25": 991.5,
+    "KJ26": 263.4,
+    "KJ27": 511.4,
+    "KJ28": 659.3
+   },
+   "first_step_buses": {
+    "KJ25": 3,
+    "KJ26": 1,
+    "KJ27": 1,
+    "KJ28": 1
+   },
+   "left_at_end": {
+    "KJ25": 6347.4,
+    "KJ26": 1592.0,
+    "KJ27": 3528.0,
+    "KJ28": 4682.3
+   },
+   "left_at_end_total": 16149.7,
+   "buses_needed": [
+    25,
+    60
+   ],
+   "short": [
+    19,
+    54
+   ]
+  }
+ },
+ "A_train_472": {
+  "input": {
+   "incident": "A",
+   "start_min": 360,
+   "minutes": 240,
+   "buses": [
+    [
+     6,
+     0
+    ]
+   ],
+   "train": [
+    [
+     "KJ25",
+     "KJ26",
+     "KJ27",
+     "KJ28"
+    ],
+    12,
+    472
+   ]
+  },
+  "output": {
+   "need_total": 1957.2,
+   "first_step_need_per_hour": {
+    "KJ25": 0.0,
+    "KJ26": 0.0,
+    "KJ27": 0.0,
+    "KJ28": 0.0
+   },
+   "first_step_buses": {
+    "KJ25": 0,
+    "KJ26": 0,
+    "KJ27": 0,
+    "KJ28": 0
+   },
+   "left_at_end": {
+    "KJ25": 201.2,
+    "KJ26": 0.0,
+    "KJ27": 184.9,
+    "KJ28": 196.5
+   },
+   "left_at_end_total": 582.6,
+   "buses_needed": [
+    4,
+    10
+   ],
+   "short": [
+    0,
+    4
+   ]
+  }
+ },
+ "A_train_472_city80": {
+  "input": {
+   "incident": "A",
+   "start_min": 360,
+   "minutes": 240,
+   "buses": [
+    [
+     6,
+     0
+    ]
+   ],
+   "train": [
+    [
+     "KJ25",
+     "KJ26",
+     "KJ27",
+     "KJ28"
+    ],
+    12,
+    472
+   ],
+   "city_share": 0.8
+  },
+  "output": {
+   "need_total": 5039.1,
+   "first_step_need_per_hour": {
+    "KJ25": 0.0,
+    "KJ26": 0.0,
+    "KJ27": 0.0,
+    "KJ28": 0.0
+   },
+   "first_step_buses": {
+    "KJ25": 0,
+    "KJ26": 0,
+    "KJ27": 0,
+    "KJ28": 0
+   },
+   "left_at_end": {
+    "KJ25": 0.0,
+    "KJ26": 542.8,
+    "KJ27": 1293.0,
+    "KJ28": 1811.3
+   },
+   "left_at_end_total": 3647.1,
+   "buses_needed": [
+    19,
+    24
+   ],
+   "short": [
+    13,
+    18
+   ]
+  }
+ },
+ "B_6_buses": {
+  "input": {
+   "incident": "B",
+   "start_min": 620,
+   "minutes": 230,
+   "buses": [
+    [
+     6,
+     0
+    ]
+   ],
+   "cycle_min": 70.0
+  },
+  "output": {
+   "need_total": 7791.4,
+   "first_step_need_per_hour": {
+    "KJ20": 1089.3,
+    "KJ21": 237.5,
+    "KJ22": 102.9,
+    "KJ23": 96.4,
+    "KJ24": 105.6,
+    "KJ25": 844.1
+   },
+   "first_step_buses": {
+    "KJ20": 1,
+    "KJ21": 1,
+    "KJ22": 1,
+    "KJ23": 1,
+    "KJ24": 1,
+    "KJ25": 1
+   },
+   "left_at_end": {
+    "KJ20": 3237.6,
+    "KJ21": 556.9,
+    "KJ22": 133.3,
+    "KJ23": 112.7,
+    "KJ24": 141.6,
+    "KJ25": 2466.0
+   },
+   "left_at_end_total": 6648.0,
+   "buses_needed": [
+    22,
+    52
+   ],
+   "short": [
+    16,
+    46
+   ]
+  }
+ },
+ "B_12_buses_3_late": {
+  "input": {
+   "incident": "B",
+   "start_min": 620,
+   "minutes": 230,
+   "buses": [
+    [
+     9,
+     0
+    ],
+    [
+     3,
+     20
+    ]
+   ],
+   "cycle_min": 70.0
+  },
+  "output": {
+   "need_total": 7791.4,
+   "first_step_need_per_hour": {
+    "KJ20": 1089.3,
+    "KJ21": 237.5,
+    "KJ22": 102.9,
+    "KJ23": 96.4,
+    "KJ24": 105.6,
+    "KJ25": 844.1
+   },
+   "first_step_buses": {
+    "KJ20": 4,
+    "KJ21": 1,
+    "KJ22": 1,
+    "KJ23": 1,
+    "KJ24": 1,
+    "KJ25": 1
+   },
+   "left_at_end": {
+    "KJ20": 2317.9,
+    "KJ21": 556.9,
+    "KJ22": 133.3,
+    "KJ23": 112.7,
+    "KJ24": 141.6,
+    "KJ25": 2292.0
+   },
+   "left_at_end_total": 5554.3,
+   "buses_needed": [
+    22,
+    52
+   ],
+   "short": [
+    10,
+    40
+   ]
+  }
+ },
+ "B_18_buses": {
+  "input": {
+   "incident": "B",
+   "start_min": 620,
+   "minutes": 230,
+   "buses": [
+    [
+     18,
+     0
+    ]
+   ],
+   "cycle_min": 70.0
+  },
+  "output": {
+   "need_total": 7791.4,
+   "first_step_need_per_hour": {
+    "KJ20": 1089.3,
+    "KJ21": 237.5,
+    "KJ22": 102.9,
+    "KJ23": 96.4,
+    "KJ24": 105.6,
+    "KJ25": 844.1
+   },
+   "first_step_buses": {
+    "KJ20": 9,
+    "KJ21": 1,
+    "KJ22": 1,
+    "KJ23": 1,
+    "KJ24": 1,
+    "KJ25": 5
+   },
+   "left_at_end": {
+    "KJ20": 1713.0,
+    "KJ21": 556.9,
+    "KJ22": 133.3,
+    "KJ23": 112.7,
+    "KJ24": 141.6,
+    "KJ25": 1703.7
+   },
+   "left_at_end_total": 4361.2,
+   "buses_needed": [
+    22,
+    52
+   ],
+   "short": [
+    4,
+    34
+   ]
+  }
+ },
+ "B_18_buses_fast": {
+  "input": {
+   "incident": "B",
+   "start_min": 620,
+   "minutes": 230,
+   "buses": [
+    [
+     18,
+     0
+    ]
+   ],
+   "cycle_min": 42.0
+  },
+  "output": {
+   "need_total": 7791.4,
+   "first_step_need_per_hour": {
+    "KJ20": 1089.3,
+    "KJ21": 237.5,
+    "KJ22": 102.9,
+    "KJ23": 96.4,
+    "KJ24": 105.6,
+    "KJ25": 844.1
+   },
+   "first_step_buses": {
+    "KJ20": 8,
+    "KJ21": 1,
+    "KJ22": 1,
+    "KJ23": 1,
+    "KJ24": 1,
+    "KJ25": 6
+   },
+   "left_at_end": {
+    "KJ20": 887.2,
+    "KJ21": 429.8,
+    "KJ22": 6.2,
+    "KJ23": 0.0,
+    "KJ24": 14.6,
+    "KJ25": 750.8
+   },
+   "left_at_end_total": 2088.6,
+   "buses_needed": [
+    14,
+    34
+   ],
+   "short": [
+    0,
+    16
+   ]
+  }
+ },
+ "B_18_buses_slow": {
+  "input": {
+   "incident": "B",
+   "start_min": 620,
+   "minutes": 230,
+   "buses": [
+    [
+     18,
+     0
+    ]
+   ],
+   "cycle_min": 95.0
+  },
+  "output": {
+   "need_total": 7791.4,
+   "first_step_need_per_hour": {
+    "KJ20": 1089.3,
+    "KJ21": 237.5,
+    "KJ22": 102.9,
+    "KJ23": 96.4,
+    "KJ24": 105.6,
+    "KJ25": 844.1
+   },
+   "first_step_buses": {
+    "KJ20": 10,
+    "KJ21": 1,
+    "KJ22": 1,
+    "KJ23": 1,
+    "KJ24": 1,
+    "KJ25": 4
+   },
+   "left_at_end": {
+    "KJ20": 2060.6,
+    "KJ21": 607.0,
+    "KJ22": 183.4,
+    "KJ23": 162.9,
+    "KJ24": 191.8,
+    "KJ25": 2058.2
+   },
+   "left_at_end_total": 5263.9,
+   "buses_needed": [
+    30,
+    70
+   ],
+   "short": [
+    12,
+    52
+   ]
+  }
+ },
+ "C_train_472": {
+  "input": {
+   "incident": "C",
+   "start_min": 1110,
+   "minutes": 240,
+   "buses": [
+    [
+     0,
+     0
+    ]
+   ],
+   "train": [
+    [
+     "KJ15",
+     "KJ16"
+    ],
+    6,
+    472
+   ]
+  },
+  "output": {
+   "need_total": 6172.3,
+   "first_step_need_per_hour": {
+    "KJ15": 1493.3,
+    "KJ16": 1493.3
+   },
+   "first_step_buses": {
+    "KJ15": 0,
+    "KJ16": 0
+   },
+   "left_at_end": {
+    "KJ15": 3086.2,
+    "KJ16": 3086.2
+   },
+   "left_at_end_total": 6172.3,
+   "buses_needed": [
+    21,
+    42
+   ],
+   "short": [
+    21,
+    42
+   ]
+  }
+ },
+ "D_8_buses": {
+  "input": {
+   "incident": "D",
+   "start_min": 370,
+   "minutes": 240,
+   "buses": [
+    [
+     8,
+     0
+    ]
+   ],
+   "cycle_min": 45.0
+  },
+  "output": {
+   "need_total": 21627.9,
+   "first_step_need_per_hour": {
+    "AG10": 956.5,
+    "AG11": 162.0,
+    "AG12": 73.9,
+    "AG13": 296.5,
+    "AG14": 718.4,
+    "SP12": 578.5
+   },
+   "first_step_buses": {
+    "AG10": 3,
+    "AG11": 1,
+    "AG12": 1,
+    "AG13": 1,
+    "AG14": 1,
+    "SP12": 1
+   },
+   "left_at_end": {
+    "AG10": 6497.5,
+    "AG11": 948.5,
+    "AG12": 267.2,
+    "AG13": 1992.9,
+    "AG14": 5268.3,
+    "SP12": 4181.7
+   },
+   "left_at_end_total": 19156.1,
+   "buses_needed": [
+    36,
+    103
+   ],
+   "short": [
+    28,
+    95
+   ]
+  }
+ }
+}

@@ -1,0 +1,83 @@
+{
+  "note": "全部是假设或推算，不是测量值。画面上要能看到，也要能调整。",
+  "bus_single_seats": {
+    "value": 58,
+    "why": "2015 年报道说双层巴士载 108 人，比单层多 50 人"
+  },
+  "bus_double_seats": {
+    "value": 108,
+    "why": "2015 年报道"
+  },
+  "train_capacity_range": {
+    "value": [
+      472,
+      976
+    ],
+    "why": "472 为两节车厢，800 为 Innovia 四节，976 为改装四节；2016 至 2017 年报道"
+  },
+  "bus_cycle_min": {
+    "note": "巴士来回一趟，含上下客。车程由用户从 Google Maps 查得，查询时间没有记录；上下客 6 至 10 分钟是估计。车程是两端直达，中途每站都停会更久。",
+    "range": [
+      20,
+      120
+    ],
+    "by_incident": {
+      "A": {
+        "value": 30,
+        "low": null,
+        "high": null,
+        "why": "还没查过车程，纯假设"
+      },
+      "B": {
+        "value": 70,
+        "low": 42,
+        "high": 95,
+        "why": "Taman Jaya 至 Lembah Subang，纯行车来回 36 至 85 分钟"
+      },
+      "C": {
+        "value": 30,
+        "low": null,
+        "high": null,
+        "why": "还没查过车程，纯假设"
+      },
+      "D": {
+        "value": 45,
+        "low": 26,
+        "high": 67,
+        "why": "Hang Tuah 至 Cheras，纯行车来回 20 至 57 分钟；Hang Tuah 至 Pandan Jaya 还没查"
+      }
+    }
+  },
+  "transfer_min": {
+    "value": 6,
+    "why": "同站转线的假设"
+  },
+  "walk_transfer_min": {
+    "value": 10,
+    "why": "要走去另一个车站的假设"
+  },
+  "reroute_limit_min": {
+    "value": 15,
+    "why": "多花不超过 15 分钟就算可转线",
+    "range": [
+      0,
+      30
+    ]
+  },
+  "step_min": {
+    "value": 10,
+    "why": "滚动计算的时间步长"
+  },
+  "min_bus_per_station": {
+    "value": 1,
+    "why": "有需求的站至少一辆，避免完全放弃某个站"
+  },
+  "direction_share": {
+    "value": 0.5,
+    "why": "没有 LRT 每小时方向数据；早上往市中心的人通常较多",
+    "range": [
+      0.2,
+      0.8
+    ]
+  }
+}

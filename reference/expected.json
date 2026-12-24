@@ -1,0 +1,80 @@
+{
+ "A": {
+  "title": "2026-11-26 Subang Jaya - Lembah Subang",
+  "normal_trips": {
+   "ok": 705970,
+   "reroute": 4378,
+   "bridge": 50747
+  },
+  "actual_change_percent": {
+   "ok": -0.1,
+   "reroute": -19.9,
+   "bridge": -21.9
+  },
+  "board_share_percent": {
+   "KJ25": 41.0,
+   "KJ28": 27.1,
+   "KJ27": 21.1,
+   "KJ26": 10.8
+  }
+ },
+ "B": {
+  "title": "2026-12-08 Lembah Subang - Taman Jaya",
+  "normal_trips": {
+   "ok": 720066,
+   "reroute": 4838,
+   "bridge": 69155
+  },
+  "actual_change_percent": {
+   "ok": -1.1,
+   "reroute": -10.0,
+   "bridge": -8.3
+  },
+  "board_share_percent": {
+   "KJ20": 44.1,
+   "KJ25": 34.0,
+   "KJ21": 9.6,
+   "KJ24": 4.3,
+   "KJ22": 4.2,
+   "KJ23": 3.9
+  }
+ },
+ "C": {
+  "title": "2026-05-12 Bangsar - KL Sentral",
+  "normal_trips": {
+   "ok": 622909,
+   "reroute": 5959,
+   "bridge": 109196
+  },
+  "actual_change_percent": {
+   "ok": -0.7,
+   "reroute": -10.2,
+   "bridge": -14.5
+  },
+  "board_share_percent": {
+   "KJ16": 50.2,
+   "KJ15": 49.8
+  }
+ },
+ "D": {
+  "title": "2026-05-28 Pudu - Chan Sow Lin - Cheras / Pandan Jaya",
+  "normal_trips": {
+   "ok": 519399,
+   "reroute": 37667,
+   "bridge": 58280
+  },
+  "actual_change_percent": {
+   "ok": 1.7,
+   "reroute": -23.9,
+   "bridge": -55.2
+  },
+  "board_share_percent": {
+   "AG10": 34.9,
+   "AG14": 25.4,
+   "SP12": 20.5,
+   "AG13": 10.7,
+   "AG11": 5.9,
+   "AG12": 2.6
+  }
+ }
+}

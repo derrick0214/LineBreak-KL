@@ -1,0 +1,95 @@
+{
+ "note": "我们自己出的口语题，只能当练习。正式考试要用别人写的句子。答案 = 现在几辆、稍后几辆、几分钟后到",
+ "items": [
+  {
+   "id": "s1",
+   "text": "现在只剩 12 辆巴士",
+   "answer": {
+    "now": 12,
+    "later": 0,
+    "in_min": null
+   }
+  },
+  {
+   "id": "s2",
+   "text": "现在只剩 12 辆巴士，其中 3 辆还在 PJ 堵着，20 分钟后才能到",
+   "answer": {
+    "now": 9,
+    "later": 3,
+    "in_min": 20
+   }
+  },
+  {
+   "id": "s3",
+   "text": "we got 15 buses but 2 breakdown already",
+   "answer": {
+    "now": 13,
+    "later": 0,
+    "in_min": null
+   }
+  },
+  {
+   "id": "s4",
+   "text": "ada 10 bas je, 4 lagi baru keluar depot, setengah jam sampai",
+   "answer": {
+    "now": 10,
+    "later": 4,
+    "in_min": 30
+   }
+  },
+  {
+   "id": "s5",
+   "text": "本来 14 辆，刚刚借了 4 辆给 Ampang 线",
+   "answer": {
+    "now": 10,
+    "later": 0,
+    "in_min": null
+   }
+  },
+  {
+   "id": "s6",
+   "text": "total 18 bas tapi separuh kena standby untuk MRT",
+   "answer": {
+    "now": 9,
+    "later": 0,
+    "in_min": null
+   }
+  },
+  {
+   "id": "s7",
+   "text": "8 on the road now, another 6 coming in about 45 min",
+   "answer": {
+    "now": 8,
+    "later": 6,
+    "in_min": 45
+   }
+  },
+  {
+   "id": "s8",
+   "text": "十二辆，不对，是十一辆",
+   "answer": {
+    "now": 11,
+    "later": 0,
+    "in_min": null
+   }
+  },
+  {
+   "id": "s9",
+   "text": "dua belas bas ready, dua driver belum sampai, lagi 15 minit",
+   "answer": {
+    "now": 10,
+    "later": 2,
+    "in_min": 15
+   }
+  },
+  {
+   "id": "s10",
+   "text": "现在没有车，要等一个小时才有 7 辆",
+   "answer": {
+    "now": 0,
+    "later": 7,
+    "in_min": 60
+   }
+  }
+ ]
+}

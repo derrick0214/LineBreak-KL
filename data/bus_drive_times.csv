@@ -1,0 +1,5 @@
+from,to,min_minutes,max_minutes,km,route
+Taman Jaya,Lembah Subang,18,40,14.3,Federal Highway (Route 2)
+Lembah Subang,Taman Jaya,18,45,10.5,Federal Highway (Route 2)
+Hang Tuah,Cheras,10,22,6.1,Jln Sungai Besi
+Cheras,Hang Tuah,10,35,6.3,Jln Loke Yew (Route 1)

@@ -1,0 +1,263 @@
+{
+ "note": "盲测题，规则没看过。句子由用户提供。答案由 Claude 起草，再跟用户给的参考答案逐题核对，18 题一致。不要把这个文件放进提示词，也不要拿来当例子。",
+ "fields": {
+  "now": "现在能用几辆；没提到就是 null，不是 0",
+  "arriving": "稍后到的每一批",
+  "duration_min": "还要多久；没提到就是 null",
+  "round_trip_min": "巴士来回几分钟；没提到就是 null"
+ },
+ "scoring": "四个字段全对才得 1 分，按 answer 计分。ambiguous 只是记录：这句话有另一种读法，确认画面上要让调度员容易改。",
+ "items": [
+  {
+   "id": "b1",
+   "text": "Now only got 12 buses standby, another 4 on the way, ETA 20 mins.",
+   "answer": {
+    "now": 12,
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 20
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b2",
+   "text": "Sekarang ada 10 bas je, lagi 5 biji sampai dalam 25 minit.",
+   "answer": {
+    "now": 10,
+    "arriving": [
+     {
+      "buses": 5,
+      "in_min": 25
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b3",
+   "text": "手上现在只有 8 辆，多 15 分钟会到 4 辆，半个钟后再来 6 辆。",
+   "answer": {
+    "now": 8,
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 15
+     },
+     {
+      "buses": 6,
+      "in_min": 30
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b4",
+   "text": "总共 14 辆，不过 2 辆 rosak，目前只有 12 辆可以跑。",
+   "answer": {
+    "now": 12,
+    "arriving": [],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b5",
+   "text": "We have 16 buses on paper, tapi 3 sangkut jam kat LDP, probably 30 mins late.",
+   "answer": {
+    "now": 13,
+    "arriving": [
+     {
+      "buses": 3,
+      "in_min": 30
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b6",
+   "text": "Eh sorry, bukan 15, tinggal 11 bas je kat depot sekarang.",
+   "answer": {
+    "now": 11,
+    "arriving": [],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b7",
+   "text": "断电大概还要修两个钟，手上现在 14 辆车，等下 20 分钟补 4 辆。",
+   "answer": {
+    "now": 14,
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 20
+     }
+    ],
+    "duration_min": 120,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b8",
+   "text": "Federal Highway 大塞车，来回起码要 45 分钟，目前只有 10 辆 bas。",
+   "answer": {
+    "now": 10,
+    "arriving": [],
+    "duration_min": null,
+    "round_trip_min": 45
+   }
+  },
+  {
+   "id": "b9",
+   "text": "Sekarang kosong bas kat sini, semua OTW dari depot, 6 biji sampai dalam 20 minit.",
+   "answer": {
+    "now": 0,
+    "arriving": [
+     {
+      "buses": 6,
+      "in_min": 20
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b10",
+   "text": "20 辆车里面，12 辆已经到了，剩下 8 辆要 35 分钟才到。",
+   "answer": {
+    "now": 12,
+    "arriving": [
+     {
+      "buses": 8,
+      "in_min": 35
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b11",
+   "text": "Boss, sekarang ada 9 辆先跑，lagi 5 biji OTW，around 15 mins，应该要顶 3 hours。",
+   "answer": {
+    "now": 9,
+    "arriving": [
+     {
+      "buses": 5,
+      "in_min": 15
+     }
+    ],
+    "duration_min": 180,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b12",
+   "text": "刚才讲的 18 辆要抽 4 辆去另一边，这边实际只剩 14 辆。",
+   "answer": {
+    "now": 14,
+    "arriving": [],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b13",
+   "text": "8 辆已经 standby，另外 3 辆 suku jam lagi sampai。",
+   "answer": {
+    "now": 8,
+    "arriving": [
+     {
+      "buses": 3,
+      "in_min": 15
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b14",
+   "text": "Sekarang ada lapan bas je, empat lagi on the way, maybe dua puluh minit.",
+   "answer": {
+    "now": 8,
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 20
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b15",
+   "text": "现在雨下很大，来回大概要 40 分钟，维修队讲至少要 2 小时。",
+   "answer": {
+    "now": null,
+    "arriving": [],
+    "duration_min": 120,
+    "round_trip_min": 40
+   }
+  },
+  {
+   "id": "b16",
+   "text": "手里大概 10 到 12 辆 bas，先按保守 10 辆算，另外 5 辆 25 分钟后到。",
+   "answer": {
+    "now": 10,
+    "arriving": [
+     {
+      "buses": 5,
+      "in_min": 25
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   }
+  },
+  {
+   "id": "b17",
+   "text": "Depot just released 7 buses now, plus 3 more in 10 mins, estimate disruption 1.5 hours.",
+   "answer": {
+    "now": 7,
+    "arriving": [
+     {
+      "buses": 3,
+      "in_min": 10
+     }
+    ],
+    "duration_min": 90,
+    "round_trip_min": null
+   },
+   "ambiguous": "7 辆是刚从车厂出发，还是已经到站？"
+  },
+  {
+   "id": "b18",
+   "text": "Tadi kata 10 bas, sekarang tambah lagi 4 biji, semua tengah jalan, 15 minit baru sampai.",
+   "answer": {
+    "now": 0,
+    "arriving": [
+     {
+      "buses": 14,
+      "in_min": 15
+     }
+    ],
+    "duration_min": null,
+    "round_trip_min": null
+   },
+   "ambiguous": "是 14 辆都还在路上，还是只有新加的 4 辆？"
+  }
+ ]
+}

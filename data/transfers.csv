@@ -1,0 +1,38 @@
+from,to,minutes_assumed,kind,straight_line_m
+AG11,SP11,3,same station,0
+AG01,SP01,3,same track,0
+AG02,SP02,3,same track,0
+AG03,SP03,3,same track,0
+AG04,SP04,3,same track,0
+AG05,SP05,3,same track,0
+AG06,SP06,3,same track,0
+AG07,SP07,3,same track,0
+AG08,SP08,3,same track,0
+AG09,SP09,3,same track,0
+AG10,SP10,3,same track,0
+AG03,MR11,6,interchange,80
+SP03,MR11,6,interchange,80
+AG03,PYL17,6,interchange,81
+SP03,PYL17,6,interchange,81
+MR11,PYL17,6,interchange,102
+AG07,KJ13,6,interchange,69
+SP07,KJ13,6,interchange,69
+AG08,KG17,6,interchange,232
+SP08,KG17,6,interchange,232
+AG09,MR04,6,interchange,56
+SP09,MR04,6,interchange,56
+AG11,PYL24,6,interchange,115
+SP11,PYL24,6,interchange,115
+AG13,KG22,6,interchange,69
+KJ14,KG16,6,interchange,33
+KJ37,SP31,6,interchange,24
+KG18,MR06,6,interchange,82
+KG20,PYL23,6,interchange,58
+KG04,PYL01,6,interchange,23
+SP16,PYL29,6,interchange,39
+KJ27,SA07,10,walk between stations,232
+KG09,SA01,10,walk between stations,221
+KJ15,MR01,10,walk between stations,247
+KJ15,KG15,10,walk between stations,344
+KJ09,PYL20,10,walk between stations,295
+KJ12,MR08,10,walk between stations,325

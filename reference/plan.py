@@ -4,6 +4,8 @@
 1. 每条上车/下车需求 x 那个小时的比例 = 每小时人数，再按方向比例调整
 2. 先让接驳列车载。列车每个方向的运力，用最挤的一段来算
 3. 剩下的给巴士：先保底，再派去能多载最多人的站
+   count_waiting=True 时，已经在等的人也算进去（面板和重播用这个）
+   count_waiting=False 是旧算法，只看新到的人，会让巴士闲着、人还在等。只留给测试对照
 4. 每 10 分钟滚动一次积压；巴士还没到，就不算运力
 
 全部是模拟，没有真实的每站排队人数可以核对。
@@ -84,7 +86,7 @@ def after_train(hourly, city, g, stations, train_per_hour):
     return out
 
 
-def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=58, cycle_min=30.0, city_share=0.5, step=10):
+def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=58, cycle_min=30.0, city_share=0.5, step=10, count_waiting=False):
     """buses = [(几辆, 开始后几分钟到)]；train = (站, 几分钟一班, 一列载几人) 或 None"""
     hour = {int(r["hour"]): float(r["share_percent"]) / 100 for r in rows("hourly_profile_ktm2025.csv")}
     g, city = segment_graph(net, closed), city_side(net, legs)
@@ -92,6 +94,7 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
     stations = sorted({a for a, _ in legs})
     steps = range(0, minutes, step)
     need, load, low, high = [], [], 0, 0
+    waiting = {s: 0.0 for s in stations}
     for t in steps:
         h = (start_min + t) // 60 % 24
         x = per_hour(legs, city, hour[h], city_share)
@@ -100,7 +103,10 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
         b = {s: sum(n for (a, _), n in x.items() if a == s) for s in stations}
         have = sum(n for n, at in buses if at <= t)
         need.append(b)
-        load.append(D.split_ours(b, have, cap))
+        # 在等的人要在这一步内载走，所以换算成每小时
+        want = {s: b[s] + waiting[s] * 60 / step for s in stations} if count_waiting else b
+        load.append(D.split_ours(want, have, cap))
+        waiting = {s: roll([b[s] * step / 60 + waiting[s]], [load[-1][s] * cap * step / 60])[0] for s in stations}
         low = max(low, math.ceil(peak_load(x, g) / cap - 1e-9))
         high = max(high, sum(math.ceil(n / cap - 1e-9) for n in b.values()))
     left = {s: roll([b[s] * step / 60 for b in need], [a[s] * cap * step / 60 for a in load]) for s in stations}
@@ -132,7 +138,7 @@ CASES = {
 }
 
 
-def run():
+def run(count_waiting=False):
     net, cache, out = Network(), {}, {}
     for name, (k, start, mins, buses, kw) in CASES.items():
         if k not in cache:
@@ -141,14 +147,16 @@ def run():
             cache[k] = (split(net, od, c)[1], c)
         legs, c = cache[k]
         out[name] = {"input": {"incident": k, "start_min": start, "minutes": mins, "buses": buses, **kw},
-                     "output": simulate(net, legs, c, start, mins, buses, **kw)}
+                     "output": simulate(net, legs, c, start, mins, buses, count_waiting=count_waiting, **kw)}
     return out
 
 
 if __name__ == "__main__":
-    r = run()
-    with open("expected_plan.json", "w", encoding="utf-8") as f:
-        json.dump(r, f, ensure_ascii=False, indent=1)
-    for k, v in r.items():
-        o = v["output"]
-        print(f"{k:22s} need {o['need_total']:8.0f}  left {o['left_at_end_total']:8.0f}  needed {o['buses_needed']} short {o['short']}  first {o['first_step_buses']}")
+    for name, count_waiting in (("expected_plan.json", False), ("expected_plan_backlog.json", True)):
+        r = run(count_waiting)
+        with open(name, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(r, f, ensure_ascii=False, indent=1)
+        print(name)
+        for k, v in r.items():
+            o = v["output"]
+            print(f"{k:22s} need {o['need_total']:8.0f}  left {o['left_at_end_total']:8.0f}  needed {o['buses_needed']} short {o['short']}  first {o['first_step_buses']}")

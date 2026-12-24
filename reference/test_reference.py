@@ -115,6 +115,37 @@ def test_plan_matches_expected_file(result):
     assert json.loads(json.dumps(result)) == gold
 
 
+@pytest.fixture(scope="module")
+def result_backlog():
+    return P.run(count_waiting=True)
+
+
+def test_backlog_plan_matches_expected_file(result_backlog):
+    gold = json.load(open("expected_plan_backlog.json", encoding="utf-8"))
+    assert json.loads(json.dumps(result_backlog)) == gold
+
+
+def test_no_bus_idles_while_people_wait(net, monkeypatch):
+    # 每一步：只要有巴士没派出去，那一步结束时就不能还有人在等
+    steps = []
+    split_ours = D.split_ours
+
+    def record(want, buses, cap, floor=1):
+        out = split_ours(want, buses, cap, floor)
+        steps.append((buses - sum(out.values()), D.left_behind(want, out, cap)))
+        return out
+
+    monkeypatch.setattr(D, "split_ours", record)
+    P.run(count_waiting=True)
+    assert any(idle for idle, _ in steps)
+    assert all(left < 1e-6 for idle, left in steps if idle)
+
+
+def test_counting_waiting_people_never_leaves_more(result, result_backlog):
+    for k in result:
+        assert result_backlog[k]["output"]["left_at_end_total"] <= result[k]["output"]["left_at_end_total"], k
+
+
 def test_shuttle_train_cuts_bus_demand(result):
     o = {k: v["output"] for k, v in result.items()}
     assert o["A_train_472"]["need_total"] < o["A_no_train"]["need_total"] / 2

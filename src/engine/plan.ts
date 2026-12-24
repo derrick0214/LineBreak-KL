@@ -1,10 +1,10 @@
 /**
  * 派车方案（F3、F4、F5、F12）：接驳列车先载，剩下的给巴士，每 10 分钟滚动一次。
  *
- * 全部是模拟。算法跟 reference/plan.py 一样。
+ * 全部是模拟。算法跟 reference/plan.py 一样，countWaiting 开着和关掉都一样。
  * 假设值都由外面传进来，这里不藏预设值。
  */
-import { assignBuses, rollBacklog } from "./dispatch";
+import { type Assign, assignBuses, stillWaiting } from "./dispatch";
 import { type Closure, type Leg, type Network, boardings } from "./network";
 
 /** Masjid Jamek。离它越来越近 = 往市中心 */
@@ -38,6 +38,13 @@ export interface PlanInput {
   cityShare: number;
   stepMin: number;
   minBusPerStation: number;
+  /**
+   * 派车时，已经在等的人算不算进去。画面一律用 true。
+   * false 是旧算法，会让巴士闲着、人还在等，只留给测试对照。
+   */
+  countWaiting: boolean;
+  /** 换一种派法来比较；不填就是我们的方法 */
+  assign?: Assign;
 }
 
 export interface PlanStep {
@@ -76,6 +83,9 @@ export function makePlan(net: Network, input: PlanInput): Plan {
   const perBus = (input.busSeats * 60) / input.busCycleMin;
   const perStep = stepMin / 60;
 
+  const assign = input.assign ?? ((need, buses, capacity) => assignBuses(need, buses, capacity, input.minBusPerStation));
+  let waiting = new Map(gates.map((g) => [g, 0]));
+
   const steps: PlanStep[] = [];
   const busesNeeded: Range = { min: 0, max: 0 };
   for (let at = 0; at < input.durationMin; at += stepMin) {
@@ -84,8 +94,17 @@ export function makePlan(net: Network, input: PlanInput): Plan {
     const rest = train ? afterTrain(all, towardCity, route, train) : all;
     const need = perGate(rest, gates);
     const here = input.buses.reduce((n, b) => n + (b.arrivesAt <= at ? b.count : 0), 0);
-    const buses = assignBuses(need, here, perBus, input.minBusPerStation);
-    steps.push({ at, demand: perGate(all, gates), need, buses, backlog: new Map() });
+    // 在等的人要在这一步内载走，所以换算成每小时
+    const want = input.countWaiting ? new Map(gates.map((g) => [g, need.get(g)! + waiting.get(g)! / perStep])) : need;
+    const buses = assign(want, here, perBus);
+    const backlog = new Map(
+      gates.map((g) => {
+        const arriving = need.get(g)! * perStep + waiting.get(g)!;
+        return [g, stillWaiting(arriving, buses.get(g)! * perBus * perStep)] as const;
+      }),
+    );
+    steps.push({ at, demand: perGate(all, gates), need, buses, backlog });
+    waiting = backlog;
     busesNeeded.min = Math.max(busesNeeded.min, wholeBuses(peakLoad(rest, route), perBus));
     busesNeeded.max = Math.max(
       busesNeeded.max,
@@ -93,15 +112,9 @@ export function makePlan(net: Network, input: PlanInput): Plan {
     );
   }
 
-  let needTotal = 0;
-  let backlogAtEnd = 0;
-  for (const g of gates) {
-    const arriving = steps.map((s) => s.need.get(g)! * perStep);
-    const left = rollBacklog(arriving, steps.map((s) => s.buses.get(g)! * perBus * perStep));
-    steps.forEach((s, i) => s.backlog.set(g, left[i]!));
-    needTotal += arriving.reduce((a, b) => a + b, 0);
-    backlogAtEnd += left.at(-1) ?? 0;
-  }
+  const total = (values: Iterable<number>) => [...values].reduce((a, b) => a + b, 0);
+  const needTotal = total(steps.map((s) => total(s.need.values()) * perStep));
+  const backlogAtEnd = total(waiting.values());
   const owned = input.buses.reduce((n, b) => n + b.count, 0);
   return {
     steps,

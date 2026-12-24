@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assignBuses, rollBacklog } from "../src/engine/dispatch";
+import { assignBuses, splitByWeight, stillWaiting } from "../src/engine/dispatch";
+import { boardings } from "../src/engine/network";
 import { makePlan, type PlanInput } from "../src/engine/plan";
 import { assumedValues, type IncidentId, incidentTrain } from "../src/engine/scenarios";
 import { base, IDS, incident, readAnswer, splitIncident, sum } from "./helpers";
@@ -26,6 +27,7 @@ interface Case {
   };
 }
 const answers = await readAnswer<Record<string, Case>>("expected_plan.json");
+const backlogAnswers = await readAnswer<Record<string, Case>>("expected_plan_backlog.json");
 const splits = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, await splitIncident(id)] as const)));
 
 function planFor(id: IncidentId, change: Partial<PlanInput> = {}) {
@@ -39,15 +41,17 @@ function planFor(id: IncidentId, change: Partial<PlanInput> = {}) {
     train: null,
     hourShare: base.hourShare,
     ...assumedValues(base.assumptions, id),
+    countWaiting: true,
     ...change,
   });
 }
 
-function planCase({ input: i }: Case) {
+function planCase({ input: i }: Case, countWaiting: boolean) {
   return planFor(i.incident, {
     startMin: i.start_min,
     durationMin: i.minutes,
     buses: i.buses.map(([count, arrivesAt]) => ({ count, arrivesAt })),
+    countWaiting,
     train: i.train ? { gates: i.train[0], everyMin: i.train[1], capacity: i.train[2] } : null,
     ...(i.city_share !== undefined && { cityShare: i.city_share }),
     ...(i.cycle_min !== undefined && { busCycleMin: i.cycle_min }),
@@ -59,11 +63,14 @@ function expectClose(got: ReadonlyMap<string, number>, want: Numbers) {
   for (const [gate, n] of Object.entries(want)) expect(Math.abs(got.get(gate)! - n), gate).toBeLessThanOrEqual(1);
 }
 
-describe("跟 reference/expected_plan.json 一致", () => {
-  it("答案里有 10 个情况", () => expect(Object.keys(answers)).toHaveLength(10));
+describe.each([
+  { file: "expected_plan_backlog.json", cases: backlogAnswers, countWaiting: true },
+  { file: "expected_plan.json", cases: answers, countWaiting: false },
+])("跟 reference/$file 一致", ({ cases, countWaiting }) => {
+  it("答案里有 10 个情况", () => expect(Object.keys(cases)).toHaveLength(10));
 
-  it.each(Object.entries(answers))("%s", (_, c) => {
-    const p = planCase(c);
+  it.each(Object.entries(cases))("%s", (_, c) => {
+    const p = planCase(c, countWaiting);
     const want = c.output;
     expect(Math.abs(p.needTotal - want.need_total)).toBeLessThanOrEqual(1);
     expect(Math.abs(p.backlogAtEnd - want.left_at_end_total)).toBeLessThanOrEqual(1);
@@ -73,6 +80,57 @@ describe("跟 reference/expected_plan.json 一致", () => {
     expect([p.busesNeeded.min, p.busesNeeded.max]).toEqual(want.buses_needed);
     expect([p.busesShort.min, p.busesShort.max]).toEqual(want.short);
   });
+});
+
+describe("只要还有人在等，就不能有巴士闲着", () => {
+  const idle = (p: ReturnType<typeof planFor>, buses: Case["input"]["buses"]) =>
+    p.steps.map((s) => ({
+      spare: buses.reduce((n, [count, at]) => n + (at <= s.at ? count : 0), 0) - sum(s.buses.values()),
+      waiting: sum(s.backlog.values()),
+    }));
+
+  it.each(Object.entries(backlogAnswers))("%s", (_, c) => {
+    for (const s of idle(planCase(c, true), c.input.buses)) if (s.spare > 0) expect(s.waiting).toBeLessThan(1e-6);
+  });
+
+  it("各种巴士数量和方向都一样", () => {
+    const train = incidentTrain(incident("A"), 472);
+    let spareSteps = 0;
+    for (const cityShare of [0.2, 0.5, 0.8]) {
+      for (let count = 0; count <= 40; count++) {
+        const p = planFor("A", { startMin: 480, durationMin: 180, train, cityShare, buses: [{ count, arrivesAt: 0 }, { count: 3, arrivesAt: 40 }] });
+        for (const s of idle(p, [[count, 0], [3, 40]])) {
+          if (s.spare <= 0) continue;
+          spareSteps++;
+          expect(s.waiting).toBeLessThan(1e-6);
+        }
+      }
+    }
+    expect(spareSteps).toBeGreaterThan(0);
+  });
+
+  it("旧算法会犯这个错，所以只留给对照", () => {
+    const c = answers["A_train_472"]!;
+    expect(idle(planCase(c, false), c.input.buses).some((s) => s.spare > 0 && s.waiting > 100)).toBe(true);
+  });
+});
+
+describe("三种派法", () => {
+  // docs/FINDINGS.md 第 4 节：12 月 8 日，来回 70 分钟，每小时载不走的人
+  it.each([[6, 1638, 1638, 1638], [18, 1251, 1165, 1041], [24, 1115, 1065, 743], [30, 1015, 966, 445], [36, 916, 866, 147]])(
+    "%i 辆，跟 FINDINGS 的表一致",
+    (buses, even, byEntries, ours) => {
+      const { trips, split } = splits.B!;
+      const share = sum(base.hourShare.slice(11, 14)) / 3;
+      const need = new Map([...boardings(split.legs)].sort().map(([g, n]) => [g, n * share]));
+      const entries = new Map([...need.keys()].map((g) => [g, sum(trips.filter((t) => t.from === g).map((t) => t.count))]));
+      const perBus = (58 * 60) / 70;
+      const left = (plan: Map<string, number>) => Math.round(sum([...need].map(([g, n]) => Math.max(0, n - plan.get(g)! * perBus))));
+      expect(left(splitByWeight(new Map([...need.keys()].map((g) => [g, 1])), buses))).toBe(even);
+      expect(left(splitByWeight(entries, buses))).toBe(byEntries);
+      expect(left(assignBuses(need, buses, perBus, 1))).toBe(ours);
+    },
+  );
 });
 
 describe("派车方案", () => {
@@ -122,8 +180,13 @@ describe("分车和积压", () => {
     expect(Object.fromEntries(assignBuses(need, 1, 116, 1))).toEqual({ a: 1, b: 0, c: 0 });
   });
 
-  it("还没到的巴士不算运力", () => {
-    expect(rollBacklog([100, 100, 100], [0, 0, 60])).toEqual([100, 200, 240]);
-    expect(rollBacklog([10, 0], [50, 50])).toEqual([0, 0]);
+  it("还在等的人不会变成负数", () => {
+    expect(stillWaiting(300, 60)).toBe(240);
+    expect(stillWaiting(10, 50)).toBe(0);
+  });
+
+  it("晚到的巴士，到了才算运力", () => {
+    const p = planFor("B", { buses: [{ count: 3, arrivesAt: 20 }] });
+    expect(p.steps.slice(0, 4).map((s) => sum(s.buses.values()))).toEqual([0, 0, 3, 3]);
   });
 });

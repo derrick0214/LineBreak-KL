@@ -3,6 +3,9 @@
  * 跟 reference/dispatch.py 的 split_ours、reference/network.py 的 roll 一样。
  */
 
+/** 派法：每站每小时人数、几辆车、一辆车每小时载几人 -> 每站几辆 */
+export type Assign = (need: ReadonlyMap<string, number>, buses: number, capacity: number) => Map<string, number>;
+
 /**
  * 先给每个有需求的站保底，再把下一辆派去能多载最多人的站。
  * 全部够了就停，多的车留作后备。
@@ -49,9 +52,17 @@ export function assignBuses(
   return out;
 }
 
-/** 每一步的积压 = max(0, 上一步积压 + 新到的人 − 已到岗运力) */
-export function rollBacklog(arriving: readonly number[], capacity: readonly number[]): number[] {
-  if (arriving.length !== capacity.length) throw new Error("人数和运力的步数不一样");
-  let left = 0;
-  return arriving.map((n, i) => (left = Math.max(0, left + n - capacity[i]!)));
+/** 对照用：按比例分整数辆，总数一定等于 buses。跟 reference/dispatch.py 的 split_by_weight 一样。 */
+export function splitByWeight(weights: ReadonlyMap<string, number>, buses: number): Map<string, number> {
+  const total = [...weights.values()].reduce((a, b) => a + b, 0);
+  if (!(total > 0)) throw new Error("weights 总和要大过 0");
+  const exact = [...weights].map(([s, w]) => [s, (w / total) * buses] as const);
+  const out = new Map(exact.map(([s, x]) => [s, Math.floor(x)]));
+  const spare = buses - [...out.values()].reduce((a, b) => a + b, 0);
+  const byRest = [...exact].sort(([s, x], [r, y]) => y - Math.floor(y) - (x - Math.floor(x)) || (s < r ? -1 : 1));
+  for (const [s] of byRest.slice(0, spare)) out.set(s, out.get(s)! + 1);
+  return out;
 }
+
+/** 一步结束时还在等的人 = max(0, 上一步在等的 + 新到的 − 已到岗运力) */
+export const stillWaiting = (people: number, capacity: number): number => Math.max(0, people - capacity);

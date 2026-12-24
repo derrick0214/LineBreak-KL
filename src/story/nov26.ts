@@ -38,7 +38,7 @@ export async function nov26Peak({ net, hourShare, incidents, assumptions }: Base
   if (!train) throw new Error("11 月 26 日应该有接驳列车");
   const assumed = assumedValues(assumptions, "A");
   const plan = makePlan(net, {
-    legs: split.legs, closed, hourShare, train, buses: [],
+    legs: split.legs, closed, hourShare, train, buses: [], countWaiting: true,
     startMin: START_HOUR * 60, durationMin: (PEAK_HOUR + 1 - START_HOUR) * 60, ...assumed,
   });
   const turnbacks = Object.values(incident.turnback);

@@ -41,7 +41,7 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `src/scene/` | 3D 地图、断口、人柱 |
 | `src/data/` | 读取资料 |
 | `tests/` | 正式版的测试，核对标准答案 |
-| `reference/` | 参考计算和 18 个测试 |
+| `reference/` | 参考计算和 21 个测试 |
 | `exam/` | 考 AI 用的题目和答案 |
 
 ## 数据来源

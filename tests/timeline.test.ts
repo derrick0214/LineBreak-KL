@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { nov26Peak } from "../src/story/nov26";
+import { loadNov26 } from "../src/story/nov26";
 import { CHAPTERS, clockText, DURATION, frameAt, pillarAt } from "../src/story/timeline";
 import { base, read } from "./helpers";
 
-const m = await nov26Peak(base, read);
+const day = await loadNov26(base, read);
+const m = { ...day, ...day.peak(day.defaults) };
+const frame = (t: number) => frameAt(t, 120);
 const seconds = Array.from({ length: DURATION * 10 + 1 }, (_, i) => i / 10);
 
 describe("时间轴", () => {
@@ -11,15 +13,17 @@ describe("时间轴", () => {
     CHAPTERS.forEach((c, i) => expect(c.start).toBe(i ? CHAPTERS[i - 1]!.end : 0));
   });
 
-  it("先看到平常，最后停在断线后的 9 点", () => {
-    expect(frameAt(0)).toMatchObject({ chapter: 0, fly: 0, cut: 0, broken: 0, trains: 0 });
-    expect(frameAt(DURATION)).toMatchObject({ chapter: 2, fly: 1, cut: 1, broken: 1, trains: 1, minute: 60 });
-    expect(frameAt(-5)).toEqual(frameAt(0));
-    expect(frameAt(999)).toEqual(frameAt(DURATION));
+  it("先看到平常，再停在 9 点，最后走完预计的时长", () => {
+    expect(frame(0)).toMatchObject({ chapter: 0, fly: 0, cut: 0, broken: 0, trains: 0, dispatch: 0 });
+    expect(frame(44.9)).toMatchObject({ chapter: 2, fly: 1, cut: 1, broken: 1, trains: 1, minute: 60, replay: 1, dispatch: 0 });
+    expect(frame(47)).toMatchObject({ chapter: 3, trains: 0, replay: 0, dispatch: 1, busMinute: 0 });
+    for (const minutes of [60, 120, 180]) expect(frameAt(DURATION, minutes).busMinute).toBe(minutes);
+    expect(frame(-5)).toEqual(frame(0));
+    expect(frame(999)).toEqual(frame(DURATION));
   });
 
   it("时钟", () => {
-    expect([-9, 0, 24.5, 60].map(clockText)).toEqual(["8:00", "8:00", "8:24", "9:00"]);
+    expect([-9, 0, 24.5, 60, 130].map(clockText)).toEqual(["8:00", "8:00", "8:24", "9:00", "10:10"]);
   });
 });
 

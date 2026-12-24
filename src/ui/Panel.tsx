@@ -1,0 +1,176 @@
+import { type ReactNode, useId } from "react";
+import type { Pillar } from "../story/moment";
+import { type Dispatch, type Nov26, REAL_TRIPS, type Settings } from "../story/nov26";
+import { clockText, stepAt, waitingAt } from "../story/timeline";
+import { people, percent, shortText, span } from "./words";
+
+const MOST_BUSES = 200;
+
+interface Props {
+  day: Nov26;
+  stations: readonly Pillar[];
+  settings: Settings;
+  dispatch: Dispatch;
+  /** 8 点后几分钟 */
+  minute: number;
+  onChange: (s: Settings) => void;
+  onClose: () => void;
+}
+
+export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, minute, onChange, onClose }: Props) {
+  const set = (change: Partial<Settings>) => onChange({ ...s, ...change });
+  const setBatch = (i: number, change: Partial<Settings["buses"][number]>) =>
+    set({ buses: s.buses.map((b, j) => (j === i ? { ...b, ...change } : b)) });
+  const owned = s.buses.reduce((n, b) => n + b.count, 0);
+  const here = s.buses.reduce((n, b) => n + (b.arrivesAt <= stepAt(plan, minute).at ? b.count : 0), 0);
+  const { buses } = stepAt(plan, minute);
+  const spare = here - [...buses.values()].reduce((a, b) => a + b, 0);
+  const sameResult = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
+  const { limits, defaults } = day;
+  const assumedChanged = (["busCycleMin", "busSeats", "cityShare", "trainCapacity"] as const).some((k) => s[k] !== defaults[k]);
+
+  return (
+    <aside className="panel" aria-label="派车面板">
+      <div className="answer">
+        <h2 aria-live="polite">{shortText(plan.busesShort)}</h2>
+        <button type="button" className="close" onClick={onClose}>收起</button>
+        <p>
+          最忙时需要 {span(plan.busesNeeded)} 辆，手上有 {owned} 辆。
+          {plan.busesNeeded.min !== plan.busesNeeded.max && "少的是来回都载满，多的是只有一边载满。"}
+        </p>
+      </div>
+
+      <section>
+        <h3>手上的巴士</h3>
+        <div className="batch">
+          <Count label="现在几辆" value={s.buses[0]!.count} max={MOST_BUSES} onChange={(count) => setBatch(0, { count })} />
+          辆，现在就能派
+        </div>
+        {s.buses.slice(1).map((b, i) => (
+          <div className="batch" key={i}>
+            <Count label={`晚到第 ${i + 1} 批几辆`} value={b.count} max={MOST_BUSES} onChange={(count) => setBatch(i + 1, { count })} />
+            辆，
+            <Count label={`晚到第 ${i + 1} 批几分钟后到`} value={b.arrivesAt} max={180} step={10} onChange={(arrivesAt) => setBatch(i + 1, { arrivesAt })} />
+            分钟后到
+            <button type="button" className="text" onClick={() => set({ buses: s.buses.filter((_, j) => j !== i + 1) })}>删掉</button>
+          </div>
+        ))}
+        {s.buses.length < 4 && (
+          <button type="button" className="text" onClick={() => set({ buses: [...s.buses, { count: 3, arrivesAt: 20 }] })}>
+            加一批晚到的
+          </button>
+        )}
+        <fieldset className="choice">
+          <legend>预计还要修多久</legend>
+          {[1, 2, 3].map((h) => (
+            <label key={h}>
+              <input type="radio" name="duration" checked={s.durationMin === h * 60} onChange={() => set({ durationMin: h * 60 })} />
+              <span>{h} 小时</span>
+            </label>
+          ))}
+        </fieldset>
+      </section>
+
+      <section>
+        <h3>{clockText(stepAt(plan, minute).at)} 派去哪里</h3>
+        <table>
+          <thead><tr><th>站</th><th>巴士</th><th>在等的人</th></tr></thead>
+          <tbody>
+            {stations.map((p) => (
+              <tr key={p.gate}>
+                <th scope="row">{p.name}</th>
+                <td>{buses.get(p.gate)}</td>
+                <td>{people(waitingAt(plan, p.gate, minute))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {spare > 0 && <p className="note">{spare} 辆留作后备，不用派也载得完。</p>}
+      </section>
+
+      <section>
+        <h3>换一种派法会怎样</h3>
+        <table>
+          <thead><tr><th>派法</th><th>最多时在等</th><th>{clockText(s.durationMin)} 在等</th></tr></thead>
+          <tbody>
+            {rivals.map((r) => (
+              <tr key={r.name}><th scope="row">{r.name}</th><td>{people(r.most)}</td><td>{people(r.atEnd)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="note">{sameResult ? "这个数量下，三种派法一样。" : "后两种只是对照，不代表调度员真的这样派。"}</p>
+      </section>
+
+      <section>
+        <h3>假设，不是量出来的</h3>
+        <Slide label="巴士来回一趟" value={s.busCycleMin} limit={limits.busCycleMin} step={5} show={(x) => `${x} 分钟`} note={day.cycleNote} onChange={(busCycleMin) => set({ busCycleMin })} />
+        <Slide label="往市中心的人" value={s.cityShare} limit={limits.cityShare} step={0.05} show={percent} note="没有资料，早上通常较多" onChange={(cityShare) => set({ cityShare })} />
+        <Slide label="接驳列车一列载" value={s.trainCapacity} limit={limits.trainCapacity} step={8} show={(x) => `${x} 人`} note="当天的车型不明" onChange={(trainCapacity) => set({ trainCapacity })} />
+        <fieldset className="choice">
+          <legend>一辆巴士载</legend>
+          {limits.busSeats.map((seats, i) => (
+            <label key={seats}>
+              <input type="radio" name="seats" checked={s.busSeats === seats} onChange={() => set({ busSeats: seats })} />
+              <span>{i ? "双层" : "单层"} {seats} 人</span>
+            </label>
+          ))}
+        </fieldset>
+        {assumedChanged && (
+          <button
+            type="button"
+            className="text"
+            onClick={() => set({ busCycleMin: defaults.busCycleMin, busSeats: defaults.busSeats, cityShare: defaults.cityShare, trainCapacity: defaults.trainCapacity })}
+          >
+            改回原本的假设
+          </button>
+        )}
+      </section>
+
+      <section>
+        <h3>当天真实的数字</h3>
+        <p>
+          少了约 {people(Math.round((REAL_TRIPS.usual - REAL_TRIPS.actual) / 100) * 100)} 趟行程，约 {percent(1 - REAL_TRIPS.actual / REAL_TRIPS.usual)}。
+        </p>
+        <p className="note">
+          平常约 {people(REAL_TRIPS.usual)} 趟用到这一段，当天 {people(REAL_TRIPS.actual)} 趟，只算 Kelana Jaya 线内。这不是派车方案的效果。
+        </p>
+      </section>
+    </aside>
+  );
+}
+
+function Count({ label, value, max, step = 1, onChange }: { label: string; value: number; max: number; step?: number; onChange: (n: number) => void }) {
+  const change = (n: number) => {
+    if (Number.isFinite(n)) onChange(Math.min(max, Math.max(0, Math.round(n))));
+  };
+  return (
+    <span className="count">
+      <button type="button" aria-label={`${label}：减少`} disabled={value <= 0} onClick={() => change(value - step)}>−</button>
+      <input type="number" inputMode="numeric" aria-label={label} min={0} max={max} value={value} onChange={(e) => change(e.currentTarget.valueAsNumber)} />
+      <button type="button" aria-label={`${label}：增加`} disabled={value >= max} onClick={() => change(value + step)}>+</button>
+    </span>
+  );
+}
+
+interface SlideProps {
+  label: string;
+  value: number;
+  limit: readonly [number, number];
+  step: number;
+  show: (x: number) => ReactNode;
+  note: string;
+  onChange: (x: number) => void;
+}
+
+function Slide({ label, value, limit: [min, max], step, show, note, onChange }: SlideProps) {
+  const id = useId();
+  return (
+    <div className="slide">
+      <label htmlFor={id}>
+        {label} <span className="note">{note}</span>
+      </label>
+      <output htmlFor={id}>{show(value)}</output>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.currentTarget.valueAsNumber.toFixed(2)))} />
+    </div>
+  );
+}

@@ -12,6 +12,8 @@ export class Flow {
   private readonly phase: Float32Array;
   private readonly minutes: Float32Array;
   private readonly aside: Float32Array;
+  /** 人少的时候，先不画号码大的 */
+  private readonly rank: Float32Array;
   private readonly out: Float32Array;
 
   /** aboard 的 key 是「月台>月台」 */
@@ -26,6 +28,8 @@ export class Flow {
     const phase: number[] = [];
     const minutes: number[] = [];
     const aside: number[] = [];
+    const rank: number[] = [];
+    const lot = seeded(8);
     let index = 0;
     for (const [way, people] of aboard) {
       const [from, to] = way.split(">") as [string, string];
@@ -39,6 +43,7 @@ export class Flow {
         minutes.push(s.minutes);
         const [x, y] = offset([0, 0], (random() - 0.5) * 60, (random() - 0.5) * 60);
         aside.push(x, y);
+        rank.push(lot());
       }
       index++;
     }
@@ -48,20 +53,24 @@ export class Flow {
     this.phase = Float32Array.from(phase);
     this.minutes = Float32Array.from(minutes);
     this.aside = Float32Array.from(aside);
+    this.rank = Float32Array.from(rank);
     this.out = new Float32Array(this.count * 3);
   }
 
-  /** 走了几分钟之后，每个光点的位置：[经度, 纬度, 高度, ...] */
-  at(ride: number): Float32Array {
-    const { cells, stretch, phase, minutes, aside, out } = this;
+  /** 走了几分钟之后，每个光点的位置：[经度, 纬度, 高度, ...]。busy：人数是原本的几成。 */
+  at(ride: number, busy: number): Float32Array {
+    const { cells, stretch, phase, minutes, aside, rank, out } = this;
+    let n = 0;
     for (let i = 0; i < this.count; i++) {
+      if (rank[i]! >= busy) continue;
       const along = (phase[i]! + ride / minutes[i]!) % 1;
       const cell = Math.min(CELLS - 1, Math.floor(along * CELLS));
       const f = along * CELLS - cell;
       const at = (stretch[i]! * (CELLS + 1) + cell) * 2;
-      out[i * 3] = cells[at]! + (cells[at + 2]! - cells[at]!) * f + aside[i * 2]!;
-      out[i * 3 + 1] = cells[at + 1]! + (cells[at + 3]! - cells[at + 1]!) * f + aside[i * 2 + 1]!;
+      out[n++] = cells[at]! + (cells[at + 2]! - cells[at]!) * f + aside[i * 2]!;
+      out[n++] = cells[at + 1]! + (cells[at + 3]! - cells[at + 1]!) * f + aside[i * 2 + 1]!;
+      out[n++] = 0;
     }
-    return out;
+    return out.subarray(0, n);
   }
 }

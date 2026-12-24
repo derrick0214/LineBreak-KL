@@ -13,16 +13,19 @@ export interface Incident {
   /** 列车掉头的站，用闸口编号 */
   turnback: Record<string, string>;
   shuttle_train: { every_min: number; stations: string[] } | null;
+  /** null = 找不到 */
+  buses: { count: number | null };
 }
 
 export interface Assumptions {
   bus_single_seats: { value: number };
-  bus_cycle_min: { by_incident: Record<IncidentId, { value: number; low: number | null; high: number | null; why: string }> };
+  bus_double_seats: { value: number };
+  bus_cycle_min: { range: [number, number]; by_incident: Record<IncidentId, { value: number; low: number | null; high: number | null; why: string }> };
   train_capacity_range: { value: [number, number] };
   reroute_limit_min: { value: number };
   step_min: { value: number };
   min_bus_per_station: { value: number };
-  direction_share: { value: number };
+  direction_share: { value: number; range: [number, number] };
 }
 
 export const incidentClosure = (net: Network, incident: Incident): Closure => net.close(incident.closed_edges);

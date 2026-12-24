@@ -22,7 +22,7 @@ for (const offline of [false, true]) {
     await slider(page).fill("18");
     await expect(page.getByRole("heading")).toHaveText("11 月 26 日，轨道断电");
     await expect(page.getByText("这一段断了")).toBeInViewport();
-    await slider(page).fill("45");
+    await slider(page).fill("44.5");
     await expect(page.getByRole("heading")).toHaveText("9:00，整车人被放下来");
     await expect(page.locator(".turnback", { hasText: "Lembah Subang" })).toContainText("2,780人");
     await expect(page.locator(".turnback", { hasText: "Lembah Subang" })).toContainText("还在等 420 人");
@@ -46,17 +46,18 @@ test("可以暂停、继续和跳到任何一段", async ({ page }) => {
   await page.getByRole("button", { name: "播放" }).click();
   await expect.poll(() => second(page)).toBeGreaterThan(20.5);
 
-  await slider(page).fill("44.8");
+  await slider(page).fill("71.8");
   await expect(page.getByRole("button", { name: "播放" })).toBeVisible(); // 播完自己停
-  expect(await second(page)).toBe(45);
+  expect(await second(page)).toBe(72);
   await page.getByRole("button", { name: "播放" }).click(); // 再按就从头来
   await expect.poll(() => second(page)).toBeLessThan(5);
 });
 
-test("要求减少动画时，不自动播放，直接看最后的画面", async ({ page }) => {
+test("要求减少动画时，不自动播放，直接看人柱最高的画面", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await page.waitForTimeout(300);
-  expect(await second(page)).toBe(45);
+  expect(await second(page)).toBe(44.9);
+  await expect(page.locator(".turnback", { hasText: "Lembah Subang" })).toContainText("2,780人");
   await expect(page.getByRole("button", { name: "播放" })).toBeVisible();
 });

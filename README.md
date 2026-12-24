@@ -38,6 +38,7 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `data/` | 车站、路线、乘客、4 场断线、假设 |
 | `src/engine/` | 正式版的计算：转线、派车、积压、缺车范围 |
 | `src/story/` | 重播某一刻的数字 |
+| `src/ui/` | 派车面板和时间轴 |
 | `src/scene/` | 3D 地图、断口、人柱 |
 | `src/data/` | 读取资料 |
 | `tests/` | 正式版的测试，核对标准答案 |

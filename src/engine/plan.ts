@@ -1,0 +1,224 @@
+/**
+ * 派车方案（F3、F4、F5、F12）：接驳列车先载，剩下的给巴士，每 10 分钟滚动一次。
+ *
+ * 全部是模拟。算法跟 reference/plan.py 一样。
+ * 假设值都由外面传进来，这里不藏预设值。
+ */
+import { assignBuses, rollBacklog } from "./dispatch";
+import { type Closure, type Leg, type Network, boardings } from "./network";
+
+/** Masjid Jamek。离它越来越近 = 往市中心 */
+const CITY_HUB = "KJ13";
+
+export interface BusBatch {
+  count: number;
+  /** 断线开始后几分钟才到 */
+  arrivesAt: number;
+}
+
+export interface ShuttleTrain {
+  gates: readonly string[];
+  everyMin: number;
+  capacity: number;
+}
+
+export interface PlanInput {
+  legs: readonly Leg[];
+  closed: Closure;
+  /** 从午夜算起几分钟 */
+  startMin: number;
+  durationMin: number;
+  buses: readonly BusBatch[];
+  train: ShuttleTrain | null;
+  /** 每小时占全天的比例，24 个数，加起来约 1 */
+  hourShare: readonly number[];
+  busSeats: number;
+  busCycleMin: number;
+  /** 往市中心的人占几成，0 至 1 */
+  cityShare: number;
+  stepMin: number;
+  minBusPerStation: number;
+}
+
+export interface PlanStep {
+  /** 断线开始后几分钟 */
+  at: number;
+  /** 每小时要接驳几人，还没扣掉列车 */
+  demand: Map<string, number>;
+  /** 列车载走之后，每小时还剩几人要靠巴士 */
+  need: Map<string, number>;
+  buses: Map<string, number>;
+  /** 这一步结束时还有几人在等 */
+  backlog: Map<string, number>;
+}
+
+/** 最少 = 来回都载满；最多 = 只有一边载满 */
+export interface Range {
+  min: number;
+  max: number;
+}
+
+export interface Plan {
+  steps: PlanStep[];
+  /** 整段时间要靠巴士的总人数 */
+  needTotal: number;
+  backlogAtEnd: number;
+  busesNeeded: Range;
+  busesShort: Range;
+}
+
+export function makePlan(net: Network, input: PlanInput): Plan {
+  check(input);
+  const { legs, train, stepMin, startMin } = input;
+  const route = shuttleRoutes(net, input.closed);
+  const towardCity = cityBound(net, legs);
+  const gates = [...boardings(legs).keys()].sort();
+  const perBus = (input.busSeats * 60) / input.busCycleMin;
+  const perStep = stepMin / 60;
+
+  const steps: PlanStep[] = [];
+  const busesNeeded: Range = { min: 0, max: 0 };
+  for (let at = 0; at < input.durationMin; at += stepMin) {
+    const hour = Math.floor((startMin + at) / 60) % 24;
+    const all = hourlyLegs(legs, towardCity, input.hourShare[hour]!, input.cityShare);
+    const rest = train ? afterTrain(all, towardCity, route, train) : all;
+    const need = perGate(rest, gates);
+    const here = input.buses.reduce((n, b) => n + (b.arrivesAt <= at ? b.count : 0), 0);
+    const buses = assignBuses(need, here, perBus, input.minBusPerStation);
+    steps.push({ at, demand: perGate(all, gates), need, buses, backlog: new Map() });
+    busesNeeded.min = Math.max(busesNeeded.min, wholeBuses(peakLoad(rest, route), perBus));
+    busesNeeded.max = Math.max(
+      busesNeeded.max,
+      [...need.values()].reduce((sum, n) => sum + wholeBuses(n, perBus), 0),
+    );
+  }
+
+  let needTotal = 0;
+  let backlogAtEnd = 0;
+  for (const g of gates) {
+    const arriving = steps.map((s) => s.need.get(g)! * perStep);
+    const left = rollBacklog(arriving, steps.map((s) => s.buses.get(g)! * perBus * perStep));
+    steps.forEach((s, i) => s.backlog.set(g, left[i]!));
+    needTotal += arriving.reduce((a, b) => a + b, 0);
+    backlogAtEnd += left.at(-1) ?? 0;
+  }
+  const owned = input.buses.reduce((n, b) => n + b.count, 0);
+  return {
+    steps,
+    needTotal,
+    backlogAtEnd,
+    busesNeeded,
+    busesShort: { min: Math.max(0, busesNeeded.min - owned), max: Math.max(0, busesNeeded.max - owned) },
+  };
+}
+
+function check(i: PlanInput): void {
+  const positive = { durationMin: i.durationMin, busSeats: i.busSeats, busCycleMin: i.busCycleMin, stepMin: i.stepMin };
+  for (const [k, v] of Object.entries(positive)) if (!(v > 0 && v < Infinity)) throw new Error(`${k} 要大过 0`);
+  if (!(i.startMin >= 0 && i.startMin < Infinity)) throw new Error("startMin 不能是负数");
+  if (!(i.cityShare >= 0 && i.cityShare <= 1)) throw new Error("cityShare 要在 0 到 1 之间");
+  if (i.hourShare.length !== 24) throw new Error("hourShare 要有 24 个小时");
+  for (const b of i.buses) {
+    if (!Number.isInteger(b.count) || b.count < 0) throw new Error(`巴士数量不对：${b.count}`);
+    if (Number.isNaN(b.arrivesAt)) throw new Error("不知道巴士几时到，要先问清楚");
+  }
+  if (i.train && !(i.train.everyMin > 0 && i.train.capacity >= 0)) throw new Error("接驳列车的班次或载客量不对");
+}
+
+/** 哪些需求是往市中心的 */
+function cityBound(net: Network, legs: readonly Leg[]): boolean[] {
+  const { minutes } = net.tree(CITY_HUB);
+  const far = (gate: string) => Math.min(...net.platformsAt(gate).map((p) => minutes.get(p) ?? Infinity));
+  return legs.map((l) => far(l.to) < far(l.from));
+}
+
+/** 某一小时的需求。先按方向分，再按每条需求的大小分。 */
+function hourlyLegs(legs: readonly Leg[], towardCity: readonly boolean[], share: number, cityShare: number): Leg[] {
+  let city = 0;
+  let away = 0;
+  legs.forEach((l, i) => (towardCity[i] ? (city += l.count) : (away += l.count)));
+  const total = (city + away) * share;
+  return legs.map((l, i) => {
+    const [side, w] = towardCity[i] ? [city, cityShare] : [away, 1 - cityShare];
+    return { ...l, count: side > 0 ? (total * w * l.count) / side : 0 };
+  });
+}
+
+/** 扣掉接驳列车载走的人。上车站和下车站都有列车停才算。每个方向的运力看最挤的一段。 */
+function afterTrain(legs: readonly Leg[], towardCity: readonly boolean[], route: Route, train: ShuttleTrain): Leg[] {
+  const stops = new Set(train.gates);
+  const perHour = (train.capacity * 60) / train.everyMin;
+  const rides = (l: Leg) => stops.has(l.from) && stops.has(l.to);
+  const out = [...legs];
+  for (const side of [true, false]) {
+    const peak = peakLoad(legs.filter((l, i) => towardCity[i] === side && rides(l)), route);
+    if (peak <= 0) continue;
+    const carried = Math.min(1, perHour / peak);
+    legs.forEach((l, i) => {
+      if (towardCity[i] === side && rides(l)) out[i] = { ...l, count: l.count * (1 - carried) };
+    });
+  }
+  return out;
+}
+
+/** 断口路段里，从一个闸口到另一个闸口，依次经过哪些闸口 */
+type Route = (from: string, to: string) => readonly string[];
+
+function shuttleRoutes(net: Network, closed: Closure): Route {
+  const next = new Map<string, Set<string>>();
+  const add = (a: string, b: string) => {
+    const s = next.get(a);
+    if (s) s.add(b);
+    else next.set(a, new Set([b]));
+  };
+  for (const key of closed) {
+    const [a, b] = net.tracks.get(key)!;
+    add(net.gateOf(a), net.gateOf(b));
+    add(net.gateOf(b), net.gateOf(a));
+  }
+  const known = new Map<string, readonly string[]>();
+  return (from, to) => {
+    const key = `${from}>${to}`;
+    let path = known.get(key);
+    if (!path) known.set(key, (path = walk(next, from, to)));
+    return path;
+  };
+}
+
+function walk(next: ReadonlyMap<string, ReadonlySet<string>>, from: string, to: string): string[] {
+  const queue = [[from]];
+  const seen = new Set([from]);
+  for (const path of queue) {
+    const here = path.at(-1)!;
+    if (here === to) return path;
+    for (const g of [...(next.get(here) ?? [])].sort()) {
+      if (seen.has(g)) continue;
+      seen.add(g);
+      queue.push([...path, g]);
+    }
+  }
+  throw new Error(`${from} 至 ${to} 不在断口路段里`);
+}
+
+/** 最挤的一段、一个方向，有多少人 */
+function peakLoad(legs: readonly Leg[], route: Route): number {
+  const load = new Map<string, number>();
+  let peak = 0;
+  for (const l of legs) {
+    const p = route(l.from, l.to);
+    for (let i = 0; i + 1 < p.length; i++) {
+      const key = `${p[i]}>${p[i + 1]}`;
+      const n = (load.get(key) ?? 0) + l.count;
+      load.set(key, n);
+      peak = Math.max(peak, n);
+    }
+  }
+  return peak;
+}
+
+function perGate(legs: readonly Leg[], gates: readonly string[]): Map<string, number> {
+  const sum = boardings(legs);
+  return new Map(gates.map((g) => [g, sum.get(g) ?? 0]));
+}
+
+const wholeBuses = (people: number, perBus: number): number => Math.max(0, Math.ceil(people / perBus - 1e-9));

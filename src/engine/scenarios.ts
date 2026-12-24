@@ -1,0 +1,46 @@
+/** 把 data/incidents.json 和 data/assumptions.json 变成计算要的输入。 */
+import type { Closure, Network, Pair } from "./network";
+import type { PlanInput, ShuttleTrain } from "./plan";
+
+export type IncidentId = "A" | "B" | "C" | "D";
+
+/** 只列出计算用到的栏位，其余的留给画面 */
+export interface Incident {
+  id: IncidentId;
+  date: string;
+  title: string;
+  closed_edges: Pair[];
+  shuttle_train: { every_min: number; stations: string[] } | null;
+}
+
+export interface Assumptions {
+  bus_single_seats: { value: number };
+  bus_cycle_min: { by_incident: Record<IncidentId, { value: number; low: number | null; high: number | null; why: string }> };
+  train_capacity_range: { value: [number, number] };
+  reroute_limit_min: { value: number };
+  step_min: { value: number };
+  min_bus_per_station: { value: number };
+  direction_share: { value: number };
+}
+
+export const incidentClosure = (net: Network, incident: Incident): Closure => net.close(incident.closed_edges);
+
+/** 车型不明，所以载客量一定要由外面决定 */
+export function incidentTrain(incident: Incident, capacity: number): ShuttleTrain | null {
+  const t = incident.shuttle_train;
+  return t && { gates: t.stations, everyMin: t.every_min, capacity };
+}
+
+/** 这场断线的假设值。画面可以再改。 */
+export function assumedValues(
+  a: Assumptions,
+  id: IncidentId,
+): Pick<PlanInput, "busSeats" | "busCycleMin" | "cityShare" | "stepMin" | "minBusPerStation"> {
+  return {
+    busSeats: a.bus_single_seats.value,
+    busCycleMin: a.bus_cycle_min.by_incident[id].value,
+    cityShare: a.direction_share.value,
+    stepMin: a.step_min.value,
+    minBusPerStation: a.min_bus_per_station.value,
+  };
+}

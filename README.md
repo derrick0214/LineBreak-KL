@@ -8,6 +8,15 @@
 
 电脑要先有 Node.js 和 Python。
 
+## 跑测试
+
+```
+npm install
+npm test
+```
+
+Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`。
+
 ## 里面有什么
 
 | 文件 | 内容 |
@@ -17,6 +26,9 @@
 | `docs/PLAN.md` | 计划书 |
 | `docs/FINDINGS.md` | 已证实的数字，和不能说的话 |
 | `data/` | 车站、路线、乘客、4 场断线、假设 |
+| `src/engine/` | 正式版的计算：转线、派车、积压、缺车范围 |
+| `src/data/` | 读取资料 |
+| `tests/` | 正式版的测试，核对标准答案 |
 | `reference/` | 参考计算和 18 个测试 |
 | `exam/` | 考 AI 用的题目和答案 |
 

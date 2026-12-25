@@ -11,6 +11,8 @@ import type { Kind } from "./prompts.ts";
 import { read, ReadError } from "./read.ts";
 
 const MOST_LETTERS = 6000;
+/** One spoken sentence is short. Long texts only burn the quota */
+const LONGEST = { speech: 600, notice: MOST_LETTERS } as const;
 
 /** The key comes only from .env or an environment variable */
 export function hasKey(): boolean {
@@ -62,7 +64,7 @@ export async function handle(req: IncomingMessage, res: ServerResponse, reader: 
   }
   const { kind, text } = input;
   if ((kind !== "speech" && kind !== "notice") || typeof text !== "string" || !text.trim()) return send(400, { error: "There is no text to read." });
-  if (text.length > MOST_LETTERS) return send(413, { error: `Too long. The limit is ${MOST_LETTERS} characters.` });
+  if (text.length > LONGEST[kind]) return send(413, { error: `Too long. The limit is ${LONGEST[kind]} characters.` });
   if (!hasKey()) return send(503, { error: "No API key. Please fill in the form yourself." });
   const reason = refuse();
   if (reason) return send(429, { error: reason });

@@ -16,6 +16,8 @@ export function replaySafe(size: Size, open: 0 | 1): Safe {
 
 /** The story uses larger text, sized by the height of the screen */
 export function talkSafe(size: Size, open: 0 | 1): Safe {
+  // On a phone held upright the form sits on top and the words at the bottom, so the map gets the middle
+  if (isPhone(size)) return { left: 66, right: 66, top: open ? 430 : 210, bottom: Math.min(270, size.height * 0.34) };
   const u = size.height / 1080;
-  return { left: 190 * u, right: (open ? 850 : 190) * u, top: 190 * u, bottom: 400 * u };
+  return { left: 190 * u, right: (open ? 850 : 190) * u, top: Math.max(190 * u, 130), bottom: 400 * u };
 }

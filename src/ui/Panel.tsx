@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import type { Pillar } from "../story/moment";
 import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/incident";
 import { clockText, stepAt, wholeWaiting } from "../story/timeline";
@@ -63,7 +63,12 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
           {day.trusted && plan.busesNeeded.max === 0 ? "Shuttle trains can carry everyone" : `${day.trusted ? "Peak needs" : "On this data, peak needs"} ${span(plan.busesNeeded)} buses`} · {owned} on hand
         </p>
         {day.shuttle?.crosses && (
-          <p className="with-train">{s.trainEveryMin === null ? "No shuttle train, buses only" : `Shuttle train every ${s.trainEveryMin} min, ${s.trainCapacity} people each`}</p>
+          <p className="with-train">
+            {/* Real disruptions follow the notices. For your own cut the shuttle train is only our assumption */}
+            {sandbox && s.trainEveryMin !== null && <span className="assume">Assumed</span>}
+            {s.trainEveryMin === null ? "No shuttle train, buses only" : `Shuttle train every ${s.trainEveryMin} min${sandbox ? "" : `, ${s.trainCapacity} people each`}`}
+            {sandbox && <button type="button" className="text" onClick={() => set({ trainEveryMin: s.trainEveryMin === null ? defaults.trainEveryMin : null })}>{s.trainEveryMin === null ? "Add one" : "Turn off"}</button>}
+          </p>
         )}
         {warnings}
       </div>
@@ -94,9 +99,10 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
             <button type="button" className="text" onClick={() => set({ buses: s.buses.filter((_, j) => j !== i + 1) })}>Remove</button>
           </div>
         ))}
-        <p className="note">
+        {/* Only true until someone changes the buses */}
+        {JSON.stringify(s.buses) === JSON.stringify(defaults.buses) && !(sandbox && assumedChanged) && <p className="note">
           {sandbox ? (day.example ? `Example: starts with ${day.example}, the calculated minimum` : "Starts at 0: none needed on this data") : day.knownBuses === null ? "Unknown how many ran, so this starts at 0" : `Starts with the ${day.knownBuses} in that day's notices`}
-        </p>
+        </p>}
         <fieldset className="choice">
           <legend>Repair time</legend>
           {[...new Set([60, 120, 180, s.durationMin])].sort((a, b) => a - b).map((min) => (
@@ -108,7 +114,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         </fieldset>
       </section>
 
-      <Rivals rivals={rivals} end={clock(s.durationMin)} />
+      <Waiting rivals={rivals} day={day} settings={s} end={clock(s.durationMin)} />
 
       {minute === null ? (
         <button type="button" className="cut wide" onClick={onBuses}>Watch the buses go out</button>
@@ -128,7 +134,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <Slide label="Heading downtown" value={s.cityShare} limit={limits.cityShare} step={0.05} show={percent} note="No data. Usually higher in the morning" onChange={(cityShare) => set({ cityShare })} />
         {sandbox && (
           <fieldset className="choice">
-            <legend>Shuttle train</legend>
+            <legend>Shuttle train (assumed)</legend>
             {TRAIN_CHOICES.map((every) => (
               <label key={every}>
                 <input type="radio" name="train" checked={s.trainEveryMin === every} onChange={() => set({ trainEveryMin: every })} />
@@ -162,7 +168,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <h3>How to read the plan</h3>
         <p className="note">
           Buses needed is a range. Low: buses run full both ways. High: full one way only.
-          {" "}People waiting is simulated. The other two methods are only for comparison. We do not claim controllers work that way, or that ours always wins.
+          {" "}People waiting is simulated. The other two methods are only for comparison, and are left out when they give the same result. We do not claim controllers work that way, or that ours always wins.
           {sandbox ? " The number of buses is an example. Change it to what you really have." : ` Buses that day: ${day.busNote}.`}
         </p>
       </section>
@@ -177,20 +183,37 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   );
 }
 
-/** The most people waiting, drawn as bars. The percentage compares that peak only, with the current settings, and is shown even when ours is worse. People left at the end are listed beside it. */
-function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
-  const longest = Math.max(1, ...rivals.map((r) => r.most));
-  // Only a tie if the numbers on screen match. Within 1 person it is only rounding, so say that instead
-  const off = (of: "most" | "atEnd") => Math.max(...rivals.map((r) => Math.abs(r[of] - rivals[0]![of])));
-  const near = off("most") <= 1 && off("atEnd") <= 1;
-  const same = rivals.every((r) => people(r.most) === people(rivals[0]!.most) && people(r.atEnd) === people(rivals[0]!.atEnd));
-  const change = rivals[1]!.most >= 1 ? Math.round(100 * (rivals[0]!.most / rivals[1]!.most - 1)) : 0;
+/** How many more buses to try when every method gives the same result */
+const MORE = [10, 20, 30];
+
+/**
+ * The most people waiting, drawn as bars. Usually compares three ways of sending the buses. The percentage compares the peak only,
+ * with the current settings, and is shown even when ours is worse.
+ * If all three give the same result, comparing them says nothing, so show what more buses would do instead.
+ */
+function Waiting({ rivals, day, settings, end }: { rivals: Dispatch["rivals"]; day: Day; settings: Settings; end: string }) {
+  const [ours, entries] = rivals as [Dispatch["rivals"][number], Dispatch["rivals"][number]];
+  // Within 1 person is only rounding
+  const same = rivals.every((r) => Math.abs(r.most - ours.most) <= 1 && Math.abs(r.atEnd - ours.atEnd) <= 1);
+  const owned = settings.buses.reduce((n, b) => n + b.count, 0);
+  const more = useMemo(() => (same ? MORE.map((extra) => ({ name: `${extra} more`, ...day.withMore(settings, extra) })) : []), [same, day, settings]);
+  if (ours.most < 1) {
+    return (
+      <section className="card">
+        <h3>People waiting</h3>
+        <p className="note">Nobody has to wait</p>
+      </section>
+    );
+  }
+  const rows = same ? [{ ...ours, name: `${busCount(owned)} on hand` }, ...more] : rivals;
+  const longest = Math.max(1, ...rows.map((r) => r.most));
+  const change = !same && entries.most >= 1 ? Math.round(100 * (ours.most / entries.most - 1)) : 0;
   return (
     <section className="card">
-      <table className="rivals">
-        <thead><tr><th><h3>People waiting</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
+      <table className={same ? "rivals more" : "rivals"}>
+        <thead><tr><th><h3>{same ? "With more buses" : "People waiting"}</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
         <tbody>
-          {rivals.map((r, i) => (
+          {rows.map((r, i) => (
             <tr key={r.name} className={i === 0 ? "ours" : undefined}>
               <th scope="row">
                 {r.name}
@@ -203,7 +226,7 @@ function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
           ))}
         </tbody>
       </table>
-      <p className="note">{longest === 1 ? "Nobody has to wait" : near ? `Simulated. All three ${same ? "tie" : "are within 1 person"} with this many buses` : "Simulated · lower is better"}</p>
+      <p className="note">{same ? "Simulated people waiting, if sent at the start" : "Simulated · lower is better"}</p>
     </section>
   );
 }

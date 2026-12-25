@@ -29,7 +29,7 @@ npm run offline    # makes offline/LineBreak-KL.html, opens with a double click,
 npm run record     # records the offline version as offline/LineBreak-KL-90s.mp4, about 1 minute
 ```
 
-`offline/` is large and is not uploaded. Make both again after changing the look.
+`offline/` is large and is not uploaded. Make both again after changing the look. `npm run record` also makes `public/story.mp4`, a small copy that the website plays on devices without 3D graphics.
 
 ## Let AI read sentences and notices (optional)
 

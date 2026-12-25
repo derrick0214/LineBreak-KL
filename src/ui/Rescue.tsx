@@ -4,6 +4,8 @@ interface Props {
   /** Tries again when this changes */
   page: string;
   onBack: () => void;
+  /** The graphics card gave up, so carry on without the map */
+  onNoGraphics: () => void;
   children: ReactNode;
 }
 
@@ -15,6 +17,10 @@ export class Rescue extends Component<Props, { broken: string | null }> {
 
   componentDidCatch(error: unknown) {
     console.error(error); // Details for developers
+    if (/webgl/i.test(String(error))) {
+      this.setState({ broken: null });
+      return this.props.onNoGraphics();
+    }
     this.setState({ broken: this.props.page });
   }
 

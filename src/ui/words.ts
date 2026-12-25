@@ -1,5 +1,8 @@
 import type { Plan, Range } from "../engine/plan";
 
+/** Fingers instead of a mouse: nothing to hover, click or scroll with */
+export const touch = typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
+
 export const people = (x: number): string => Math.round(x).toLocaleString("en-US");
 export const percent = (x: number): string => `${Math.round(x * 100)}%`;
 /** 60 -> 1 hour, 95 -> 95 min */

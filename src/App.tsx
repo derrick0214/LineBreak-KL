@@ -13,6 +13,7 @@ import type { TalkDays } from "./story/talk";
 import { busesOut, clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, playFrom, stepAt, wholeWaiting } from "./story/timeline";
 import { About } from "./ui/About";
 import { Figures } from "./ui/Figures";
+import { canDraw, Flat, FlatStory } from "./ui/Flat";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
 import { NoticeReader } from "./ui/Reader";
@@ -25,7 +26,7 @@ import { type Theme, ThemeButton, useTheme } from "./ui/Theme";
 import { Timeline } from "./ui/Timeline";
 import { ARRIVE_MS, DIVE_MS, useDive, useIdle } from "./ui/useMotion";
 import { usePlayer } from "./ui/usePlayer";
-import { buses, people, percent, sentence, shortClause } from "./ui/words";
+import { buses, people, percent, sentence, shortClause, touch } from "./ui/words";
 
 const IDS = Object.keys(STORIES) as IncidentId[];
 
@@ -80,6 +81,8 @@ export function App() {
   const [data, setData] = useState<Loaded>();
   const [error, setError] = useState(false);
   const theme = useTheme();
+  /** Without 3D graphics: the recorded story and tables instead of the map */
+  const [flat, setFlat] = useState(() => !canDraw());
   const [load] = useState(makeLoader);
   const latest = useRef("");
   /** The flight in from the whole peninsula happens only once */
@@ -118,11 +121,13 @@ export function App() {
   };
   // If drawing fails, never leave a black screen. Opening another page tries again
   return (
-    <Rescue page={data.talk ? TALK_SLUG : data.day.key} onBack={() => go(PICKING.slug)}>
-      {data.talk ? (
+    <Rescue page={data.talk ? TALK_SLUG : data.day.key} onBack={() => go(PICKING.slug)} onNoGraphics={() => setFlat(true)}>
+      {data.talk && flat ? (
+        <FlatStory onLeave={() => go(PICKING.slug)} />
+      ) : data.talk ? (
         <Talk net={data.base.net} routes={data.routes} days={data.talk} theme={theme} autoplay={clicked.current} onLeave={() => go(PICKING.slug)} />
       ) : (
-        <Replay {...data} theme={theme} onOpen={go} landed={arrived} onArrive={onArrive} />
+        <Replay {...data} flat={flat} theme={theme} onOpen={go} landed={arrived} onArrive={onArrive} />
       )}
     </Rescue>
   );
@@ -133,13 +138,14 @@ const roomForPanel = () => window.innerWidth >= 900;
 
 interface ReplayProps extends Loaded {
   theme: Theme;
+  flat: boolean;
   onOpen: (slug: string) => void;
   /** Whether this visit has already flown into KL */
   landed: boolean;
   onArrive: () => void;
 }
 
-function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, onArrive }: ReplayProps) {
+function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, landed, onArrive }: ReplayProps) {
   // If the user asked for less motion, do not dive and do not keep things moving while paused
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const picking = day.closed.size === 0;
@@ -150,9 +156,9 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const opening = picking ? 0 : still ? peakAt : playFrom(day.chapters);
   const player = usePlayer(duration, opening, still);
   const { t, playing, play, pause, seek } = player;
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(flat);
   /** The first time, fly in from the whole peninsula. After that, dive from KL only */
-  const arrived = still || landed;
+  const arrived = still || landed || flat;
   const dive = ease(useDive(day.key, ready, still || (picking && arrived), arrived ? DIVE_MS : ARRIVE_MS));
   useEffect(() => {
     if (dive === 1) onArrive();
@@ -163,7 +169,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const settings = changed[day.key] ?? day.defaults;
   const [open, setOpen] = useState(roomForPanel);
   /** The cutting page shows the map first. The list opens on request */
-  const [list, setList] = useState(false);
+  const [list, setList] = useState(flat && roomForPanel);
   const moment = useMemo(() => frameAt(t, day.chapters, day.notices, settings.durationMin), [t, day, settings.durationMin]);
   const frame = useMemo(() => ({ ...moment, idle, fly: Math.min(moment.fly, dive), far: arrived ? moment.far : Math.max(moment.far, 1 - dive) }), [moment, idle, dive, arrived]);
   const { noticeMinute } = frame;
@@ -230,8 +236,8 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   };
 
   return (
-    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={[anyPanel && "with-panel", picking && "picking"].filter(Boolean).join(" ") || undefined}>
-      <Scene
+    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={[anyPanel && "with-panel", picking && "picking", flat && "is-flat"].filter(Boolean).join(" ") || undefined}>
+      {flat ? <Flat stations={peak.pillars} plan={dispatch.plan} minute={dispatching ? frame.busMinute : null} /> : <Scene
         net={net}
         routes={routes}
         day={day}
@@ -242,7 +248,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
         room={room}
         picking={picking ? { name: pointed && segmentName(net, pointed), onPoint: setHover, onPick: cut } : null}
         onReady={onReady}
-      />
+      />}
       <nav className="days" aria-label="Choose a disruption">
         <span className="brand">LineBreak KL</span>
         <button type="button" aria-current={sandbox ? "true" : undefined} onClick={() => onOpen(PICKING.slug)}>{PICKING.date}</button>
@@ -254,10 +260,10 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
         <ThemeButton {...theme} />
       </nav>
       <div className="words">
-        <Caption frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />
+        <Caption flat={flat} frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />
         {!picking && <Timeline player={player} chapters={day.chapters} index={frame.index} />}
         <div className="foot">
-          <Legend day={day} frame={frame} />
+          {flat ? <span /> : <Legend day={day} frame={frame} />}
           <About key={day.key} day={day} settings={settings} />
         </div>
         <p className="credit">Student project, not affiliated with Rapid KL. Map © OpenStreetMap, OpenFreeMap. Data: data.gov.my</p>
@@ -281,7 +287,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
           <div className="answer">
             <h2>Which segment to cut?</h2>
             <button type="button" className="close" onClick={() => setList(false)}>Close</button>
-            <p>Click a track on the map, or choose one here.</p>
+            <p>{flat ? "Choose a line and a segment." : `${touch ? "Tap" : "Click"} a track on the map, or choose one here.`}</p>
           </div>
           {pickerFor(preview)}
           <NoticeReader onConfirm={(section) => openSection(...section)} />
@@ -296,6 +302,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
 }
 
 interface CaptionProps {
+  flat: boolean;
   frame: Frame;
   day: Day;
   peak: Peak;
@@ -319,12 +326,13 @@ function Caption(props: CaptionProps) {
 
 const Clock = ({ minute }: { minute: number }) => <time><Figures>{clockText(minute)}</Figures></time>;
 
-function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: CaptionProps): [ReactNode, ReactNode, ReactNode?] {
+function captionOf({ flat, frame, day, peak, dispatch: { plan }, settings, status }: CaptionProps): [ReactNode, ReactNode, ReactNode?] {
   const { story } = day;
   const sandbox = day.id === "X";
   switch (frame.kind) {
     case "usual": {
-      if (sandbox) return [story.usual.title, "Click a track to see who needs a shuttle, who can switch lines, and how many buses it takes.", "Drag to move the map, scroll to zoom."];
+      if (sandbox && flat) return [story.usual.title, "Choose a segment from the list to see who needs a shuttle, who can switch lines, and how many buses it takes."];
+      if (sandbox) return [story.usual.title, `${touch ? "Tap" : "Click"} a track to see who needs a shuttle, who can switch lines, and how many buses it takes.`, `Drag to move the map, ${touch ? "pinch" : "scroll"} to zoom.`];
       const aboard = Math.round([...day.usual.values()].reduce((a, b) => a + b, 0) / 1000) * 1000;
       return [story.usual.title, `${story.usual.when}, about ${people(aboard)} people are on trains.`];
     }
@@ -339,7 +347,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
         <><Clock minute={story.startMin + Math.max(0, frame.minute)} />, whole trains emptied</>,
         `${sandbox ? `${story.broken.title}. ` : ""}Trains turn back at each end of the break, and everyone has to get off.`,
         turnbacks === peak.pillars.length
-          ? `${people(sandbox ? total : Math.round(total / 100) * 100)} people need to cross this hour. ${settings.trainEveryMin === null ? "There is no shuttle train." : `One shuttle train holds ${settings.trainCapacity}.`}`
+          ? `${people(sandbox ? total : Math.round(total / 100) * 100)} people need to cross this hour. ${settings.trainEveryMin === null ? "There is no shuttle train." : sandbox ? `This assumes a shuttle train every ${settings.trainEveryMin} min that holds ${settings.trainCapacity}.` : `One shuttle train holds ${settings.trainCapacity}.`}`
           : `These ${["zero", "one", "two", "three", "four"][turnbacks]} stations are ${percent(day.entryShare)} of entries, but ${percent(peak.demandShare)} of the people who need a shuttle.`,
       ];
     }
@@ -379,7 +387,9 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
         busesOut(plan, frame.busMinute) === 0 && !none
           ? `No buses are on the road right now. ${settings.buses.every((b) => b.arrivesAt > stepAt(plan, frame.busMinute).at || b.count === 0) ? "They have not arrived yet" : day.shuttle?.crosses && settings.trainEveryMin !== null ? "The shuttle train can carry everyone" : "Nobody needs one"}.`
           : day.shuttle?.crosses && settings.trainEveryMin !== null
-          ? `Trains turn back at each end and empty out. A shuttle train every ${settings.trainEveryMin} min is also carrying people across.`
+          ? sandbox
+            ? `This assumes a shuttle train every ${settings.trainEveryMin} min that also carries people across. It can be turned off.`
+            : `Trains turn back at each end and empty out. A shuttle train every ${settings.trainEveryMin} min is also carrying people across.`
           : "Trains turn back at each end and empty out. Only buses can take people across.",
       ];
     }

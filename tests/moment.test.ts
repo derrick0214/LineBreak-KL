@@ -148,6 +148,19 @@ describe("dispatch panel", () => {
   });
 });
 
+it("more buses gives the same numbers as changing the buses, and never more people waiting", () => {
+  for (const day of Object.values(days)) {
+    let last = Infinity;
+    for (const extra of [0, 10, 20, 30]) {
+      const more = day.withMore(day.defaults, extra);
+      const { rivals } = day.dispatch({ ...day.defaults, buses: [{ count: day.defaults.buses[0]!.count + extra, arrivesAt: 0 }] });
+      expect(more).toEqual({ most: rivals[0]!.most, atEnd: rivals[0]!.atEnd });
+      expect(more.atEnd).toBeLessThanOrEqual(last + 1e-6);
+      last = more.atEnd;
+    }
+  }
+});
+
 it("everything shown from data/ is in English", () => {
   const shown = Object.values(days).flatMap((d) => [d.busNote, d.cycleNote, ...d.notices.flatMap((n) => [n.what, n.note ?? ""])]);
   expect(shown.filter((text) => /[\u4e00-\u9fff]/.test(text))).toEqual([]);

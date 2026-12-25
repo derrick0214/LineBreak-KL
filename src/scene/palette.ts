@@ -34,6 +34,8 @@ export interface Tone {
   slow: Rgb;
   /** Lines without data */
   unknown: Rgb;
+  /** The rest of a line that is cut */
+  track: Rgb;
   /** The small station dots */
   station: Rgb;
   /** Buses */
@@ -70,6 +72,7 @@ export const NIGHT: Tone = {
   rerouted: [92, 196, 255],
   slow: [226, 232, 240],
   unknown: [52, 68, 90],
+  track: [74, 96, 126],
   station: [112, 134, 160],
   bus: [116, 235, 176],
   mark: [226, 233, 242],
@@ -101,6 +104,7 @@ export const DAY: Tone = {
   rerouted: [0, 122, 204],
   slow: [40, 58, 82],
   unknown: [190, 200, 211],
+  track: [142, 158, 178],
   station: [120, 138, 158],
   bus: [18, 150, 94],
   mark: [23, 39, 59],

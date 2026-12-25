@@ -7,16 +7,16 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
-import { limiter } from "./limit.ts";
+import { limiter, LIVE } from "./limit.ts";
 import { handle } from "./plugin.ts";
 
 const ROOT = resolve("dist");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
-  ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
+  ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4",
 };
 
-const allow = limiter({ perVisitor: 30, perDay: 200 });
+const allow = limiter(LIVE);
 
 /** Cloud Run adds the real visitor address at the end. Earlier ones can be faked, so ignore them */
 const visitorOf = (req: IncomingMessage): string => String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() || (req.socket.remoteAddress ?? "");
@@ -43,6 +43,20 @@ function pageOf(file: string): Promise<Page | null> {
   return page;
 }
 
+/** Players ask for a video piece by piece, and Safari plays nothing without it */
+function sendVideo(req: IncomingMessage, res: ServerResponse, video: Buffer): void {
+  const asked = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+  const headers = { "content-type": TYPES[".mp4"]!, "accept-ranges": "bytes", "cache-control": "public, max-age=3600" };
+  let [from, to] = [0, video.length - 1];
+  if (asked && (asked[1] || asked[2])) {
+    if (asked[1]) [from, to] = [Number(asked[1]), asked[2] ? Math.min(to, Number(asked[2])) : to];
+    else from = Math.max(0, video.length - Number(asked[2]));
+    if (from > to) return void res.writeHead(416, { "content-range": `bytes */${video.length}` }).end();
+    res.writeHead(206, { ...headers, "content-range": `bytes ${from}-${to}/${video.length}`, "content-length": to - from + 1 });
+  } else res.writeHead(200, { ...headers, "content-length": video.length });
+  res.end(req.method === "HEAD" ? undefined : video.subarray(from, to + 1));
+}
+
 async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("referrer-policy", "no-referrer");
@@ -60,6 +74,7 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
   }
   const page = file.startsWith(ROOT + sep) ? await pageOf(file) : null;
   if (!page) return void res.writeHead(404, { "content-type": TYPES[".html"]! }).end('<!doctype html><meta charset="utf-8"><p>Page not found. <a href="/">Back to LineBreak KL</a>');
+  if (extname(file) === ".mp4") return sendVideo(req, res, page.plain);
   const body = (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? "")) && page.zipped) || page.plain;
   res.writeHead(200, {
     "content-type": TYPES[extname(file)] ?? "application/octet-stream",

@@ -61,8 +61,8 @@ export const STORIES: Record<IncidentId, Story> = {
     ifSent: "If the line stays cut from 10:20 and {buses} at once",
     disputed: true,
     warnings: ["The 11:06 statement says service was restored at 10:00. If that is true, these buses are not needed. This follows the turn-back notices."],
-    // Seen from the south: Lembah Subang on the left, Taman Jaya on the right
-    bearing: 8,
+    // Seen from the south: Lembah Subang on the left, Taman Jaya on the right. Turned a little so the northward stretch after Taman Jaya does not run straight up the screen
+    bearing: 352,
   },
   C: {
     slug: "2026-05-12",

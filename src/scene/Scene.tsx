@@ -10,6 +10,7 @@ import { basemap, keepOut, repaint, showSkyline } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
+import { touch } from "../ui/words";
 import { buildScene, type Live, type PillarText } from "./layers";
 import { type LineName, lineNames } from "./names";
 import { openPack, PACKED } from "./pack";
@@ -300,6 +301,9 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     };
     // Station names never change within a day, so changing numbers does not redo this
   }, [view, keep, tracks]);
+  /** Push the label of the break below any small column standing right behind it */
+  const under = spot.get("break");
+  const drop = under ? Math.max(0, ...live.peak.pillars.filter((p) => !p.turnback && Math.abs(spot.get(p.gate)!.foot - under.x) < 150 * small).map((p) => spot.get(p.gate)!.base + 24 - (under.top + 30))) : 0;
   /** Whether this spot touches the big number of a turn-back station */
   const onLabel = (left: number, right: number, top: number, bottom: number) =>
     live.peak.pillars.some((p) => {
@@ -337,12 +341,12 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
           <p className="city-label">TRX</p>
         </div>
       )}
-      {spot.has("break") && <BreakLabel day={day} live={live} frame={frame} landed={landed} style={put("break")} />}
+      {spot.has("break") && <BreakLabel day={day} live={live} frame={frame} landed={landed} style={{ transform: `translate(${spot.get("break")!.x}px, ${spot.get("break")!.top + drop}px)` }} />}
       {picking?.name && spot.has("preview") && (
         <div className="anchor" style={{ ...put("preview"), opacity: frame.far > 0.02 ? 0 : 1 }}>
           <p className={roomBeside(spot.get("city")!, spot.get("preview")!) ? "pointed" : "pointed lower"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.8" /><circle cx="6" cy="18" r="2.8" /><path d="M8.3 7.7 20 18M8.3 16.3 20 6" /></svg>
-            <span className="do">Click to cut · </span><span className="which">{picking.name}</span>
+            <span className="do">{touch ? "Tap" : "Click"} to cut · </span><span className="which">{picking.name}</span>
           </p>
         </div>
       )}
@@ -480,7 +484,9 @@ function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: n
   return out;
 }
 
-function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin, plan }, frame, landed, style }: Pick<Props, "day" | "live" | "frame"> & { landed: number; style: { transform: string } }) {
+function BreakLabel({ day: { id, shuttle, story }, live: { status, trainEveryMin, plan }, frame, landed, style }: Pick<Props, "day" | "live" | "frame"> & { landed: number; style: { transform: string } }) {
+  /** Nobody announced a shuttle train for your own cut, so say that it is assumed */
+  const train = `${id === "X" ? "Assumed shuttle" : "Shuttle"} train every ${trainEveryMin} min`;
   let text = "Line cut here";
   let more: string | null = null;
   let tone = "";
@@ -496,9 +502,9 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin, pl
     } else more = "Trains turn back at both ends, buses only";
   } else if (frame.dispatch > 0) {
     if (story.disputed) text = "Assumed still cut";
-    more = shuttle?.crosses && trainEveryMin !== null ? `Shuttle train every ${trainEveryMin} min${busesOut(plan, frame.busMinute) > 0 ? ", plus buses" : ""}` : "Buses only";
+    more = shuttle?.crosses && trainEveryMin !== null ? `${train}${busesOut(plan, frame.busMinute) > 0 ? ", plus buses" : ""}` : "Buses only";
   } else if (shuttle && trainEveryMin !== null && frame.trains > 0) {
-    more = shuttle.crosses ? `Shuttle train every ${trainEveryMin} min` : "No shuttle train reaches here";
+    more = shuttle.crosses ? train : "No shuttle train reaches here";
   }
   return (
     <div className="anchor" style={{ ...style, opacity: shown * landed }}>

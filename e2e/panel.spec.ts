@@ -109,16 +109,19 @@ test("the percentage against dispatching by entries follows the current settings
   const [ours, entries] = await page.locator(".rivals tbody td:nth-child(2)").allInnerTexts();
   const n = (s: string) => Number(s.replace(/\D/g, ""));
   await expect(page.locator(".rivals .tag")).toHaveText(`−${Math.round(100 * (1 - n(ours!) / n(entries!)))}% vs entries`);
-  // When all three methods are equal, never say which is better
+  // When all three methods give the same result, show what more buses would do instead
   await openDay(page, "8 Dec");
   await holdAt(page, "60");
-  await expect(page.getByText("All three tie with this many buses")).toBeVisible();
+  const rows = page.locator(".rivals tbody tr");
+  await expect(rows.locator("th")).toHaveText(["6 buses on hand", "10 more", "20 more", "30 more"]);
+  await expect(page.getByText("By station entries")).toHaveCount(0);
   await expect(page.locator(".rivals .tag")).toHaveCount(0);
-  // If the numbers on screen differ by 1 person, do not call it a tie
+  await expect(rows.last().locator("td").last()).toHaveText("864"); // docs/FINDINGS.md: 36 buses still leave 864 people
   await openDay(page, "26 Nov");
   await holdAt(page, PEAK);
+  await expect(page.getByText("By station entries")).toBeVisible(); // here they differ, so compare them
   await page.getByRole("spinbutton", { name: "Buses now" }).fill("3");
-  await expect(page.getByText("All three are within 1 person with this many buses")).toBeVisible();
+  await expect(rows.first().locator("th")).toHaveText("3 buses on hand");
 });
 
 test("Close stays visible in the explanation, and it folds away when the day changes", async ({ page }) => {
@@ -170,4 +173,36 @@ test("the people waiting add up to the same number in the title, on the map and 
     expect(seen.rows.reduce((a, r) => a + n(r[1]!), 0), seen.title).toBe(/^[\d,]+ people/.test(seen.title) ? n(seen.title.split(" ")[0]!) : 0);
     for (const [name, count] of seen.map) expect(n(count!)).toBe(n(seen.rows.find((r) => r[0] === name)![1]!));
   }
+});
+
+test("where the number of buses came from is only shown until it is changed", async ({ page }) => {
+  await openAt(page, "60");
+  const from = page.getByText("Starts with the 6 in that day's notices");
+  await expect(from).toBeVisible();
+  const count = page.getByRole("spinbutton", { name: "Buses now" });
+  await count.fill("9");
+  await expect(from).toHaveCount(0);
+  await count.fill("6");
+  await expect(from).toBeVisible();
+});
+
+test("the shuttle train of your own cut is marked as assumed and can be turned off", async ({ page }) => {
+  await page.goto("/#pick/KJ14-KJ15");
+  await page.waitForSelector("[data-ready]");
+  await holdAt(page, "60");
+  await expect(panel(page).getByText("Assumed", { exact: true })).toBeVisible();
+  await expect(page.locator(".break-label")).toContainText("Assumed shuttle train every 12 min");
+  await expect(page.locator("header")).toContainText("This assumes a shuttle train every 12 min");
+  await expect(shortage(page)).toHaveText("Up to 11 buses short");
+  await panel(page).getByRole("button", { name: "Turn off" }).click();
+  await expect(panel(page)).toContainText("No shuttle train, buses only");
+  await expect(page.locator(".break-label")).toContainText("Buses only");
+  await expect(shortage(page)).toHaveText("20 to 51 buses short");
+  await expect(panel(page).getByText("the calculated minimum")).toHaveCount(0); // was calculated with the train
+  await panel(page).getByRole("button", { name: "Add one" }).click();
+  await expect(shortage(page)).toHaveText("Up to 11 buses short");
+  // Real disruptions follow the notices
+  await openDay(page, "26 Nov");
+  await holdAt(page, "60");
+  await expect(panel(page).getByText("Assumed", { exact: true })).toHaveCount(0);
 });

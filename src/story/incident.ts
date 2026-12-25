@@ -99,6 +99,8 @@ export interface Day {
   example: number | null;
   peak: (s: Settings) => Peak;
   dispatch: (s: Settings) => Dispatch;
+  /** The same with more buses from the start, for when every way of sending them gives the same result */
+  withMore: (s: Settings, extra: number) => Omit<Rival, "name">;
 }
 
 /** What makeDay needs. Anything not listed here is worked out from these. */
@@ -163,13 +165,14 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
 
   const entries = new Map(gates.map((g) => [g, trips.reduce((n, t) => n + (t.from === g ? t.count : 0), 0)]));
   const same = new Map(gates.map((g) => [g, 1]));
+  const left = (p: Plan) => ({ most: Math.max(0, ...p.steps.map((x) => [...x.backlog.values()].reduce((a, b) => a + b, 0))), atEnd: p.backlogAtEnd });
+  const withMore = (s: Settings, extra: number) => {
+    const [first, ...later] = s.buses;
+    return left(planWith(s, s.durationMin, [{ ...first!, count: first!.count + extra }, ...later]));
+  };
   const dispatch = (s: Settings): Dispatch => {
     const run = (assign?: Assign) => planWith(s, s.durationMin, s.buses, assign);
-    const rival = (name: string, p: Plan): Rival => ({
-      name,
-      most: Math.max(...p.steps.map((x) => [...x.backlog.values()].reduce((a, b) => a + b, 0))),
-      atEnd: p.backlogAtEnd,
-    });
+    const rival = (name: string, p: Plan): Rival => ({ name, ...left(p) });
     const plan = run();
     if (!gates.length) return { plan, rivals: [] };
     return {
@@ -227,6 +230,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
     missingLines,
     peak,
     dispatch,
+    withMore,
   };
 }
 

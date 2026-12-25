@@ -30,7 +30,8 @@ The same line updates the site. Pushing to GitHub does not update it.
 On the service page in Cloud Run, open **Edit & deploy new revision** → **Variables & Secrets** and add `ILMU_API_KEY`. Enter the key only there. Never put it in the code or in a chat. A separate key for the site is best, so it can be turned off without affecting your own computer.
 
 - Without a key the page says that AI is not available, and the same form can be filled in by hand.
-- The URL is public and anyone can press the button, so there are limits: 30 an hour from one network and 200 in 24 hours for everyone (`server/main.ts`). They start over when the service restarts.
+- The URL is public and anyone can press the button, so there are limits (`server/limit.ts`). One visitor: 5 a minute and 30 an hour. Everyone together: 20 a minute, 60 an hour and 200 in 24 hours. A spoken sentence may have at most 600 characters.
+- The counts are in memory and start over when the service restarts, which also happens after a while without visitors. So the daily limit is not strict. Set a spending limit for the key in the ILMU console as well.
 
 ## Check after deploying
 

@@ -49,7 +49,7 @@ export function PastDays({ stories, current, onOpen }: Props) {
         aria-current={seeing ? "true" : undefined}
         onClick={(e) => (e.nativeEvent as unknown as globalThis.PointerEvent).pointerType !== "mouse" && setOpen(!open)}
       >
-        Past disruptions
+        <span className="what">Past disruptions</span>
         {seeing && !open && <span className="seeing">{seeing.date}</span>}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
       </button>

@@ -104,13 +104,13 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
 
   const picking = day.closed.size === 0;
 
-  const lines = (id: string, data: Route[], opacity: number, thin: number) =>
+  const lines = (id: string, data: Route[], opacity: number, thin: number, plain = false) =>
     new PathLayer<Route>({
       id: `routes-${id}-${day.id}`,
       data,
       opacity,
       getPath: (r) => r.path.points as LngLat[],
-      getColor: (r) => (day.missingLines.includes(r.line) ? tone.unknown : picking ? lit(r.color, tone) : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42, tone)),
+      getColor: (r) => (plain ? tone.track : day.missingLines.includes(r.line) ? tone.unknown : picking ? lit(r.color, tone) : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42, tone)),
       getWidth: (r) => (picking ? 5 : day.lines.includes(r.line) ? 4.5 : 3),
       widthScale: thin,
       widthUnits: "pixels",
@@ -190,7 +190,9 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const near = f.far > 0 ? clamp01((f.fly - 0.5) / 0.3) : 1;
     const layers: Layer[] = [
       lines("far", farLines, picking ? 0.5 : 1 - 0.55 * back, 1 - 0.7 * f.far),
-      lines("own", ownLines, 1, 1 - 0.7 * f.far),
+      // Two of the lines are red themselves. Once cut, only the break may be red, so the rest of the line turns plain
+      lines("own-plain", ownLines, Math.min(1, broken * 2), 1 - 0.7 * f.far, true),
+      lines("own", ownLines, 1 - Math.min(1, broken * 2), 1 - 0.7 * f.far),
       strokes("slow", slow, tone.slow, 9, 0.85),
       strokes("break-edge", black, tone.break, 22, near, !status?.claims),
       strokes("break", black, tone.void, 17, near, !status?.claims),

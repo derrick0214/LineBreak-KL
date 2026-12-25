@@ -217,6 +217,8 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .panel .text { padding: 4px 0; color: var(--bus); }
 .panel .close:hover, .panel .text:hover { color: var(--text); }
 .with-train { margin-top: 2px !important; }
+.with-train .text { margin-left: 8px; font-size: 13px; }
+.assume { margin-right: 6px; padding: 1px 6px; border-radius: 4px; background: rgb(var(--waiting-rgb) / 0.14); color: var(--waiting); font-size: 12px; font-weight: 600; }
 .note { font-size: 13px; color: var(--quiet); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 8px; background: var(--well); }
 .panel .tabs button { padding: 7px 4px; border-radius: 5px; color: var(--quiet); }
@@ -431,6 +433,8 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .panel .cut { height: 34px; }
   .panel tbody td, .panel tbody th { padding: 0; line-height: 1.35; }
   .assumed { margin-top: 4px; }
+  .panel .rivals.more th, .panel .rivals.more td { line-height: 1.2; }
+  .panel .rivals.more i { height: 3px; margin-top: 0; }
   .check { margin-top: 8px; padding: 9px 12px; }
   .original { max-height: 4.3em; }
   .field.wide { padding: 3px 0; }
@@ -457,7 +461,10 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (max-width: 700px) {
-  .days .to-talk { display: none; }
+  .past[data-open] ~ .to-talk { display: none; }
+  /* The date alone is enough while one is on screen. The full name stays there for screen readers */
+  .past-label:has(.seeing) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .days .to-talk { margin-left: 2px; gap: 5px; }
   .words { left: 20px; right: 20px; }
   .words { gap: 8px; }
   h1 { font-size: 23px; }
@@ -507,3 +514,49 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .picking header > p { max-width: 33em; } /* short lines stay clear of the Shah Alam line */
 }
 .picking .about > button { background: var(--raised); }
+
+/* The 90-second story on a phone held upright: sized for reading in the hand, not from the back row */
+@media (max-width: 700px) {
+  .talk .shade { background: linear-gradient(to top, var(--night) 26%, rgb(var(--shade) / 0) 46%); }
+  .talk-controls { left: 12px; right: 12px; top: 10px; gap: 2px; opacity: 1; }
+  .talk .chapters button:not([aria-current]) { display: none; }
+  .story { left: 20px; right: 20px; bottom: 84px; }
+  .story h1 { font-size: 27px; }
+  .story p { margin-top: 8px; font-size: 16px; }
+  .fine { left: 20px; right: 20px; bottom: 14px; font-size: 10.5px; }
+  .act-real .story { bottom: 60px; }
+  .act-real .story h1 { font-size: 46px; line-height: 1.05; }
+  .act-real .last { margin-top: 28px; }
+  .heard { left: 14px; right: 14px; top: 76px; width: auto; padding: 14px 16px; border-radius: 10px; font-size: 14px; }
+  .heard .said { min-height: 0; font-size: 18px; }
+  .heard .gloss { margin-top: 5px; font-size: 13px; }
+  .heard dl { margin: 8px 0; }
+  .heard dl > div { padding: 4px 0; }
+  .heard .exam { margin-top: 8px; }
+}
+
+/* Without 3D graphics: the recorded story and a table where the map would be */
+.flat { position: absolute; left: 48px; right: 48px; top: 84px; bottom: 236px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+.with-panel .flat { right: 448px; }
+.why { padding: 8px 12px; border-left: 3px solid var(--waiting); background: rgb(var(--tint) / 0.08); font-size: 14px; }
+.flat-row { display: flex; align-items: flex-start; gap: 28px; min-height: 0; }
+.story-video { display: block; flex: 0 1 auto; min-width: 0; max-width: 100%; max-height: 100%; aspect-ratio: 16 / 9; border-radius: 8px; background: #000; }
+.flat table { flex: 1 0 250px; max-width: 420px; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+.flat th, .flat td { padding: 5px 0 5px 14px; border-bottom: 1px solid rgb(var(--tint) / 0.16); text-align: right; font-weight: 450; }
+.flat th:first-child { padding-left: 0; text-align: left; }
+.flat thead th { color: var(--quiet); font-size: 13px; }
+.flat td { font-family: var(--mono); font-weight: 600; }
+.flat-story { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; gap: 14px; padding: 20px; }
+.flat-story .story-video { height: 100%; }
+.flat-story button { padding: 8px 18px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; cursor: pointer; }
+
+@media (max-width: 1500px), (max-height: 850px) {
+  .flat { left: 28px; right: 28px; top: 68px; bottom: 192px; }
+  .with-panel .flat { right: 380px; }
+}
+@media (max-width: 899px) {
+  .flat { left: 20px; right: 20px; top: 124px; bottom: 330px; overflow-y: auto; }
+  .with-panel .flat { right: 20px; }
+  .flat-row { flex-direction: column; gap: 12px; }
+  .flat table { flex: none; width: 100%; }
+}

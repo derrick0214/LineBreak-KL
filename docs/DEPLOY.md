@@ -1,16 +1,26 @@
 # 部署到 Google Cloud Run
 
+网址：https://linebreak-kl-579619937477.asia-southeast1.run.app
+
+放在 Google Cloud 项目 `linebreak-kl`，新加坡（`asia-southeast1`）。跟 SemakBelian 分开，互不影响。
+
 一个 Docker 服务同时放网页和 AI 接口（`server/main.ts`）。没有数据库。
 
 ## 第一次
 
-要有 Google Cloud 项目，而且开了计费。在项目里跑：
+要有 Google Cloud 项目，而且开了计费。新项目要先让打包账号读得到上传的程序（只做一次，已经做了）：
 
 ```
-gcloud run deploy linebreak-kl --source . --region asia-southeast1 --allow-unauthenticated --max-instances 1 --memory 512Mi
+gcloud projects add-iam-policy-binding linebreak-kl --member=serviceAccount:579619937477-compute@developer.gserviceaccount.com --role=roles/run.builder
 ```
 
-更新网站也是同一行。
+然后部署：
+
+```
+gcloud run deploy linebreak-kl --source . --project linebreak-kl --region asia-southeast1 --allow-unauthenticated --max-instances 1 --memory 512Mi
+```
+
+更新网站也是部署那一行。推上 GitHub 不会自动更新网站。
 
 - `--max-instances 1`：AI 的次数上限记在内存里，只开一台才算得准，也不会突然多花钱。
 - 没人看的时候会自动关掉，下一个人打开要多等几秒。演讲前先打开一次。

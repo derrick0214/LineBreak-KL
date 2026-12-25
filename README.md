@@ -1,5 +1,7 @@
 # KL 断线：给 Claude Code 的项目包
 
+**网站**：https://linebreak-kl-579619937477.asia-southeast1.run.app （90 秒故事：https://linebreak-kl-579619937477.asia-southeast1.run.app/#talk ）。怎么更新看 `docs/DEPLOY.md`。
+
 ## 怎么开始
 
 1. 解压这个文件夹。

@@ -7,7 +7,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { extname, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
-import { limiter, LIVE } from "./limit.ts";
+import { limiter, PER_DAY } from "./limit.ts";
 import { handle } from "./plugin.ts";
 
 const ROOT = resolve("dist");
@@ -16,10 +16,7 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4",
 };
 
-const allow = limiter(LIVE);
-
-/** Cloud Run adds the real visitor address at the end. Earlier ones can be faked, so ignore them */
-const visitorOf = (req: IncomingMessage): string => String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() || (req.socket.remoteAddress ?? "");
+const allow = limiter(PER_DAY);
 
 interface Page {
   plain: Buffer;
@@ -63,7 +60,7 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.setHeader("content-security-policy", "frame-ancestors 'none'");
   const path = req.url?.split("?")[0] ?? "/";
   if (path === "/api/health") return void res.setHeader("content-type", "application/json").end('{"ok":true}');
-  if (await handle(req, res, undefined, () => allow(visitorOf(req)))) return;
+  if (await handle(req, res, undefined, allow)) return;
   if (req.method !== "GET" && req.method !== "HEAD") return void res.writeHead(405).end();
 
   let file: string;

@@ -30,7 +30,7 @@ export function examResult(kind: Kind): boolean | null {
 
 type Reader = (kind: Kind, text: string) => Promise<{ reading: unknown }>;
 
-/** refuse: the live site uses it to stop people who ask too often. null means go ahead */
+/** refuse: the live site uses it to stop at the daily limit. null means go ahead */
 export async function handle(req: IncomingMessage, res: ServerResponse, reader: Reader = read, refuse: () => string | null = () => null): Promise<boolean> {
   const send = (status: number, body: unknown) => {
     res.statusCode = status;

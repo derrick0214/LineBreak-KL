@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fingerprint, type SpeechAnswer, wrongInNotice, wrongInSpeech } from "../server/grading";
-import { limiter, LIVE, visitorKey } from "../server/limit";
+import { limiter, PER_DAY } from "../server/limit";
 import { handle } from "../server/plugin";
 import { instructions, NOTICE_SYSTEM, schemaOf, SPEECH_SYSTEM } from "../server/prompts";
 import { read as ask, ReadError } from "../server/read";
@@ -180,53 +180,20 @@ describe("local server", () => {
     expect(unknown.text).not.toContain("secret");
   });
 
-  it("limits calls per minute and per hour for one visitor", () => {
+  it("only the daily limit for everyone stops calls, and it clears after 24 hours", () => {
     let now = 0;
-    const allow = limiter({ visitor: { minute: 2, hour: 3 }, everyone: { minute: 99, hour: 99, day: 99 } }, () => now);
-    expect([allow("a"), allow("a")]).toEqual([null, null]);
-    expect(allow("a")).toContain("Wait a minute");
-    expect(allow("b")).toBeNull(); // others are not affected
-    now = 61_000;
-    expect(allow("a")).toBeNull();
-    now = 180_000;
-    expect(allow("a")).toContain("this hour");
-    now = 3_700_000;
-    expect(allow("a")).toBeNull();
-  });
-
-  it("limits calls per minute, hour and day for everyone, and refused ones do not count", () => {
-    let now = 0;
-    const allow = limiter({ visitor: { minute: 9, hour: 9 }, everyone: { minute: 2, hour: 3, day: 4 } }, () => now);
-    expect([allow("a"), allow("b")]).toEqual([null, null]);
-    expect(allow("c")).toContain("busy");
-    now = 61_000;
-    expect(allow("c")).toBeNull();
-    expect(allow("d")).toContain("busy");
-    now = 3_700_000;
-    expect(allow("d")).toBeNull();
-    now = 9_000_000;
-    expect(allow("e")).toContain("daily limit");
+    const allow = limiter(PER_DAY, () => now);
+    for (let i = 0; i < PER_DAY; i++) expect(allow()).toBeNull(); // all at once is fine
+    expect(allow()).toContain("daily limit");
     now = 25 * 3_600_000;
-    expect(allow("e")).toBeNull();
-  });
-
-  it("changing IPv6 addresses within one connection does not help", () => {
-    expect(visitorKey("2001:db8:1:2:aaaa::1")).toBe(visitorKey("2001:0db8:1:2:bbbb:cccc:dddd:2"));
-    expect(visitorKey("2001:db8::1")).toBe("2001:db8:0:0");
-    expect(visitorKey("2001:db8:1:3::1")).not.toBe(visitorKey("2001:db8:1:2::1"));
-    expect(visitorKey("::ffff:203.0.113.9")).toBe("203.0.113.9");
-    expect(visitorKey("203.0.113.9")).not.toBe(visitorKey("203.0.113.10"));
-  });
-
-  it("the live limits are set and add up", () => {
-    expect(LIVE).toEqual({ visitor: { minute: 5, hour: 30 }, everyone: { minute: 20, hour: 60, day: 200 } });
+    expect(allow()).toBeNull();
   });
 
   it("a refused call never reaches the AI", async () => {
     const reader = vi.fn(async () => ({ reading }));
     const req = Object.assign(Readable.from([JSON.stringify({ kind: "speech", text: "x" })]), { url: "/api/read", method: "POST", headers: { host: "h", origin: "https://h", "content-type": "application/json" } });
     const res = { statusCode: 200, setHeader() {}, end() {} };
-    await handle(req as unknown as IncomingMessage, res as unknown as ServerResponse, reader, () => "too often");
+    await handle(req as unknown as IncomingMessage, res as unknown as ServerResponse, reader, () => "daily limit");
     expect(res.statusCode).toBe(429);
     expect(reader).not.toHaveBeenCalled();
   });

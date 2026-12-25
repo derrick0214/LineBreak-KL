@@ -11,7 +11,7 @@ import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
 import type { TalkDays } from "./story/talk";
-import { clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, waitingAt } from "./story/timeline";
+import { busesOut, clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, stepAt, waitingAt } from "./story/timeline";
 import { About } from "./ui/About";
 import { Figures } from "./ui/Figures";
 import { NoticeBoard } from "./ui/NoticeBoard";
@@ -175,8 +175,18 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
   const pickerFor = (track: string | null) =>
     sandbox && <SegmentPicker done={own} net={net} routes={routes} warnings={sandbox.warnings} track={track} onPreview={setPreview} onCut={cut} />;
   const toBuses = () => {
-    seek(still ? duration : lastStart);
+    if (!roomForPanel()) setOpen(false); // 手机上面板会盖住地图
+    seek(still ? lastStart + 6 : lastStart); // 不要动画的人，停在巴士正在跑的那一刻
     if (!still) play();
+  };
+  const change = (next: Settings) => {
+    setChanged((all) => ({ ...all, [day.key]: next }));
+    const owned = (s: Settings) => s.buses.reduce((n, b) => n + b.count, 0);
+    if (owned(next) === 0 || owned(next) === owned(settings) || !roomForPanel()) return;
+    // 改了巴士数量，就马上看巴士开出去。已经在跑的话不打断。
+    if (dispatching && busesOut(dispatch.plan, frame.busMinute) > 0) return;
+    if (day.dispatch(next).plan.steps.some((s) => [...s.buses.values()].some((n) => n > 0))) toBuses();
+    else if (!dispatching) seek(lastStart + 4); // 一辆都用不到，画面会写明原因
   };
   const openPanel = () => {
     setOpen(true);
@@ -227,7 +237,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
           dispatch={dispatch}
           minute={dispatching ? frame.busMinute : null}
           onBuses={toBuses}
-          onChange={(s) => setChanged((all) => ({ ...all, [day.key]: s }))}
+          onChange={change}
           onClose={() => setOpen(false)}
         >
           {own && pickerFor(day.closed.size === 1 ? [...day.closed][0]! : null)}
@@ -326,8 +336,12 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
         <>{waiting > 0 ? <><Figures>{people(waiting)}</Figures> people waiting</> : before ? "Nobody left waiting" : "Nobody waiting"} at <Clock minute={story.startMin + frame.busMinute} /></>,
         none
           ? `${day.knownBuses === null && !sandbox ? "The notices do not say how many buses ran, so this starts from none" : "This assumes no buses"}. ${sentence(short)}.`
+          : day.trusted && plan.busesNeeded.max === 0
+          ? `${buses(now + later)} on hand, but none are needed.`
           : `${story.ifSent.replace("{buses}", sent)}${later > 0 ? ` and ${later} more follow` : ""}, ${short}.`,
-        day.shuttle?.crosses && settings.trainEveryMin !== null
+        busesOut(plan, frame.busMinute) === 0 && !none
+          ? `No buses are on the road right now. ${settings.buses.every((b) => b.arrivesAt > stepAt(plan, frame.busMinute).at || b.count === 0) ? "They have not arrived yet" : day.shuttle?.crosses && settings.trainEveryMin !== null ? "The shuttle train can carry everyone" : "Nobody needs one"}.`
+          : day.shuttle?.crosses && settings.trainEveryMin !== null
           ? `Trains turn back at each end and empty out. A shuttle train every ${settings.trainEveryMin} min is also carrying people across.`
           : "Trains turn back at each end and empty out. Only buses can take people across.",
       ];

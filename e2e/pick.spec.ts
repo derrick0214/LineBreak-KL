@@ -129,3 +129,21 @@ test("从半岛飞进来的路上，柱子和断口的字不会跑出来", async
   await expect(page.locator("[data-arrived]")).toBeAttached();
   await expect.poll(seen).toBe(1);
 });
+
+test("改了巴士数量，马上看到巴士开出去；用不到的，写明原因", async ({ page }) => {
+  await open(page, "pick/KJ14-KJ15");
+  const count = panel(page).getByRole("spinbutton", { name: "Buses now" });
+  const caption = page.locator("header");
+  await expect(heading(page)).toHaveText("9:00, whole trains emptied");
+  await count.fill("5");
+  await expect(heading(page)).toHaveText(/people waiting at 8:/); // 自己跳到派车，开始播放
+  await expect(caption).toContainText("If 5 buses go out at 8:00");
+  await expect(page.locator(".break-label")).toContainText("plus buses");
+  // 接驳列车就载得完的地方，巴士不会出动，要说明为什么
+  await page.goto("/#pick/AG15-AG16");
+  await expect(caption).toContainText("Pandan Indah to Cempaka is cut");
+  await count.fill("8");
+  await expect(caption).toContainText("8 buses on hand, but none are needed.");
+  await expect(caption).toContainText("No buses are on the road right now. The shuttle train can carry everyone.");
+  await expect(page.locator(".break-label")).not.toContainText("plus buses");
+});

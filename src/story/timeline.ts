@@ -189,6 +189,9 @@ export function stepAt(plan: Plan, minute: number): Plan["steps"][number] {
   return plan.steps.findLast((s) => s.at <= minute + 1e-6) ?? plan.steps[0]!;
 }
 
+/** 这一刻有几辆巴士在跑。用不到的不算。 */
+export const busesOut = (plan: Plan, minute: number): number => [...stepAt(plan, minute).buses.values()].reduce((a, b) => a + b, 0);
+
 /** 这一刻某个站还有几人在等。每一步之间照直线变化。 */
 export function waitingAt(plan: Plan, gate: string, minute: number): number {
   const i = plan.steps.indexOf(stepAt(plan, minute));

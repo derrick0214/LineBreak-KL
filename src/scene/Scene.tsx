@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Network } from "../engine/network";
 import type { Day } from "../story/incident";
 import type { Pillar } from "../story/moment";
-import type { Frame } from "../story/timeline";
+import { busesOut, type Frame } from "../story/timeline";
 import { basemap } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
@@ -356,7 +356,7 @@ function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: n
   return out;
 }
 
-function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, frame, landed, style }: Pick<Props, "day" | "live" | "frame"> & { landed: number; style: { transform: string } }) {
+function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin, plan }, frame, landed, style }: Pick<Props, "day" | "live" | "frame"> & { landed: number; style: { transform: string } }) {
   let text = "Line cut here";
   let more: string | null = null;
   let tone = "";
@@ -372,7 +372,7 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, 
     } else more = "Trains turn back at both ends, buses only";
   } else if (frame.dispatch > 0) {
     if (story.disputed) text = "Assumed still cut";
-    more = shuttle?.crosses && trainEveryMin !== null ? `Shuttle train every ${trainEveryMin} min, plus buses` : "Buses only";
+    more = shuttle?.crosses && trainEveryMin !== null ? `Shuttle train every ${trainEveryMin} min${busesOut(plan, frame.busMinute) > 0 ? ", plus buses" : ""}` : "Buses only";
   } else if (shuttle && trainEveryMin !== null && frame.trains > 0) {
     more = shuttle.crosses ? `Shuttle train every ${trainEveryMin} min` : "No shuttle train reaches here";
   }

@@ -234,7 +234,7 @@ function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
           ))}
         </tbody>
       </table>
-      {spare > 0 && <p className="note">{busCount(spare)} kept in reserve. Everyone can be carried without {spare === 1 ? "it" : "them"}.</p>}
+      {spare > 0 && <p className="note">{busCount(spare)} not used now. Everyone can be carried without {spare === 1 ? "it" : "them"}.</p>}
     </section>
   );
 }

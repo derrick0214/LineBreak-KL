@@ -1,0 +1,3 @@
+# Packed map data, never change line endings
+*.pbf binary
+*.bin binary

@@ -15,6 +15,7 @@ const ROOT = resolve("dist");
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".woff2": "font/woff2", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4",
+  ".pbf": "application/x-protobuf", ".bin": "application/octet-stream",
 };
 
 const allow = limiter(PER_DAY);
@@ -32,7 +33,7 @@ function pageOf(file: string): Promise<Page | null> {
   let page = pages.get(file);
   if (!page) {
     page = readFile(file).then(
-      async (plain) => ({ plain, zipped: /\.(html|js|css|json|svg)$/.test(file) ? await squeeze(plain) : null }),
+      async (plain) => ({ plain, zipped: /\.(html|js|css|json|svg|pbf|bin)$/.test(file) ? await squeeze(plain) : null }),
       () => null,
     );
     pages.set(file, page);
@@ -93,7 +94,8 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     ...(body === page.zipped && { "content-encoding": "gzip" }),
     vary: "accept-encoding",
     // File names in assets contain a fingerprint of the content, so new content has a new name
-    "cache-control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+    // The buildings in city hardly ever change
+    "cache-control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : path.startsWith("/city/") ? "public, max-age=86400" : "no-cache",
   });
   res.end(req.method === "HEAD" ? undefined : body);
 }

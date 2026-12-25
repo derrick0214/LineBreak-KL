@@ -9,11 +9,13 @@ import type { Status } from "../story/notices";
 import { clamp01, type Frame, pillarAt, SETTLE, stepAt, waitingAt, wholeWaiting } from "../story/timeline";
 import type { Block } from "./block";
 import { busBody, busesOn, type BusSpot } from "./buses";
+import type { Camera } from "./camera";
+import { buildCity, type Lights } from "./city";
 import { columns, type Pile, type Ripple, ripples } from "./columns";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
 import { lrt, type Train } from "./lrt";
-import { dimmed, lit, NIGHT, type Rgb, type Tone, vivid } from "./palette";
+import { dimmed, NIGHT, type Rgb, type Tone, vivid } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
 import type { Stage } from "./stage";
 import { type Run, runAlong, shuttleRuns, shuttleTrains, turningTrains } from "./trains";
@@ -33,6 +35,8 @@ export interface PillarText {
 
 export interface Picture {
   layers: Layer[];
+  /** Only before anything is cut: what stands among the buildings and can be behind them */
+  among: (camera: Camera, lights: Lights | null, light: boolean) => Layer[];
   anchors: Anchor[];
   pillars: Map<string, PillarText>;
 }
@@ -102,7 +106,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
   /** The stations where trains really turn back */
   const turning = day.turnbacks.filter((g) => stops.has(g)).map((g) => stops.get(g)!.at);
 
-  const picking = day.closed.size === 0;
+  const city = day.service && buildCity(net, routes, day.service, day.usual, tone);
 
   const lines = (id: string, data: Route[], opacity: number, thin: number, plain = false) =>
     new PathLayer<Route>({
@@ -110,8 +114,8 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       data,
       opacity,
       getPath: (r) => r.path.points as LngLat[],
-      getColor: (r) => (plain ? tone.track : day.missingLines.includes(r.line) ? tone.unknown : picking ? lit(r.color, tone) : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42, tone)),
-      getWidth: (r) => (picking ? 5 : day.lines.includes(r.line) ? 4.5 : 3),
+      getColor: (r) => (plain ? tone.track : day.missingLines.includes(r.line) ? tone.unknown : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42, tone)),
+      getWidth: (r) => (day.lines.includes(r.line) ? 4.5 : 3),
       widthScale: thin,
       widthUnits: "pixels",
       capRounded: true,
@@ -184,12 +188,21 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       anchors.push({ key: `${p.gate} base`, at, metres: 0 });
     }
 
+    if (city) {
+      const chosen = pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [];
+      return {
+        layers: [strokes("pointed-halo", chosen, tone.mark, 20, 0.2 * (1 - f.far)), strokes("pointed", chosen, tone.mark, 7, 1 - f.far)],
+        among: (camera, lights, light) => city(f.idle, camera, lights, 1 - f.far, light),
+        anchors,
+        pillars,
+      };
+    }
     // The closer the camera, the more other lines fade, but brighter again when showing who can switch
-    const back = picking ? 0 : f.fly;
+    const back = f.fly;
     /** Lines have a fixed width and would cover all of KL during the flight in, so draw them only when close */
     const near = f.far > 0 ? clamp01((f.fly - 0.5) / 0.3) : 1;
     const layers: Layer[] = [
-      lines("far", farLines, picking ? 0.5 : 1 - 0.55 * back, 1 - 0.7 * f.far),
+      lines("far", farLines, 1 - 0.55 * back, 1 - 0.7 * f.far),
       // Two of the lines are red themselves. Once cut, only the break may be red, so the rest of the line turns plain
       lines("own-plain", ownLines, Math.min(1, broken * 2), 1 - 0.7 * f.far, true),
       lines("own", ownLines, 1 - Math.min(1, broken * 2), 1 - 0.7 * f.far),
@@ -210,7 +223,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       const away = far.at(ride, many);
       // Two colours fade over each other. The dots themselves do not change
       if (back > 0) layers.push(cloud(`riding-${id}-far`, away, tone.far, 0.3 * back * shown, dot, "pixels"));
-      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, tone.riding, (picking ? (tone.name === "day" ? 0.22 : 0.4) : 0.78) * (1 - back) * shown, dot, "pixels"));
+      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, tone.riding, 0.78 * (1 - back) * shown, dot, "pixels"));
       layers.push(cloud(`riding-${id}-own`, own.at(ride, many), tone.riding, 0.78 * shown, dot, "pixels"));
     };
     if (broken < 1) riders("usual", usual, 1, 1 - broken);
@@ -238,11 +251,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       cloud("carried", Float32Array.from(carried), tone.carried, 0.42 * pile, 0.72 * grain, "meters"),
       cloud("waiting", Float32Array.from(waiting), tone.waiting, pile, grain, "meters"),
     );
-    if (picking) {
-      const chosen = pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [];
-      layers.push(strokes("pointed-halo", chosen, tone.mark, 20, 0.2 * (1 - f.far)), strokes("pointed", chosen, tone.mark, 7, 1 - f.far));
-    }
-    return { layers, anchors, pillars };
+    return { layers, among: () => [], anchors, pillars };
   };
 }
 

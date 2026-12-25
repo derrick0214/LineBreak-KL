@@ -118,6 +118,7 @@ h1 { font-size: 32px; font-weight: 600; line-height: 1.12; letter-spacing: -0.02
 header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15px; line-height: 1.4; }
 
 .anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
+.anchor.line { transition: opacity 0.3s; }
 /* Turn-back stations: the big number above the column, a thin line down to it, and a dark halo that separates it from the tracks */
 .pillar-label { position: absolute; display: grid; white-space: nowrap; line-height: 1.2; isolation: isolate; }
 .pillar-label::before { content: ""; font-size: 60px; position: absolute; z-index: -1; inset: -0.45em -0.8em -10px; background: radial-gradient(closest-side, rgb(var(--shade) / 0.9) 40%, rgb(var(--shade) / 0.66) 66%, rgb(var(--shade) / 0)); }

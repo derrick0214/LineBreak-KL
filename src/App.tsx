@@ -3,6 +3,7 @@ import { readBundled } from "./data/bundled";
 import { type BaseData, loadBase } from "./data/load";
 import type { IncidentId } from "./engine/scenarios";
 import { parseRoutes, type Route } from "./scene/geometry";
+import { PEOPLE_PER_DOT_ABOVE } from "./scene/city";
 import { PEOPLE_PER_DOT } from "./scene/pillars";
 import { Scene } from "./scene/Scene";
 import { type Day, type Dispatch, loadDay, loadSandbox, type Peak, type Sandbox, type Settings } from "./story/incident";
@@ -25,7 +26,7 @@ import { Talk } from "./ui/Talk";
 import { replaySafe } from "./ui/safe";
 import { type Theme, ThemeButton, useTheme } from "./ui/Theme";
 import { Timeline } from "./ui/Timeline";
-import { ARRIVE_MS, DIVE_MS, useDive, useIdle } from "./ui/useMotion";
+import { ARRIVE_MS, DIVE_MS, useDive, useGlide, useIdle } from "./ui/useMotion";
 import { usePlayer } from "./ui/usePlayer";
 import { buses, people, percent, sentence, shortClause, touch } from "./ui/words";
 
@@ -205,6 +206,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
   const anyPanel = showPanel || showBoard || showPicker;
   // How far the map makes room while the panel is open
   const room = !anyPanel ? 0 : own || status || picking || day.notices.length > 0 ? 1 : clamp01(t - panelFrom);
+  const toList = useGlide(showPicker ? 1 : 0, still);
   const openSection = (a: string, b: string) => onOpen(`${PICKING.slug}/${a}-${b}`);
   const cut = (track: string) => {
     setPreview(null); // coming back later, nothing is pointed at
@@ -245,7 +247,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
         frame={frame}
         tone={theme.tone}
         safe={replaySafe}
-        room={room}
+        room={picking ? toList : room}
         picking={picking ? { name: pointed && segmentName(net, pointed), onPoint: setHover, onPick: cut } : null}
         onReady={onReady}
       />}
@@ -266,7 +268,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
           {flat ? <span /> : <Legend day={day} frame={frame} />}
           <About key={day.key} day={day} settings={settings} />
         </div>
-        <p className="credit">Student project, not affiliated with Rapid KL. Map © OpenStreetMap, OpenFreeMap. Data: data.gov.my</p>
+        <p className="credit">Student project, not affiliated with Rapid KL. Map © OpenStreetMap, OpenFreeMap. Building heights: Google Open Buildings. Data: data.gov.my</p>
       </div>
       {showPanel && (
         <Panel
@@ -414,7 +416,7 @@ function Legend({ day, frame: { kind } }: { day: Day; frame: Frame }) {
   const after = kind !== "usual" && kind !== "notices";
   return (
     <ul className="legend">
-      <li><i className="dot riding" />1 dot = {PEOPLE_PER_DOT} people</li>
+      <li><i className="dot riding" />1 dot = {day.service ? PEOPLE_PER_DOT_ABOVE : PEOPLE_PER_DOT} people</li>
       {after && kind !== "break" && <li><i className="bar waiting" />Still waiting</li>}
       {after && kind !== "break" && kind !== "dispatch" && day.shuttle?.crosses && <li><i className="bar carried" />Carried by shuttle train</li>}
       {after && day.totals.reroute > 0 && <li><i className="dot rerouted" />Switching lines</li>}

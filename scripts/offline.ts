@@ -4,7 +4,7 @@
  *   npm run offline          makes offline/LineBreak-KL.html
  *   npm run offline tiles    downloads the street map again (needs a network), then builds
  *
- * The base map is from OpenFreeMap / OpenStreetMap (ODbL). Only tiles seen in these replays are kept.
+ * The base map is from OpenFreeMap / OpenStreetMap (ODbL), the buildings from scripts/buildings.ts. Only tiles seen in these replays are kept.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -24,9 +24,13 @@ async function saveTiles() {
   const browser = await chromium.launch({ channel: "msedge" });
   /** Tile name -> URL */
   const wanted = new Map<string, string>();
+  /** Tiles with our own buildings, they are already on this computer */
+  const blocks = new Set<string>();
   const visit = async (slug: string, width: number, height: number) => {
     const page = await browser.newPage({ viewport: { width, height } });
     page.on("request", (r) => {
+      const own = /\/city\/(\d+-\d+-\d+)\.pbf$/.exec(new URL(r.url()).pathname);
+      if (own) blocks.add(own[1]!);
       const at = /\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(new URL(r.url()).pathname);
       if (at) wanted.set(at.slice(1).join("-"), r.url());
     });
@@ -59,6 +63,17 @@ async function saveTiles() {
       for (let y = row(6.9, z); y <= row(1.1, z); y++) wanted.set(`${z}-${x}-${y}`, sample!.replace(/\/\d+\/\d+\/\d+\.pbf$/, `/${z}/${x}/${y}.pbf`));
     }
   }
+  // The opening view turns all the way round, and people drag it, so keep the city centre in every direction
+  for (const [z, reach] of [[14, 3], [13, 3], [12, 2], [11, 1], [10, 1], [9, 1]] as const) {
+    const [x, y] = [column(101.7085, z), row(3.1525, z)];
+    for (let i = x - reach; i <= x + reach; i++) {
+      for (let j = y - reach; j <= y + reach; j++) {
+        wanted.set(`${z}-${i}-${j}`, sample!.replace(/\/\d+\/\d+\/\d+\.pbf$/, `/${z}/${i}/${j}.pbf`));
+        if (z >= 12) blocks.add(`${z}-${i}-${j}`);
+      }
+    }
+  }
+  for (const name of blocks) if (existsSync(`public/city/${name}.pbf`)) writeFileSync(`${TILES}/city-${name}.gz`, gzipSync(readFileSync(`public/city/${name}.pbf`), { level: 9 }));
   // Download after the walk: when the camera moves fast the browser may not keep the content
   const list = [...wanted];
   await Promise.all(
@@ -70,7 +85,7 @@ async function saveTiles() {
       }
     }),
   );
-  console.log(`Saved ${wanted.size} tiles`);
+  console.log(`Saved ${wanted.size} tiles and ${blocks.size} with buildings`);
 }
 
 /** Bundle into one file that can go straight into a <script> */
@@ -109,6 +124,7 @@ async function pack() {
 <body>
 <div id="root"></div>
 <script type="text/plain" id="map-worker">${safe(worker)}</script>
+<script type="text/plain" id="city-lights">${readFileSync("public/city/windows.bin").toString("base64")}</script>
 <script type="application/json" id="map-tiles">${JSON.stringify(tiles)}</script>
 <script>${safe(app)}</script>
 </body>

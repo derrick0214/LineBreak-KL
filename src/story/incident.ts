@@ -77,6 +77,8 @@ export interface Day {
   rerouted: Map<string, number>;
   /** Usual minutes between trains, minute counted from midnight. The real service that day is unknown. */
   headwayMin: (minute: number) => number;
+  /** Before anything is cut: minutes between trains on every line at that time of day */
+  service?: ReadonlyMap<string, number>;
   /** Where the shuttle train runs. crosses = whether it goes across the break. */
   shuttle: { gates: string[]; crosses: boolean } | null;
   hourShare: readonly number[];
@@ -340,7 +342,9 @@ export async function loadSandbox(base: BaseData, read: Read, lineNames: Readonl
   };
   // No timeline while choosing, the dots just keep moving
   const chapters: Chapter[] = [{ kind: "usual", title: PICKING.usual.title, start: 0, end: 3600 }];
-  return { whole: { ...whole, chapters }, cut, warnings };
+  const lines = [...new Set([...net.stations.values()].map((s) => s.line))];
+  const service = new Map(await Promise.all(lines.map(async (line) => [line, (await loadHeadway(read, line))(PICKING.startMin)] as const)));
+  return { whole: { ...whole, chapters, service }, cut, warnings };
 }
 
 /** Same as reference/fair_check.py: affected lines only, leaving out usual numbers that were filled in */

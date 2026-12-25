@@ -1,6 +1,8 @@
 /** Measuring distance along a route, cutting out a piece, placing dots. */
 import type { Network } from "../engine/network";
 
+export { seeded } from "./random";
+
 export type LngLat = [number, number];
 
 const METRES_PER_DEGREE = 111_320;
@@ -109,15 +111,4 @@ export function trackStretches(net: Network, routes: ReadonlyMap<string, Route>)
       { route: routes.get(net.stations.get(a)!.line)!, from: place.get(a)!, to: place.get(b)! },
     ]),
   );
-}
-
-/** Random numbers with a fixed seed, so every replay is the same */
-export function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }

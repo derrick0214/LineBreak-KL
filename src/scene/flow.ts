@@ -21,6 +21,8 @@ export class Flow {
     aboard: ReadonlyMap<string, number>,
     peoplePerDot: number,
     stretchOf: (from: string, to: string) => Stretch & { minutes: number },
+    /** Metres across the track that the dots spread over */
+    spread = 60,
   ) {
     const random = seeded(26);
     const cells: number[] = [];
@@ -41,7 +43,7 @@ export class Flow {
         stretch.push(index);
         phase.push(random());
         minutes.push(s.minutes);
-        const [x, y] = offset([0, 0], (random() - 0.5) * 60, (random() - 0.5) * 60);
+        const [x, y] = offset([0, 0], (random() - 0.5) * spread, (random() - 0.5) * spread);
         aside.push(x, y);
         rank.push(lot());
       }
@@ -57,8 +59,8 @@ export class Flow {
     this.out = new Float32Array(this.count * 3);
   }
 
-  /** Position of every dot after some minutes: [longitude, latitude, height, ...]. busy: share of the original number of people. */
-  at(ride: number, busy: number): Float32Array {
+  /** Position of every dot after some minutes: [longitude, latitude, height, ...]. busy: share of the original number of people. up: metres above the street */
+  at(ride: number, busy: number, up = 0): Float32Array {
     const { cells, stretch, phase, minutes, aside, rank, out } = this;
     let n = 0;
     for (let i = 0; i < this.count; i++) {
@@ -69,7 +71,7 @@ export class Flow {
       const at = (stretch[i]! * (CELLS + 1) + cell) * 2;
       out[n++] = cells[at]! + (cells[at + 2]! - cells[at]!) * f + aside[i * 2]!;
       out[n++] = cells[at + 1]! + (cells[at + 3]! - cells[at + 1]!) * f + aside[i * 2 + 1]!;
-      out[n++] = 0;
+      out[n++] = up;
     }
     return out.subarray(0, n);
   }

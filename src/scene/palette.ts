@@ -10,7 +10,6 @@ export interface Tone {
   border: string;
   street: string;
   highway: string;
-  building: string;
   /** The city-centre towers on the cutting page, slightly brighter than their surroundings */
   skyline: string;
   sun: string;
@@ -58,7 +57,6 @@ export const NIGHT: Tone = {
   border: "#4d6b90",
   street: "#16253a",
   highway: "#1d3049",
-  building: "#2a4266",
   skyline: "#46699a",
   sun: "#a9c1dc",
   capital: "#edf1f5",
@@ -84,13 +82,12 @@ export const NIGHT: Tone = {
 
 export const DAY: Tone = {
   name: "day",
-  ground: "#eaeff4",
-  groundFar: "#dfe7ee",
-  water: "#b9cfe2",
+  ground: "#e9ebe4",
+  groundFar: "#dfe5e2",
+  water: "#a9cde3",
   border: "#8ea3b9",
-  street: "#d9e1e9",
-  highway: "#c5d1dd",
-  building: "#d3dde7",
+  street: "#f8f8f4",
+  highway: "#ffffff",
   skyline: "#b4c4d5",
   sun: "#ffffff",
   capital: "#17273b",

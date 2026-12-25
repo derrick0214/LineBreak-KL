@@ -55,7 +55,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. It also works without a network, only without streets and buildings.
+Open http://localhost:5173. It also works without a network, only without streets and place names.
 
 It opens on "Cut a line": click any track on the map. For the real disruptions, point at "Past disruptions" in the top bar and pick a date. A page can also be opened directly, for example http://localhost:5173/#2026-12-08 or http://localhost:5173/#pick/KJ14-KJ15. The sun/moon button switches between day and night.
 
@@ -111,7 +111,7 @@ If PowerShell on Windows says it cannot run scripts, use `npm.cmd` instead of `n
 | `src/data/` | Reading the data |
 | `src/reading/` | Forms for sentences and notices, which become numbers only after confirming |
 | `server/` | The server: asks the AI to fill in the form. The key is used only here |
-| `scripts/` | Tools for the exam, the offline version, the video and the city-centre buildings |
+| `scripts/` | Tools for the exam, the offline version, the video and the buildings |
 | `tests/` | Tests of the calculation against the reference answers |
 | `e2e/` | Tests in a real browser |
 | `reference/` | The reference calculation in Python and its tests |
@@ -123,6 +123,7 @@ If PowerShell on Windows says it cannot run scripts, use `npm.cmd` instead of `n
 - Network and timetable: data.gov.my GTFS, downloaded 4 December 2026, CC BY 4.0
 - Hourly shares: data.gov.my, KTM Komuter 2025, CC BY 4.0
 - Disruptions: Rapid KL notices and news, links in `data/incidents.json`
-- Base map and building heights: © OpenStreetMap contributors (ODbL), through OpenFreeMap
+- Base map and building outlines: © OpenStreetMap contributors (ODbL), through OpenFreeMap
+- Building heights: OpenStreetMap where it has them, otherwise estimates from [Google Open Buildings 2.5D Temporal](https://sites.research.google/gr/open-buildings/temporal/) (2023, 100 m at most). The packed result in `public/city/` is under the ODbL too. Colours and lit windows are only for show
 
 Name these sources when showing the project.

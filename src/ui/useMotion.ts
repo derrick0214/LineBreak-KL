@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** Seconds to dive to the break. The first flight from the whole peninsula takes longer */
 export const DIVE_MS = 2400;
@@ -21,6 +21,25 @@ export function useDive(key: string, ready: boolean, skip: boolean, length: numb
     return () => cancelAnimationFrame(id);
   }, [key, ready, skip]); // Do not change speed halfway
   return skip ? 1 : dive.key === key ? dive.done : 0;
+}
+
+/** Moves from one number to the next instead of jumping */
+export function useGlide(to: number, skip: boolean, length = 900): number {
+  const [now, setNow] = useState(to);
+  const at = useRef(to);
+  useEffect(() => {
+    const from = at.current;
+    if (skip || from === to) return;
+    const start = performance.now();
+    let id = requestAnimationFrame(function step(time) {
+      const done = Math.min(1, Math.max(0, time - start) / length);
+      at.current = done === 1 ? to : from + (to - from) * (1 - (1 - done) ** 3);
+      setNow(at.current);
+      if (done < 1) id = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [to, skip]);
+  return skip ? to : now;
 }
 
 /** Trains and dots keep moving while paused. Returns the extra minutes. */

@@ -12,6 +12,7 @@ async function open(page: Page, slug: string, offline = false) {
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
   await expect(page.locator("[data-arrived]")).toBeAttached(); // Click only after the flight from the peninsula into KL
   if (slug === "pick") await page.getByRole("button", { name: "Choose from a list" }).click(); // The list opens on request
+  if (slug === "pick") await page.waitForTimeout(1100); // and the camera backs away until every line is in view
   return crashes;
 }
 
@@ -226,15 +227,23 @@ test("it opens pointing at nothing, points at whatever the mouse is on, and the 
 });
 
 for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const) {
-  test(`all seven line names are there and none cover each other: ${width}×${height}`, async ({ page }) => {
+  test(`line names never cover each other, and the list shows all seven: ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/#pick");
     await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 20_000 });
     for (const list of [false, true]) {
-      if (list) await page.getByRole("button", { name: "Choose from a list" }).click();
-      const names = await page.locator(".line-name").all();
-      expect(names).toHaveLength(7);
-      const boxes = await Promise.all(names.map(async (n) => ({ name: await n.innerText(), ...(await n.boundingBox())! })));
+      // It opens close above the city centre, where Shah Alam is out of sight. The list shows the whole network
+      if (list) {
+        await page.getByRole("button", { name: "Choose from a list" }).click();
+        await page.waitForTimeout(1500);
+      }
+      // All at once, because the city turns
+      const boxes = await page.locator(".anchor.line:not([aria-hidden]) .line-name").evaluateAll((all) => all.map((e) => {
+        const { x, y, width, height } = e.getBoundingClientRect();
+        return { name: (e as HTMLElement).innerText, x, y, width, height };
+      }));
+      if (list) expect(boxes).toHaveLength(7);
+      else expect(boxes.length).toBeGreaterThanOrEqual(4);
       for (const [i, a] of boxes.entries()) {
         for (const b of boxes.slice(i + 1)) {
           const over = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -244,3 +253,30 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const)
     }
   });
 }
+
+test("the city turns slowly by itself, holds still under the mouse, and turns on afterwards", async ({ page }) => {
+  await page.goto("/#pick");
+  await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 20_000 });
+  const trx = page.locator(".anchor", { has: page.getByText("TRX", { exact: true }) });
+  const place = () => trx.evaluate((e) => e.getBoundingClientRect().x);
+  /** How many pixels TRX moves on screen in a second and a half */
+  const moved = async () => {
+    const before = await place();
+    await page.waitForTimeout(1500);
+    return Math.abs((await place()) - before);
+  };
+  await expect.poll(moved, { timeout: 15_000 }).toBeGreaterThan(3);
+  await page.mouse.move(300, 800); // Not on a track, there it would wait for a click
+  await page.waitForTimeout(700);
+  expect(await moved()).toBeLessThan(0.5);
+  await expect.poll(moved, { timeout: 15_000 }).toBeGreaterThan(3);
+});
+
+test("without the building files the page still opens and a line can be cut", async ({ page }) => {
+  await page.route(/\/city\//, (r) => r.abort());
+  const crashes = await open(page, "pick");
+  await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Ampang" });
+  await page.getByRole("button", { name: "Cut the line" }).click();
+  await expect(page.locator("header")).toContainText("is cut");
+  expect(crashes).toEqual([]);
+});

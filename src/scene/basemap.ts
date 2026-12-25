@@ -26,6 +26,33 @@ const PENINSULA = {
 /** Text uses the page's own font, so it works without a network */
 const lettering = { "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]] as never, "text-font": ["IBM Plex Sans Variable"], "text-max-width": 8 };
 
+/** Our own buildings, with a height for each (scripts/buildings.ts). The base map only knows the height of a few */
+const BLOCKS = { bounds: [101.41, 2.905, 101.82, 3.27] as [number, number, number, number], from: 12 };
+const blocks = () => (PACKED ? "pack://city/{z}/{x}/{y}" : `${window.location.origin}${import.meta.env.BASE_URL}city/{z}-{x}-{y}.pbf`);
+const TALL = ["get", "h"];
+/** One of a few close colours, so a street does not look like one block */
+const shades = (list: string[]) => ["match", ["%", ["get", "s"], list.length], ...list.slice(1).flatMap((c, i) => [i + 1, c]), list[0]];
+
+/** What only the city itself needs. By day the roofs are pale and the buildings let a little of the ground through, so that the lines stay in front */
+const CITY = {
+  night: {
+    walls: ["interpolate", ["linear"], TALL, 4, "#1b2c47", 45, "#2c456d", 200, "#4a6da3"],
+    roofs: "#2c456d",
+    solid: 1,
+    green: ["#0e1928", "#0e1928", "#0e1928"],
+    sky: { "sky-color": "#060b16", "horizon-color": "#28406b", "fog-color": "#14233c", "fog-ground-blend": 0.55, "horizon-fog-blend": 0.7, "sky-horizon-blend": 0.85 },
+    light: { position: [1.3, 230, 45], intensity: 0.32 },
+  },
+  day: {
+    walls: ["case", [">", TALL, 70], shades(["#b7d3e4", "#c8dde9", "#dfe8ed", "#a6c9de", "#d6e1e2", "#e8e6de"]), [">", TALL, 16], shades(["#f1ece2", "#efe5da", "#e2eaee", "#ece2dc", "#e2e9df", "#ebe9e4"]), shades(["#ebe8e3", "#e7e5e1", "#eeebe6"])],
+    roofs: ["case", [">", TALL, 70], shades(["#dbe8ee", "#c4d6df", "#eef3f4"]), [">", TALL, 16], shades(["#ece5da", "#e4e7e4", "#dde5e8"]), ["==", ["get", "big"], 1], shades(["#e1e7ea", "#d6e1e7", "#e8e5de"]), shades(["#faf6f1", "#f8f1ea", "#fbf9f5", "#f6f1ec", "#f9f3ec", "#f4f2ef"])],
+    solid: 0.82,
+    green: ["#bfd9b4", "#d0e3c0", "#c6dfb8"],
+    sky: { "sky-color": "#5fa3df", "horizon-color": "#dcebf6", "fog-color": "#cfe0ec", "fog-ground-blend": 0.6, "horizon-fog-blend": 0.6, "sky-horizon-blend": 0.8 },
+    light: { position: [1.3, 230, 45], intensity: 0.3 },
+  },
+} as const;
+
 /** How many times taller the city-centre towers are drawn from far away */
 const TALLER = 2.2;
 
@@ -66,6 +93,8 @@ export function keepOut(map: MapView, stations: readonly LngLat[], tracks: reado
 }
 
 export function basemap(tone: Tone): StyleSpecification {
+  const city = CITY[tone.name];
+  const only = (day: boolean) => ({ visibility: tone.name === "day" || !day ? ("visible" as const) : ("none" as const) });
   const ink = { "text-halo-color": tone.ground, "text-halo-width": 1.2 } as const;
   return {
     version: 8,
@@ -75,14 +104,19 @@ export function basemap(tone: Tone): StyleSpecification {
         ...(PACKED ? { tiles: ["pack://{z}/{x}/{y}"], maxzoom: 14 } : { url: "https://tiles.openfreemap.org/planet" }),
         attribution: "© OpenStreetMap contributors, OpenFreeMap",
       },
+      blocks: { type: "vector", tiles: [blocks()], bounds: BLOCKS.bounds, minzoom: BLOCKS.from, maxzoom: 14 },
       // Where our own labels and columns are, see keepOut
       busy: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       // Taller buildings in the city centre. The base map has none from far away, so we bring our own (scripts/skyline.ts)
       skyline: { type: "geojson", data: skyline as GeoJSON.FeatureCollection },
     },
-    light: { anchor: "map", position: [1.2, 250, 50], color: tone.sun, intensity: 0.35 },
+    light: { anchor: "map", position: [...city.light.position], color: tone.sun, intensity: city.light.intensity },
+    sky: city.sky,
     layers: [
       { id: "ground", type: "background", paint: { "background-color": ["interpolate", ["linear"], ["zoom"], 7, tone.groundFar, 10, tone.ground] } },
+      // Forest, grass and parks by day. At night they are as dark as the rest
+      { id: "green", type: "fill", source: "city", "source-layer": "landcover", minzoom: 10, layout: only(true), paint: { "fill-color": ["match", ["get", "class"], "wood", city.green[0], city.green[1]] as never, "fill-opacity": 0.9 } },
+      { id: "parks", type: "fill", source: "city", "source-layer": "park", minzoom: 10, layout: only(true), paint: { "fill-color": city.green[2], "fill-opacity": 0.7 } },
       { id: "water", type: "fill", source: "city", "source-layer": "water", paint: { "fill-color": tone.water } },
       {
         id: "streets",
@@ -104,26 +138,30 @@ export function basemap(tone: Tone): StyleSpecification {
       {
         id: "buildings",
         type: "fill-extrusion",
-        source: "city",
+        source: "blocks",
         "source-layer": "building",
-        minzoom: 13,
-        paint: {
-          "fill-extrusion-color": tone.building,
-          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
-          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-          "fill-extrusion-opacity": 0.9,
-        },
+        minzoom: BLOCKS.from,
+        paint: { "fill-extrusion-color": city.walls as never, "fill-extrusion-height": TALL as never, "fill-extrusion-base": ["coalesce", ["get", "b"], 0], "fill-extrusion-opacity": city.solid },
+      },
+      {
+        id: "roofs",
+        type: "fill-extrusion",
+        source: "blocks",
+        "source-layer": "building",
+        minzoom: BLOCKS.from,
+        layout: only(true),
+        paint: { "fill-extrusion-color": city.roofs as never, "fill-extrusion-height": ["+", TALL, 1] as never, "fill-extrusion-base": TALL as never, "fill-extrusion-opacity": city.solid },
       },
       {
         // Only on the cutting page. Drawn taller from far away so they can be seen, back to their real height up close
         id: "skyline",
         type: "fill-extrusion",
         source: "skyline",
-        maxzoom: 13,
+        maxzoom: BLOCKS.from,
         paint: {
           "fill-extrusion-color": tone.skyline,
-          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 11, ["*", TALLER, ["get", "h"]], 13, ["get", "h"]],
-          "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 11, ["*", TALLER, ["get", "b"]], 13, ["get", "b"]],
+          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 11, ["*", TALLER, ["get", "h"]], 12, ["get", "h"]],
+          "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 11, ["*", TALLER, ["get", "b"]], 12, ["get", "b"]],
           "fill-extrusion-opacity": 0,
         },
       },
@@ -175,9 +213,11 @@ export function basemap(tone: Tone): StyleSpecification {
 
 /** Switches between day and night: only the colours change, not the camera, names or reserved places */
 export function repaint(map: MapView, tone: Tone) {
-  const { layers, light } = basemap(tone);
+  const { layers, light, sky } = basemap(tone);
   for (const { id, ...layer } of layers) {
-    for (const [name, value] of Object.entries("paint" in layer ? layer.paint! : {})) if (name !== "fill-extrusion-opacity") map.setPaintProperty(id, name as never, value as never);
+    for (const [name, value] of Object.entries("paint" in layer ? layer.paint! : {})) if (id !== "skyline" || name !== "fill-extrusion-opacity") map.setPaintProperty(id, name as never, value as never);
   }
+  for (const layer of layers) if ("layout" in layer && layer.layout?.visibility) map.setLayoutProperty(layer.id, "visibility", layer.layout.visibility);
   map.setLight(light!);
+  map.setSky(sky!);
 }

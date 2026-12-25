@@ -8,6 +8,7 @@ import type { Pillar } from "../story/moment";
 import { busesOut, type Frame } from "../story/timeline";
 import { basemap, keepOut, repaint, showSkyline } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
+import { type Lights, loadLights, overKl } from "./city";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
 import { touch } from "../ui/words";
@@ -23,6 +24,16 @@ else setWorkerUrl(workerUrl);
 
 /** Turn slowly at the start so the picture feels alive: degrees per second */
 const DRIFT = 0.7;
+/** Over KL, before anything is cut: degrees per minute of the slow clock, about one and a half per second */
+const ORBIT = 1.05;
+/** Hold still this many milliseconds after the mouse or a finger did something */
+const REST = 5000;
+/** Zoomed out further than this, turning would only make you dizzy */
+const LOW_ENOUGH = 13;
+/** Slower than this many milliseconds per picture while turning: draw less */
+const TOO_SLOW = 60;
+/** On narrow screens the opening shows all of KL instead */
+const WIDE = 900;
 /** The cutting page opens on the stations east and north of here */
 const WEST = 101.56;
 const SOUTH = 3.05;
@@ -57,7 +68,8 @@ interface Props {
 export function Scene({ net, routes, day, live, frame, tone, safe, room, picking, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
-  const [view, setView] = useState<{ map: MapView; overlay: MapboxOverlay }>();
+  const [view, setView] = useState<{ map: MapView; overlay: MapboxOverlay; among: MapboxOverlay }>();
+  const [lights, setLights] = useState<Lights | null>(null);
   const stage = useMemo(() => (day.closed.size ? stageOf(net, routes, day) : NO_STAGE), [net, routes, day]);
   const draw = useMemo(() => buildScene(net, routes, day, stage, tone), [net, routes, day, stage, tone]);
   const picture = useMemo(() => draw(frame, live), [draw, frame, live]);
@@ -66,24 +78,37 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   // While choosing, the user moves the camera. After a cut, fly from there
   const [dragged, setDragged] = useState<Camera>();
   const left = useRef<Camera>(undefined);
+  /** Someone is using the map, so do not turn it under their hand */
+  const [busy, setBusy] = useState(false);
+  const roaming = picks && size.width >= WIDE && room === 0 && frame.far === 0 && !busy && picking.name === null && (dragged?.zoom ?? 99) > LOW_ENOUGH;
+  /** This computer cannot keep up, so the city has no lit windows and simpler trains */
+  const [light, setLight] = useState(false);
+  const speed = useRef({ last: 0, slow: 0 });
+  // Turn with the slow clock, starting and stopping gently
+  const orbit = useRef({ clock: 0, degrees: 0, pace: 0 });
+  const passed = Math.max(0, frame.idle - orbit.current.clock);
+  const pace = roaming ? Math.min(1, orbit.current.pace + passed / 2) : Math.max(0, orbit.current.pace - passed * 2);
+  orbit.current = { clock: frame.idle, degrees: picks ? orbit.current.degrees + passed * pace * ORBIT : 0, pace };
   const shots = useMemo(() => {
     const all = [...net.stations.values()].map((p): [number, number, number] => [p.lon, p.lat, 0]);
     // The cutting page looks at the city centre. The southernmost stations are just below the screen, one drag away. Phones are too narrow, so they still show everything
-    const middle = picks && size.width >= 900 ? all.filter(([lng, lat]) => lng > WEST && lat > SOUTH) : all;
+    const middle = picks && size.width >= WIDE ? all.filter(([lng, lat]) => lng > WEST && lat > SOUTH) : all;
     const low = { pitch: LOW_PITCH, bearing: day.story.bearing };
     return ([0, 1] as const).map((open) => ({
       nation: fitCamera(PENINSULA_TIPS, NATION_LOOK, size, wideSafe(safe(size, open))),
-      city: fitCamera(middle, CITY_LOOK, size, middle === all ? wideSafe(safe(size, open)) : { ...safe(size, open), top: 96, bottom: 96 }),
+      // It opens right above the city centre. The list needs every line in view
+      city: picks && size.width >= WIDE && !open ? overKl(size) : fitCamera(middle, CITY_LOOK, size, middle === all ? wideSafe(safe(size, open)) : { ...safe(size, open), top: 96, bottom: 96 }),
       close: stage.points.length ? fitCamera(stage.points, low, size, safe(size, open)) : null,
     }));
   }, [net, day, stage, size, safe, picks]);
-  const at = (which: "nation" | "city" | "close") => between(shots[0]![which] ?? shots[0]!.city, shots[1]![which] ?? shots[1]!.city, room);
+  const turned = (c: Camera): Camera => ({ ...c, bearing: c.bearing + orbit.current.degrees });
+  const at = (which: "nation" | "city" | "close") => between(which === "city" && picks ? turned(shots[0]!.city) : (shots[0]![which] ?? shots[0]!.city), shots[1]![which] ?? shots[1]!.city, room);
   const city = at("city");
   const wide = { ...city, bearing: city.bearing + Math.min(frame.t, 15) * DRIFT };
   const close = at("close");
   const kl = between(at("nation"), picking ? city : (day.id === "X" && left.current) || wide, 1 - frame.far);
   const planned = picking ? kl : between(kl, { ...close, zoom: close.zoom - 0.9 * frame.reroute }, frame.fly);
-  const camera = (picking && dragged) || planned;
+  const camera = picking && dragged ? turned(dragged) : planned;
   const firstCamera = useRef(camera);
   const painted = useRef(tone);
 
@@ -92,11 +117,16 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       container: box.current!,
       style: basemap(painted.current),
       ...firstCamera.current,
+      maxPitch: 75,
       interactive: false, // The timeline controls the camera
       attributionControl: false, // Sources are in the footer
       canvasContextAttributes: { antialias: true },
     });
     const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
+    // deck.gl reads the height of the map from a place that newer versions of the map no longer have
+    if (!("transform" in map)) Object.defineProperty(map, "transform", { value: { get height() { return map.getContainer().clientHeight; } } });
+    const among = new MapboxOverlay({ interleaved: true, layers: [] });
+    map.addControl(among);
     map.addControl(overlay);
     map.on("resize", () => {
       const { clientWidth: width, clientHeight: height } = map.getContainer();
@@ -104,7 +134,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     });
     // The recorder waits for the streets before taking a frame
     map.on("render", () => (map.getContainer().dataset.settled = String(map.areTilesLoaded())));
-    setView({ map, overlay });
+    setView({ map, overlay, among });
     return () => {
       setView(undefined);
       map.remove();
@@ -146,6 +176,10 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     };
   }, [view, picks]);
 
+  useEffect(() => {
+    if (picks && !lights) void loadLights().then(setLights);
+  }, [picks]);
+
   const handlers = useRef(picking);
   const segments = useMemo(() => (picks ? segmentsOf(net, routes) : []), [picks, net, routes]);
   useLayoutEffect(() => {
@@ -160,10 +194,18 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     // Can zoom out to the whole peninsula, but not wander off to other countries
     map.setMinZoom(5.4);
     map.setMaxBounds([[93, -3], [111, 11]]);
+    let rest: ReturnType<typeof setTimeout> | undefined;
+    const touched = () => {
+      setBusy(true);
+      clearTimeout(rest);
+      rest = setTimeout(() => setBusy(false), REST);
+    };
     const follow = (e: { originalEvent?: unknown }) => {
       if (!e.originalEvent && !map.isZooming() && !map.isMoving()) return; // Ignore moves made by the program
+      touched();
+      orbit.current.pace = 0;
       const { lng, lat } = map.getCenter();
-      setDragged({ center: [lng, lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+      setDragged({ center: [lng, lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() - orbit.current.degrees });
     };
     map.on("move", follow);
     const trackAt = ({ x, y }: { x: number; y: number }) => {
@@ -174,6 +216,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     };
     const cursor = map.getCanvas().style;
     const point = (e: { point: { x: number; y: number } }) => {
+      touched();
       if (map.isMoving()) return;
       const track = trackAt(e.point);
       cursor.cursor = track ? "pointer" : "grab";
@@ -187,12 +230,16 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     map.on("mousemove", point);
     map.on("mouseout", leave);
     map.on("click", click);
+    for (const start of ["mousedown", "touchstart", "wheel"] as const) map.on(start, touched);
     return () => {
       for (const m of moves) m.disable();
       map.off("move", follow);
       map.off("mousemove", point);
       map.off("mouseout", leave);
       map.off("click", click);
+      for (const start of ["mousedown", "touchstart", "wheel"] as const) map.off(start, touched);
+      clearTimeout(rest);
+      setBusy(false);
       map.setMaxBounds(null);
       cursor.cursor = "";
       setDragged(undefined);
@@ -201,8 +248,19 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
 
   useLayoutEffect(() => {
     if (!view) return;
-    if (!(picking && dragged)) view.map.jumpTo(camera);
+    if (!(picking && dragged) || orbit.current.pace > 0) view.map.jumpTo(camera);
     view.overlay.setProps({ layers: picture.layers });
+    view.among.setProps({ layers: picture.among(camera, lights, light) });
+    if (light || orbit.current.pace < 1) return void (speed.current = { last: 0, slow: 0 });
+    const now = performance.now();
+    const { last, slow } = speed.current;
+    const took = last ? now - last : 0;
+    // Longer than a second means the tab was in the background
+    speed.current = { last: now, slow: took > 1000 ? 0 : Math.max(0, slow + (took > TOO_SLOW ? 1 : -1)) };
+    if (speed.current.slow > 12) {
+      view.map.setPixelRatio(1);
+      setLight(true);
+    }
   });
 
   const screen = viewportOf(camera, size);
@@ -276,7 +334,10 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     const corners = TOWERS.map((at) => flat.project([...at]) as [number, number]);
     const [xs, ys] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
     const towers = picking ? [Math.min(...xs), Math.min(...ys) - 40, Math.max(...xs), Math.max(...ys)] : null;
-    const names = lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, around, busy, middle, towers);
+    const others = [...routes.values()].filter((l) => !day.lines.includes(l.line));
+    const names = lineNames(others, look, size, around, busy, middle, towers);
+    // Lines outside this view get their name where the whole network would show it, for people who move the map there
+    if (picking) names.push(...lineNames(others.filter((l) => !names.some((n) => n.line === l.line)), shots[1]!.city, size, around, [], middle));
     // Where the base map must leave out place names. When the user moves the map the screen positions change, so then only avoid line names.
     const keep = names.map((n) => [...n.box]);
     if (stage.tops.size) {
@@ -316,6 +377,8 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     const to = spot.get(p.gate)!;
     return left < to.x + 24 && right > to.x - 24 && y > to.top - 10 && y < to.base + 10;
   });
+  /** Names already on screen: left, right, top. The two hubs come first */
+  const shownNames = ([["city", 100], ["trx", 56]] as const).map(([key, wide]) => [spot.get(key)!.x, spot.get(key)!.x + wide, spot.get(key)!.top - 4]);
   const middleX = spot.get("break")?.x ?? size.width / 2;
 
   return (
@@ -323,10 +386,14 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       <div ref={box} className="map" />
       {picking && <div className="vignette" style={{ opacity: 1 - frame.far }} />}
       <div className="haze" style={{ opacity: picking ? 0.7 * (1 - frame.far) : frame.fly }} />
-      {names.map(({ line, name, color, at }) => {
-        const [x, y] = screen.project(at);
+      {names.map(({ line, name, color, at, box }) => {
+        const [x, y] = screen.project(at) as [number, number];
+        // While the city turns, names come close to each other. The later one steps back
+        const [left, top, right] = [x + 2, y - 36, x + 2 + box[2]! - box[0]!];
+        const free = !shownNames.some((o) => left < o[1]! && o[0]! < right && Math.abs(top - o[2]!) < 32) && left > 0 && right < size.width && top > 70 && y < size.height - 150;
+        if (free) shownNames.push([left, right, top]);
         return (
-          <div key={line} className="anchor" style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? 1 - frame.far : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
+          <div key={line} className="anchor line" aria-hidden={picking && !free ? true : undefined} style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? (free ? 1 - frame.far : 0) : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
             <p className="line-name"><i style={{ background: `rgb(${lit(color, tone).join()})` }} />{name}</p>
           </div>
         );

@@ -6,7 +6,7 @@ import { addProtocol, setWorkerUrl } from "maplibre-gl";
 
 export const PACKED = import.meta.env.MODE === "offline";
 
-const inPage = (id: string): string => {
+export const inPage = (id: string): string => {
   const text = document.getElementById(id)?.textContent;
   if (!text) throw new Error(`The offline file is incomplete: ${id} is missing`);
   return text;

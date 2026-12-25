@@ -7,7 +7,8 @@ import type { SpeechReading } from "../src/reading/speech.ts";
 import { EFFORT, instructions, type Kind, MODEL, TASKS } from "./prompts.ts";
 
 const URL_CHAT = "https://api.ilmu.ai/v1/chat/completions";
-const PATIENCE_MS = 60_000;
+/** ILMU 自己在大约 110 秒时会停掉，所以等久一点点 */
+const PATIENCE_MS = 115_000;
 
 export interface Read<T> {
   reading: T;
@@ -19,6 +20,8 @@ export interface Read<T> {
 
 /** 给调度员看的原因，不含 key 或内部细节 */
 export class ReadError extends Error {}
+/** 断线、太慢、对方太忙：没有得到任何答案，可以再问一次 */
+export class NoAnswer extends ReadError {}
 
 interface Reply {
   model?: string;
@@ -81,7 +84,7 @@ async function ask(body: unknown): Promise<Reply> {
     });
     if (response.ok) return (await response.json()) as Reply;
   } catch {
-    throw new ReadError("连不上 AI，请自己填。");
+    throw new NoAnswer("连不上 AI，请自己填。");
   }
   switch (response.status) {
     case 401:
@@ -91,8 +94,8 @@ async function ask(body: unknown): Promise<Reply> {
     case 403:
       throw new ReadError("你的 ILMU 方案不能用这个模型，请自己填。");
     case 429:
-      throw new ReadError("AI 现在太忙，请自己填。");
+      throw new NoAnswer("AI 现在太忙，请自己填。");
     default:
-      throw new ReadError(`AI 不能用（${response.status} ${response.headers.get("x-ilmu-error-code") ?? ""}），请自己填。`.replace(" ）", "）"));
+      throw new (response.status >= 500 ? NoAnswer : ReadError)(`AI 不能用（${response.status} ${response.headers.get("x-ilmu-error-code") ?? ""}），请自己填。`.replace(" ）", "）"));
   }
 }

@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fingerprint, noticeAnswerOf, type NoticeAnswer, type SpeechAnswer, wrongInNotice, wrongInSpeech } from "../server/grading.ts";
 import { hasKey } from "../server/plugin.ts";
 import { EFFORT, type Kind, MODEL } from "../server/prompts.ts";
-import { read } from "../server/read.ts";
+import { NoAnswer, read } from "../server/read.ts";
 import { STATUSES } from "../src/reading/notice.ts";
 import { reallySaid } from "../src/reading/speech.ts";
 
@@ -50,13 +50,26 @@ function noticesByRules(texts: string[]): NoticeAnswer[] {
   }));
 }
 
+/** 断线时重问同一题几次。有答案的题不会再问，所以不能挑答案。 */
+const MOST_TRIES = 4;
+
 /** 一次问几题；有任何一题读不到就全部不算 */
 async function askAll<T>(questions: Question<unknown>[], ask: (text: string) => Promise<T>): Promise<T[]> {
   const out = new Array<T>(questions.length);
   let next = 0;
   await Promise.all(
     Array.from({ length: 4 }, async () => {
-      for (let i = next++; i < questions.length; i = next++) out[i] = await ask(questions[i]!.text);
+      for (let i = next++; i < questions.length; i = next++) {
+        for (let tries = 1; ; tries++) {
+          try {
+            out[i] = await ask(questions[i]!.text);
+            break;
+          } catch (e) {
+            if (!(e instanceof NoAnswer) || tries === MOST_TRIES) throw e;
+            console.log(`${questions[i]!.id} 没有得到答案，重问第 ${tries} 次`);
+          }
+        }
+      }
     }),
   );
   return out;

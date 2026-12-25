@@ -19,7 +19,7 @@ npm run dev
 
 打开 http://localhost:5173 。没有网络也看得到，只是少了街道和建筑。
 
-左上角选哪一场断线，或选“自己点断”，点地图上任何一段轨道。也可以直接打开，例如 http://localhost:5173/#2026-12-08 或 http://localhost:5173/#pick/KJ14-KJ15 。
+一打开就可以点地图上任何一段轨道（“Cut a segment”）。想看真实的断线，在左上角选日期。也可以直接打开，例如 http://localhost:5173/#2026-12-08 或 http://localhost:5173/#pick/KJ14-KJ15 。
 
 ## 演讲
 

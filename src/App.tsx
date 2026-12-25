@@ -39,7 +39,7 @@ interface Loaded {
 
 const TALK_SLUG = "talk";
 
-/** 网址后面可以写日期或哪一段，直接打开。例如 #2026-12-08、#pick/KJ14-KJ15 */
+/** 网址后面可以写日期或哪一段，直接打开。例如 #2026-12-08、#pick/KJ14-KJ15。没有写就打开「自己点断」。 */
 const slugFromUrl = (): string => window.location.hash.slice(1);
 
 /** 四场真实断线读过就留着；自己点断的每次重算，很快 */
@@ -54,7 +54,8 @@ function makeLoader() {
   let sandbox: Promise<Sandbox> | undefined;
   return async (slug: string): Promise<Loaded> => {
     const { base, routes } = await common;
-    if (isSandboxSlug(slug)) {
+    const known = IDS.find((i) => STORIES[i].slug === slug);
+    if (isSandboxSlug(slug) || (!known && slug !== TALK_SLUG)) {
       sandbox ??= loadSandbox(base, readBundled, new Map([...routes].map(([line, r]) => [line, r.name])));
       const box = await sandbox;
       const section = sectionFromSlug(base.net, slug);
@@ -69,7 +70,7 @@ function makeLoader() {
       const [A, B] = await Promise.all([dayOf("A"), dayOf("B")]);
       return { base, routes, sandbox: null, day: A, talk: { A, B } };
     }
-    return { base, routes, talk: null, sandbox: null, day: await dayOf(IDS.find((i) => STORIES[i].slug === slug) ?? "A") };
+    return { base, routes, talk: null, sandbox: null, day: await dayOf(known!) };
   };
 }
 
@@ -104,7 +105,7 @@ export function App() {
   if (error) return <p className="failed">The data did not load. Please reload the page.</p>;
   if (!data) return null;
   const go = (slug: string) => (window.location.hash = slug);
-  if (data.talk) return <Talk net={data.base.net} routes={data.routes} days={data.talk} onLeave={() => go(STORIES.A.slug)} />;
+  if (data.talk) return <Talk net={data.base.net} routes={data.routes} days={data.talk} onLeave={() => go(PICKING.slug)} />;
   return <Replay {...data} onOpen={go} />;
 }
 
@@ -196,12 +197,12 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
         onReady={onReady}
       />
       <nav className="days" aria-label="Choose a disruption">
-        {[...IDS.map((id) => STORIES[id]), PICKING].map(({ slug, date }) => (
+        {[PICKING, ...IDS.map((id) => STORIES[id])].map(({ slug, date }) => (
           <Fragment key={slug}>
-          {slug === PICKING.slug && <i className="divider" />}
           <button type="button" aria-current={(sandbox ? PICKING.slug : day.story.slug) === slug ? "true" : undefined} onClick={() => onOpen(slug)}>
             {date}
           </button>
+          {slug === PICKING.slug && <><i className="divider" /><span className="replays">Past disruptions</span></>}
           </Fragment>
         ))}
         <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>
@@ -322,7 +323,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       const short = shortClause(plan, day.trusted, none);
       const sent = `${buses(now)} ${now === 1 ? "goes" : "go"} out`;
       return [
-        <>{waiting > 0 ? <><Figures>{people(waiting)}</Figures> people waiting</> : before ? "Nobody left waiting" : "Nobody waiting yet"} at <Clock minute={story.startMin + frame.busMinute} /></>,
+        <>{waiting > 0 ? <><Figures>{people(waiting)}</Figures> people waiting</> : before ? "Nobody left waiting" : "Nobody waiting"} at <Clock minute={story.startMin + frame.busMinute} /></>,
         none
           ? `${day.knownBuses === null && !sandbox ? "The notices do not say how many buses ran, so this starts from none" : "This assumes no buses"}. ${sentence(short)}.`
           : `${story.ifSent.replace("{buses}", sent)}${later > 0 ? ` and ${later} more follow` : ""}, ${short}.`,
@@ -354,7 +355,7 @@ function Legend({ day, frame: { kind } }: { day: Day; frame: Frame }) {
       {after && kind !== "break" && <li><i className="bar waiting" />Still waiting</li>}
       {after && kind !== "break" && kind !== "dispatch" && day.shuttle?.crosses && <li><i className="bar carried" />Carried by shuttle train</li>}
       {after && day.totals.reroute > 0 && <li><i className="dot rerouted" />Switching lines</li>}
-      {kind === "dispatch" && <li><i className="dot bus" />Bus, faded when empty</li>}
+      {kind === "dispatch" && <li><svg className="bus-icon" viewBox="0 0 22 12" aria-hidden="true"><path d="M1 2.2Q1 1 2.2 1h16.2q1.3 0 1.7 1.3l.9 3.2V9.5H1z" /><path className="hole" d="M3 3h3.4v2.8H3zm4.6 0H11v2.8H7.6zm4.6 0h3.4v2.8h-3.4zm4.6 0h1.7l.9 2.8h-2.6z" /><circle cx="5.5" cy="9.7" r="1.8" /><circle cx="16.5" cy="9.7" r="1.8" /></svg>Bus, faded when empty</li>}
       {day.missingLines.includes("SA") && <li className="missing">Grey line: Shah Alam, no data that day</li>}
     </ul>
   );

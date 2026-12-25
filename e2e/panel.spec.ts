@@ -6,7 +6,7 @@ const tab = (page: Page, name: string) => panel(page).getByRole("tab", { name })
 const panel = (page: Page) => page.getByRole("complementary", { name: "Dispatch panel" });
 
 async function openAt(page: Page, second: string) {
-  await page.goto("/");
+  await page.goto("/#2026-11-26");
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
   await page.getByRole("slider", { name: "Timeline" }).fill(second);
 }

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { metresBetween, RoutePath } from "../src/scene/geometry";
+import { busBody, busesOn } from "../src/scene/buses";
 import { lrt, type Train } from "../src/scene/lrt";
 
 const path = new RoutePath([[101.6, 3.1], [101.62, 3.1], [101.63, 3.11]]);
@@ -22,4 +23,15 @@ it("两个方向的列车各走一边，不会叠在一起", () => {
 
 it("远的列车画得比较简单", () => {
   expect(lrt({ ...train, away: 20_000 }, [200, 0, 0], 1).length).toBeLessThan(lrt(train, [200, 0, 0], 1).length / 3);
+});
+
+it("巴士的车头朝着开的方向，回程会掉头", () => {
+  const straight = new RoutePath([[101.6, 3.1], [101.63, 3.1]]);
+  const [go] = busesOn(straight, 0, straight.length, 1, 10, 60, 0, 1);
+  const [back] = busesOn(straight, 0, straight.length, 1, 40, 60, 0, 1);
+  expect(go).toMatchObject({ full: true });
+  expect(back).toMatchObject({ full: false });
+  expect(go!.facing[0]).toBeCloseTo(1);
+  expect(back!.facing[0]).toBeCloseTo(-1);
+  expect(busBody(go!, 1).length).toBeGreaterThan(10);
 });

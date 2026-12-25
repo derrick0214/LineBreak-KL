@@ -59,7 +59,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .turnback .station { font-size: 22px; color: var(--text); }
 .pillar-label .waiting { margin-top: 2px; font-size: 18px; color: var(--waiting); }
 
-.city-label { position: absolute; left: 16px; top: 3px; white-space: nowrap; font-size: 15px; color: var(--quiet); }
+.city-label { position: absolute; left: 12px; top: 1px; padding: 1px 6px; border-radius: 4px; background: rgb(17 30 48 / 0.82); white-space: nowrap; font-size: 15px; color: var(--quiet); }
 .break-label { position: absolute; top: 30px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--break); }
 .break-label span { display: block; margin-top: 2px; font-size: 16px; font-weight: 450; color: var(--text); }
 
@@ -108,7 +108,8 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .turn-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
 .rerouted { background: var(--rerouted); }
-.dot.bus { background: var(--bus); border-radius: 2px; }
+.bus-icon { width: 21px; height: 12px; margin-right: 7px; fill: var(--bus); vertical-align: -1px; }
+.bus-icon .hole { fill: var(--night); }
 .pillar-label .still { color: var(--waiting); }
 .turnback .still { font-size: 48px; }
 .pillar-label .nobody { color: var(--quiet); }
@@ -226,6 +227,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .days button { padding: 8px 14px; border: 0; border-radius: 6px; background: none; color: var(--quiet); font: inherit; font-size: 17px; text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); cursor: pointer; }
 .days button:hover { color: var(--text); }
 /* 日期和另外两样东西分开 */
+.replays { margin-right: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #8fa3ba; white-space: nowrap; }
 .divider { width: 1px; height: 20px; margin: 0 10px; background: #47607d; }
 .days .to-talk { display: flex; align-items: center; gap: 8px; margin-left: 8px; border: 1px solid #6f8cab; background: rgb(14 25 40 / 0.7); color: var(--text); }
 .days .to-talk:hover { background: #2b4463; }
@@ -314,6 +316,10 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 /* 窄屏幕：面板盖满，看完再收起 */
+@media (max-width: 1150px) {
+  .replays { display: none; }
+}
+
 @media (max-width: 899px) {
   .panel { left: 0; width: auto; background: var(--night); }
   .open-panel { top: 60px; right: 20px; }
@@ -322,7 +328,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (max-width: 700px) {
-  .days .to-talk, .divider { display: none; }
+  .days .to-talk, .divider, .replays { display: none; }
   .words { left: 20px; right: 20px; }
   .words { gap: 8px; }
   h1 { font-size: 23px; }

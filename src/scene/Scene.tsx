@@ -166,6 +166,8 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
   });
 
   const screen = viewportOf(camera, size);
+  /** 还在飞的时候，柱子和断口的字会挤成一团，所以到了才出现 */
+  const landed = Math.min(1, Math.max(0, (frame.fly - 0.9) / 0.1));
   const spot = new Map(
     picture.anchors.map(({ key, at, metres }) => {
       const [x, top] = screen.project([...at, metres]);
@@ -246,7 +248,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
           <p className="city-label">KL Sentral</p>
         </div>
       )}
-      {spot.has("break") && <BreakLabel day={day} live={live} frame={frame} style={put("break")} />}
+      {spot.has("break") && <BreakLabel day={day} live={live} frame={frame} landed={landed} style={put("break")} />}
       {picking?.name && spot.has("preview") && (
         <div className="anchor" style={put("preview")}>
           <p className="pointed">{picking.name}</p>
@@ -256,7 +258,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         const text = picture.pillars.get(p.gate)!;
         const shown = text.people === null ? frame.dispatch : text.people > 0 ? frame.replay * (1 - frame.reroute) : p.turnback ? frame.trains : 0;
         return (
-          <div key={p.gate} className="anchor" style={{ ...put(p.gate), opacity: p.turnback || sides.has(p.gate) ? shown : 0 }}>
+          <div key={p.gate} className="anchor" style={{ ...put(p.gate), opacity: p.turnback || sides.has(p.gate) ? shown * landed : 0 }}>
             {p.turnback && <i className="leader" style={{ left: -(nudge.get(p.gate) ?? 0) }} />}
             <PillarLabel pillar={p} text={text} side={sides.get(p.gate)} />
           </div>
@@ -265,7 +267,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       {day.turnbacks.filter((g) => spot.has(`${g} base`)).map((g) => {
         const { x, top } = spot.get(`${g} base`)!;
         return (
-          <div key={`${g} turn`} className="anchor" style={{ transform: `translate(${x}px, ${top}px)`, opacity: Math.max(frame.trains, frame.dispatch) * (1 - frame.reroute) }}>
+          <div key={`${g} turn`} className="anchor" style={{ transform: `translate(${x}px, ${top}px)`, opacity: Math.max(frame.trains, frame.dispatch) * (1 - frame.reroute) * landed }}>
             <p className={x < middleX ? "turn-mark left" : "turn-mark"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V9a5 5 0 0 1 10 0v7m-4-3 4 4 4-4" /></svg>
               {!onLabel(x < middleX ? x - 130 : x, x < middleX ? x : x + 130, top + 6, top + 36) && <span>Turnback</span>}
@@ -354,7 +356,7 @@ function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: n
   return out;
 }
 
-function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, frame, style }: Pick<Props, "day" | "live" | "frame"> & { style: { transform: string } }) {
+function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, frame, landed, style }: Pick<Props, "day" | "live" | "frame"> & { landed: number; style: { transform: string } }) {
   let text = "Line cut here";
   let more: string | null = null;
   let tone = "";
@@ -375,7 +377,7 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, 
     more = shuttle.crosses ? `Shuttle train every ${trainEveryMin} min` : "No shuttle train reaches here";
   }
   return (
-    <div className="anchor" style={{ ...style, opacity: shown }}>
+    <div className="anchor" style={{ ...style, opacity: shown * landed }}>
       <p className={`break-label${frame.dispatch > 0 ? " lower" : ""}${tone}`}>
         {text}
         {more && <span>{more}</span>}

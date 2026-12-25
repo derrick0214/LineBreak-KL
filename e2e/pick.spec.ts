@@ -111,3 +111,21 @@ test("放大、拖动之后，文字底下的轨道也点得到", async ({ page 
   await page.mouse.click(x, y);
   await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
 });
+
+test("没有写日期时，打开的是自己点断；日期可以选", async ({ page }) => {
+  await page.goto("/");
+  await expect(heading(page)).toHaveText("Cut any segment");
+  const days = page.getByRole("navigation", { name: "Choose a disruption" });
+  await expect(days.getByRole("button").first()).toHaveText("Cut a segment");
+  await days.getByRole("button", { name: "26 Nov" }).click();
+  await expect(heading(page)).toHaveText("9:00, whole trains emptied");
+});
+
+test("从半岛飞进来的路上，柱子和断口的字不会跑出来", async ({ page }) => {
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-ready]");
+  const seen = () => page.locator(".anchor", { has: page.locator(".pillar-label, .break-label, .turn-mark") }).evaluateAll((all) => Math.max(...all.map((e) => Number(getComputedStyle(e).opacity))));
+  expect(await seen()).toBe(0);
+  await expect(page.locator("[data-arrived]")).toBeAttached();
+  await expect.poll(seen).toBe(1);
+});

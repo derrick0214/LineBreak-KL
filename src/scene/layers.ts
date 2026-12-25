@@ -1,18 +1,19 @@
 /** 把时间轴上的一刻变成 deck.gl 图层。 */
 import type { Layer } from "@deck.gl/core";
-import { ColumnLayer, PathLayer, PointCloudLayer, ScatterplotLayer, SolidPolygonLayer } from "@deck.gl/layers";
+import { PathLayer, PointCloudLayer, ScatterplotLayer, SolidPolygonLayer } from "@deck.gl/layers";
 import { type Network, trackKey } from "../engine/network";
 import type { Plan } from "../engine/plan";
 import type { Day, Peak } from "../story/incident";
 import { runTimes } from "../story/moment";
 import type { Status } from "../story/notices";
 import { clamp01, type Frame, pillarAt, SETTLE, stepAt, waitingAt } from "../story/timeline";
-import { busesOn, type BusSpot } from "./buses";
+import type { Block } from "./block";
+import { busBody, busesOn, type BusSpot } from "./buses";
 import { columns, type Pile, type Ripple, ripples } from "./columns";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
-import { type Block, lrt, type Train } from "./lrt";
-import { BREAK, BUS, CARRIED, dimmed, FAR, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, vivid, VOID, WAITING } from "./palette";
+import { lrt, type Train } from "./lrt";
+import { BREAK, CARRIED, dimmed, FAR, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, vivid, VOID, WAITING } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
 import type { Stage } from "./stage";
 import { type Run, runAlong, shuttleTrains, turningTrains } from "./trains";
@@ -183,12 +184,14 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
 
     // 镜头越近，其他线退得越远；看谁能转线时再亮一点
     const back = picking ? 0 : f.fly;
+    /** 从半岛飞进来时，线条有固定粗细，会盖住整个 KL，所以靠近才画 */
+    const near = f.far > 0 ? clamp01((f.fly - 0.5) / 0.3) : 1;
     const layers: Layer[] = [
       lines("far", farLines, 1 - 0.55 * back, 1 - 0.7 * f.far),
       lines("own", ownLines, 1, 1 - 0.7 * f.far),
       strokes("slow", slow, SLOW, 9, 0.85),
-      strokes("break-edge", black, BREAK, 22, 1, !status?.claims),
-      strokes("break", black, VOID, 17, 1, !status?.claims),
+      strokes("break-edge", black, BREAK, 22, near, !status?.claims),
+      strokes("break", black, VOID, 17, near, !status?.claims),
       stations("far", false, (1 - 0.6 * back) * (1 - f.far)),
       stations("own", true, 1 - f.far),
     ];
@@ -226,7 +229,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     }
     const pile = f.dispatch > 0 ? 1 : f.replay * (1 - 0.6 * f.reroute);
     layers.push(
-      blocks(buses, f.dispatch, scale), // 没有巴士时也放着，第一次出现才不会卡
+      carriages("buses", buses.flatMap((b) => busBody(b, scale)), f.dispatch),
       ...columns(piles, radius, pile),
       cloud("carried", Float32Array.from(carried), CARRIED, 0.42 * pile, 0.72 * grain, "meters"),
       cloud("waiting", Float32Array.from(waiting), WAITING, pile, grain, "meters"),
@@ -313,21 +316,6 @@ const carriages = (id: string, data: Block[], opacity: number) =>
     visible: data.length > 0, // 空的时候照画，显卡会报错
     opacity,
     material: { ambient: 0.72, diffuse: 0.5, shininess: 8, specularColor: [30, 34, 40] },
-  });
-
-const blocks = (buses: BusSpot[], opacity: number, scale: number) =>
-  new ColumnLayer<BusSpot>({
-    id: "buses",
-    data: buses,
-    getPosition: (b) => b.at,
-    getFillColor: (b) => (b.full ? BUS : [...BUS, 95]),
-    material: { ambient: 0.85, diffuse: 0.35, shininess: 1, specularColor: [0, 0, 0] },
-    diskResolution: 4,
-    radius: 62 * scale,
-    angle: 45,
-    getElevation: 85 * scale,
-    extruded: true,
-    opacity,
   });
 
 const cloud = (id: string, xyz: Float32Array, color: Rgb, opacity: number, size: number, sizeUnits: "meters" | "pixels") =>

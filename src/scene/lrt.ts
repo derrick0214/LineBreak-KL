@@ -2,7 +2,8 @@
  * 一列 LRT：四节车厢沿着轨道转弯，头尾两节是斜车头，车窗亮着灯。
  * 只画大概的样子，没有用营运公司的标志和涂装。画得比真车大，远处才看得到。
  */
-import { type LngLat, offset, type RoutePath } from "./geometry";
+import { type Block, heading, onVehicle } from "./block";
+import type { LngLat, RoutePath } from "./geometry";
 import type { Rgb } from "./palette";
 
 /** 列车在路线上哪里 */
@@ -15,13 +16,6 @@ export interface Train {
   way: 1 | -1;
   /** 离断口几米。远的看不清，画简单一点，画面才不会卡。 */
   away: number;
-}
-
-/** 车身的一块：从 base 米高往上长 height 米 */
-export interface Block {
-  outline: [number, number, number][];
-  height: number;
-  color: Rgb;
 }
 
 const CARS = 4;
@@ -60,16 +54,7 @@ export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale
     const start = from + i * car * (1 + GAP);
     const [a, b] = [path.at(start), path.at(start + car)];
     const middle: LngLat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    // 车厢的方向，和它左边的方向
-    const squash = Math.cos((middle[1] * Math.PI) / 180);
-    const [dx, dy] = [(b[0] - a[0]) * squash, b[1] - a[1]];
-    const size = Math.hypot(dx, dy) || 1;
-    const [ex, ey] = [dx / size, dy / size];
-    /** along：-1 是车尾，1 是车头；side：-1 右边，1 左边 */
-    const at = (along: number, side: number, up: number): [number, number, number] => {
-      const [x, y] = [(along * car) / 2, (side * width) / 2 + aside];
-      return [...offset(middle, ex * x - ey * y, ey * x + ex * y), up];
-    };
+    const at = onVehicle(middle, heading(a, b), car, width, aside);
     const [back, front] = [i === 0, i === CARS - 1];
     /** lean：斜车头，越高缩得越多 */
     const outline = (inset: number, lean: number, up: number) => {

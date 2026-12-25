@@ -47,8 +47,8 @@ test("空白键开始和暂停，左右键跳一段，Esc 离开", async ({ page
   await page.waitForTimeout(300);
   expect(await second()).toBe(stopped);
   await page.keyboard.press("Escape");
-  await expect(heading(page)).toHaveText("9:00, whole trains emptied");
-  expect(page.url()).toContain("#2026-11-26");
+  await expect(heading(page)).toHaveText("Cut any segment");
+  expect(page.url()).toContain("#pick");
 });
 
 const file = "offline/LineBreak-KL.html";

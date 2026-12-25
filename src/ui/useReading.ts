@@ -1,3 +1,4 @@
+import { PACKED } from "../scene/pack";
 import { useEffect, useState } from "react";
 
 type Kind = "speech" | "notice";
@@ -13,6 +14,7 @@ export interface Ai {
 export function useAi(kind: Kind): Ai {
   const [ai, setAi] = useState<Ai>({ ready: null, examined: false });
   useEffect(() => {
+    if (PACKED) return setAi({ ready: false, examined: false }); // 离线版没有服务器
     let gone = false;
     fetch("/api/ai")
       .then((r) => r.json() as Promise<Record<Kind, Ai>>)

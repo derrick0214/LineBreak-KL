@@ -6,7 +6,7 @@ const second = async (page: Page) => Number(await slider(page).inputValue());
 async function open(page: Page) {
   const crashes: string[] = [];
   page.on("pageerror", (e) => crashes.push(e.message));
-  await page.goto("/");
+  await page.goto("/#2026-11-26");
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
   return crashes;
 }

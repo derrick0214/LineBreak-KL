@@ -36,6 +36,9 @@ export const VOID: Rgb = [0, 0, 0];
 /** 列车身上那条线的颜色 */
 export const vivid = (hex: string): Rgb => [0, 1, 2].map((i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)) as Rgb;
 
+/** 往另一个颜色靠近几成 */
+export const toward = (from: Rgb, hex: string, by: number): Rgb => vivid(hex).map((c, i) => Math.round(from[i]! + (c - from[i]!) * by)) as Rgb;
+
 /** 官方颜色调暗：先褪一半颜色，再混进夜色里 */
 export function dimmed(hex: string, keep: number): Rgb {
   const n = (h: string, i: number) => parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16);

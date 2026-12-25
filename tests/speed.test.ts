@@ -14,7 +14,7 @@ it("点断任何一段都算得出，而且少于 1 秒", async () => {
     const closed = net.close([pair]);
     const { legs } = splitTrips(net, trips, closed, limit);
     const plan = makePlan(net, {
-      legs, closed, hourShare, startMin: 420, durationMin: 180, train: null, countWaiting: true,
+      legs, closed, hourShare, startMin: 420, durationMin: 180, train: null, countWaiting: true, trainTakesWaiting: true,
       buses: [{ count: 12, arrivesAt: 0 }], ...assumedValues(assumptions, "B"),
     });
     slowest = Math.max(slowest, performance.now() - start);

@@ -273,7 +273,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       return [
         <><time>{clockText(story.startMin + frame.busMinute)}</time>，{shortText(plan, day.trusted)}</>,
         unknown ? "当天有没有巴士，公告里找不到。先看没有巴士会怎样。" : none && plan.busesNeeded.max === 0 ? (day.trusted ? "接驳列车载得完这一段的人。" : "照现有的资料，接驳列车载得完，但人数偏少。") : none ? "还没有巴士。填上手上有几辆，画面会马上变。" : `${story.ifSent} ${now} 辆巴士${later > 0 ? `，再等晚到的 ${later} 辆` : ""}。`,
-        "人柱现在只算还在等的人。",
+        "人柱只算还在等的人，缺几辆看最忙的时候。",
       ];
     }
   }
@@ -311,7 +311,6 @@ function Notes({ day, settings: s, frame }: { day: Day; settings: Settings; fram
       <p>
         模拟，不是实时人数，人柱从 {clockText(story.startMin)} 算起。{day.id === "X" && "人数是平常工作日。"}假设：{assumed.join("，")}。
         Putrajaya 线资料不齐，那里的人数偏少。
-        {dispatching && shuttle?.crosses && "接驳列车后来的空位还没算进去，在等的人可能偏多。"}
         {day.missingLines.includes("SA") && "这一天没有 Shah Alam 线的资料，画成灰色。"}
       </p>
       <p>

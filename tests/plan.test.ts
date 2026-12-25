@@ -28,6 +28,12 @@ interface Case {
 }
 const answers = await readAnswer<Record<string, Case>>("expected_plan.json");
 const backlogAnswers = await readAnswer<Record<string, Case>>("expected_plan_backlog.json");
+const trainAnswers = await readAnswer<Record<string, Case>>("expected_plan_train.json");
+
+/** 画面用的开关；旧算法只留给对照 */
+const NOW = { countWaiting: true, trainTakesWaiting: true };
+const BEFORE_TRAIN = { countWaiting: true, trainTakesWaiting: false };
+const OLDEST = { countWaiting: false, trainTakesWaiting: false };
 const splits = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, await splitIncident(id)] as const)));
 
 function planFor(id: IncidentId, change: Partial<PlanInput> = {}) {
@@ -41,17 +47,17 @@ function planFor(id: IncidentId, change: Partial<PlanInput> = {}) {
     train: null,
     hourShare: base.hourShare,
     ...assumedValues(base.assumptions, id),
-    countWaiting: true,
+    ...NOW,
     ...change,
   });
 }
 
-function planCase({ input: i }: Case, countWaiting: boolean) {
+function planCase({ input: i }: Case, switches: typeof NOW) {
   return planFor(i.incident, {
     startMin: i.start_min,
     durationMin: i.minutes,
     buses: i.buses.map(([count, arrivesAt]) => ({ count, arrivesAt })),
-    countWaiting,
+    ...switches,
     train: i.train ? { gates: i.train[0], everyMin: i.train[1], capacity: i.train[2] } : null,
     ...(i.city_share !== undefined && { cityShare: i.city_share }),
     ...(i.cycle_min !== undefined && { busCycleMin: i.cycle_min }),
@@ -64,13 +70,14 @@ function expectClose(got: ReadonlyMap<string, number>, want: Numbers) {
 }
 
 describe.each([
-  { file: "expected_plan_backlog.json", cases: backlogAnswers, countWaiting: true },
-  { file: "expected_plan.json", cases: answers, countWaiting: false },
-])("跟 reference/$file 一致", ({ cases, countWaiting }) => {
+  { file: "expected_plan_train.json", cases: trainAnswers, switches: NOW },
+  { file: "expected_plan_backlog.json", cases: backlogAnswers, switches: BEFORE_TRAIN },
+  { file: "expected_plan.json", cases: answers, switches: OLDEST },
+])("跟 reference/$file 一致", ({ cases, switches }) => {
   it("答案里有 10 个情况", () => expect(Object.keys(cases)).toHaveLength(10));
 
   it.each(Object.entries(cases))("%s", (_, c) => {
-    const p = planCase(c, countWaiting);
+    const p = planCase(c, switches);
     const want = c.output;
     expect(Math.abs(p.needTotal - want.need_total)).toBeLessThanOrEqual(1);
     expect(Math.abs(p.backlogAtEnd - want.left_at_end_total)).toBeLessThanOrEqual(1);
@@ -89,8 +96,8 @@ describe("只要还有人在等，就不能有巴士闲着", () => {
       waiting: sum(s.backlog.values()),
     }));
 
-  it.each(Object.entries(backlogAnswers))("%s", (_, c) => {
-    for (const s of idle(planCase(c, true), c.input.buses)) if (s.spare > 0) expect(s.waiting).toBeLessThan(1e-6);
+  it.each(Object.entries(trainAnswers))("%s", (_, c) => {
+    for (const s of idle(planCase(c, NOW), c.input.buses)) if (s.spare > 0) expect(s.waiting).toBeLessThan(1e-6);
   });
 
   it("各种巴士数量和方向都一样", () => {
@@ -111,7 +118,54 @@ describe("只要还有人在等，就不能有巴士闲着", () => {
 
   it("旧算法会犯这个错，所以只留给对照", () => {
     const c = answers["A_train_472"]!;
-    expect(idle(planCase(c, false), c.input.buses).some((s) => s.spare > 0 && s.waiting > 100)).toBe(true);
+    expect(idle(planCase(c, OLDEST), c.input.buses).some((s) => s.spare > 0 && s.waiting > 100)).toBe(true);
+  });
+});
+
+describe("只要还有人在等，接驳列车就不能空着开走", () => {
+  /** 只有一段、两个方向各一站，可以用手算 */
+  it("5 月 12 日，跟手算一样", () => {
+    const daily = sum(splits.C!.split.legs.map((l) => l.count));
+    for (const capacity of [472, 600, 976]) {
+      let wait = 0;
+      const byHand = Array.from({ length: 24 }, (_, i) => {
+        const hour = Math.floor((1114 + i * 10) / 60) % 24;
+        wait = Math.max(0, wait + ((daily / 2) * base.hourShare[hour]! - capacity * 10) / 6);
+        return 2 * wait;
+      });
+      const p = planFor("C", { startMin: 1114, durationMin: 240, buses: [], train: incidentTrain(incident("C"), capacity) });
+      p.steps.forEach((s, i) => expect(sum(s.backlog.values())).toBeCloseTo(byHand[i]!, 4));
+    }
+  });
+
+  it("人不会凭空变多或消失，列车也不会超载", () => {
+    for (const id of ["A", "C"] as const) {
+      for (const cityShare of [0.2, 0.5, 0.8]) {
+        for (const count of [0, 6, 20]) {
+          const train = incidentTrain(incident(id), 472)!;
+          const p = planFor(id, { startMin: 480, durationMin: 240, cityShare, train, buses: [{ count, arrivesAt: 0 }] });
+          const perBus = (base.assumptions.bus_single_seats.value * 10) / assumedValues(base.assumptions, id).busCycleMin;
+          let before = new Map([...p.steps[0]!.need.keys()].map((g) => [g, 0]));
+          for (const s of p.steps) {
+            for (const [g, was] of before) {
+              const here = was - s.caughtUp.get(g)! + s.need.get(g)! / 6;
+              expect(s.caughtUp.get(g)!).toBeLessThanOrEqual(was + 1e-9);
+              expect(s.backlog.get(g)!).toBeCloseTo(Math.max(0, here - s.buses.get(g)! * perBus), 6);
+            }
+            const carried = sum([...s.demand].map(([g, n]) => (n - s.need.get(g)!) / 6 + s.caughtUp.get(g)!));
+            // 每人至少坐一段，所以两个方向、每一段都坐满是上限
+            expect(carried).toBeLessThanOrEqual(2 * (train.gates.length - 1) * ((train.capacity * 10) / train.everyMin) + 1e-6);
+            before = s.backlog;
+          }
+        }
+      }
+    }
+  });
+
+  it("旧算法会犯这个错，所以只留给对照", () => {
+    const c = trainAnswers["C_train_472"]!;
+    expect(planCase(c, BEFORE_TRAIN).backlogAtEnd).toBeGreaterThan(6000);
+    expect(planCase(c, NOW).backlogAtEnd).toBeLessThan(1);
   });
 });
 

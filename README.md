@@ -59,7 +59,7 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `server/` | 本机服务：请 AI 填表。key 只在这里用 |
 | `scripts/exam.ts` | 考 AI 的工具 |
 | `tests/` | 正式版的测试，核对标准答案 |
-| `reference/` | 参考计算和 21 个测试 |
+| `reference/` | 参考计算和 26 个测试 |
 | `exam/` | 考 AI 用的题目和答案 |
 
 ## 数据来源

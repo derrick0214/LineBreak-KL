@@ -43,7 +43,7 @@ LRT 断线时，告诉营运调度员三件事：**人会在哪里被放下来�
 ## 完成的标准
 
 每个阶段都要：测试通过，自己打开画面截图看过，再告诉用户怎么看、哪里还不行。
-正式版的计算必须跟 `reference/expected.json` 和 `reference/expected_plan_backlog.json` 一致，旧算法（`countWaiting: false`）跟 `reference/expected_plan.json` 一致，只留给测试。误差不超过 1 人或 0.1 个百分点。不一致就修正式版，不要改答案。
+正式版的计算必须跟 `reference/expected.json` 和 `reference/expected_plan_train.json` 一致。两个旧算法只留给测试：`countWaiting: false` 跟 `reference/expected_plan.json` 一致，`trainTakesWaiting: false` 跟 `reference/expected_plan_backlog.json` 一致。误差不超过 1 人或 0.1 个百分点。不一致就修正式版，不要改答案。
 
 ```
 cd reference && python -m pytest     # 参考答案，要先 pip install pytest

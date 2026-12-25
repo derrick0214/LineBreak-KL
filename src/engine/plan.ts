@@ -1,7 +1,7 @@
 /**
  * 派车方案（F3、F4、F5、F12）：接驳列车先载，剩下的给巴士，每 10 分钟滚动一次。
  *
- * 全部是模拟。算法跟 reference/plan.py 一样，countWaiting 开着和关掉都一样。
+ * 全部是模拟。算法跟 reference/plan.py 一样，两个开关开着和关掉都一样。
  * 假设值都由外面传进来，这里不藏预设值。
  */
 import { type Assign, assignBuses, stillWaiting } from "./dispatch";
@@ -43,6 +43,11 @@ export interface PlanInput {
    * false 是旧算法，会让巴士闲着、人还在等，只留给测试对照。
    */
   countWaiting: boolean;
+  /**
+   * 列车载完新到的人还有空位，载不载已经在等的人。画面一律用 true。
+   * false 是旧算法，会让列车空着开走、人还在等，只留给测试对照。
+   */
+  trainTakesWaiting: boolean;
   /** 换一种派法来比较；不填就是我们的方法 */
   assign?: Assign;
 }
@@ -54,6 +59,8 @@ export interface PlanStep {
   demand: Map<string, number>;
   /** 列车载走之后，每小时还剩几人要靠巴士 */
   need: Map<string, number>;
+  /** 这一步里，列车用空位载走几个已经在等的人（不是每小时） */
+  caughtUp: Map<string, number>;
   buses: Map<string, number>;
   /** 这一步结束时还有几人在等 */
   backlog: Map<string, number>;
@@ -84,7 +91,9 @@ export function makePlan(net: Network, input: PlanInput): Plan {
   const perStep = stepMin / 60;
 
   const assign = input.assign ?? ((need, buses, capacity) => assignBuses(need, buses, capacity, input.minBusPerStation));
-  let waiting = new Map(gates.map((g) => [g, 0]));
+  /** 每条需求还有几人在等。要知道去哪里，才知道能不能搭列车。 */
+  let waiting = legs.map(() => 0);
+  let atGate = perGate([], gates);
 
   const steps: PlanStep[] = [];
   const busesNeeded: Range = { min: 0, max: 0 };
@@ -93,18 +102,28 @@ export function makePlan(net: Network, input: PlanInput): Plan {
     const all = hourlyLegs(legs, towardCity, input.hourShare[hour]!, input.cityShare);
     const rest = train ? afterTrain(all, towardCity, route, train) : all;
     const need = perGate(rest, gates);
+    const caught =
+      train && input.trainTakesWaiting
+        ? spareSeats(legs, waiting, all, rest, towardCity, route, train, perStep)
+        : legs.map(() => 0);
+    waiting = waiting.map((n, i) => n - caught[i]!);
+    const left = perGate(legs.map((l, i) => ({ ...l, count: waiting[i]! })), gates);
     const here = input.buses.reduce((n, b) => n + (b.arrivesAt <= at ? b.count : 0), 0);
     // 在等的人要在这一步内载走，所以换算成每小时
-    const want = input.countWaiting ? new Map(gates.map((g) => [g, need.get(g)! + waiting.get(g)! / perStep])) : need;
+    const want = input.countWaiting ? new Map(gates.map((g) => [g, need.get(g)! + left.get(g)! / perStep])) : need;
     const buses = assign(want, here, perBus);
-    const backlog = new Map(
+    // 巴士不挑人：同一个站的人，按比例上车
+    const stay = new Map(
       gates.map((g) => {
-        const arriving = need.get(g)! * perStep + waiting.get(g)!;
-        return [g, stillWaiting(arriving, buses.get(g)! * perBus * perStep)] as const;
+        const here = need.get(g)! * perStep + left.get(g)!;
+        return [g, here > 0 ? stillWaiting(here, buses.get(g)! * perBus * perStep) / here : 0] as const;
       }),
     );
-    steps.push({ at, demand: perGate(all, gates), need, buses, backlog });
-    waiting = backlog;
+    waiting = waiting.map((n, i) => (rest[i]!.count * perStep + n) * stay.get(legs[i]!.from)!);
+    const backlog = perGate(legs.map((l, i) => ({ ...l, count: waiting[i]! })), gates);
+    const caughtUp = perGate(legs.map((l, i) => ({ ...l, count: caught[i]! })), gates);
+    steps.push({ at, demand: perGate(all, gates), need, caughtUp, buses, backlog });
+    atGate = backlog;
     busesNeeded.min = Math.max(busesNeeded.min, wholeBuses(peakLoad(rest, route), perBus));
     busesNeeded.max = Math.max(
       busesNeeded.max,
@@ -114,7 +133,7 @@ export function makePlan(net: Network, input: PlanInput): Plan {
 
   const total = (values: Iterable<number>) => [...values].reduce((a, b) => a + b, 0);
   const needTotal = total(steps.map((s) => total(s.need.values()) * perStep));
-  const backlogAtEnd = total(waiting.values());
+  const backlogAtEnd = total(atGate.values());
   const owned = input.buses.reduce((n, b) => n + b.count, 0);
   return {
     steps,
@@ -174,6 +193,38 @@ function afterTrain(legs: readonly Leg[], towardCity: readonly boolean[], route:
   return out;
 }
 
+/**
+ * 列车载完新到的人，剩下的空位载多少在等的人（每条需求几人）。
+ * 每一段都不能超载，在等的人按比例上车。all、rest 是每小时的新需求和列车载不走的。
+ */
+function spareSeats(
+  legs: readonly Leg[],
+  waiting: readonly number[],
+  all: readonly Leg[],
+  rest: readonly Leg[],
+  towardCity: readonly boolean[],
+  route: Route,
+  train: ShuttleTrain,
+  perStep: number,
+): number[] {
+  const stops = new Set(train.gates);
+  const seats = ((train.capacity * 60) / train.everyMin) * perStep;
+  const out = legs.map(() => 0);
+  for (const side of [true, false]) {
+    const rides = legs.map((l, i) => towardCity[i] === side && stops.has(l.from) && stops.has(l.to));
+    const load = (count: (i: number) => number) => loads(legs.map((l, i) => ({ ...l, count: rides[i] ? count(i) : 0 })), route);
+    const used = load((i) => (all[i]!.count - rest[i]!.count) * perStep);
+    let part = 1;
+    for (const [track, n] of load((i) => waiting[i]!)) {
+      if (n > 0) part = Math.min(part, Math.max(0, seats - (used.get(track) ?? 0)) / n);
+    }
+    legs.forEach((_, i) => {
+      if (rides[i]) out[i] = waiting[i]! * part;
+    });
+  }
+  return out;
+}
+
 /** 断口路段里，从一个闸口到另一个闸口，依次经过哪些闸口 */
 type Route = (from: string, to: string) => readonly string[];
 
@@ -213,21 +264,21 @@ function walk(next: ReadonlyMap<string, ReadonlySet<string>>, from: string, to: 
   throw new Error(`${from} 至 ${to} 不在断口路段里`);
 }
 
-/** 最挤的一段、一个方向，有多少人 */
-function peakLoad(legs: readonly Leg[], route: Route): number {
+/** 每一段、每个方向，有多少人 */
+function loads(legs: readonly Leg[], route: Route): Map<string, number> {
   const load = new Map<string, number>();
-  let peak = 0;
   for (const l of legs) {
     const p = route(l.from, l.to);
     for (let i = 0; i + 1 < p.length; i++) {
       const key = `${p[i]}>${p[i + 1]}`;
-      const n = (load.get(key) ?? 0) + l.count;
-      load.set(key, n);
-      peak = Math.max(peak, n);
+      load.set(key, (load.get(key) ?? 0) + l.count);
     }
   }
-  return peak;
+  return load;
 }
+
+/** 最挤的一段、一个方向，有多少人 */
+const peakLoad = (legs: readonly Leg[], route: Route): number => Math.max(0, ...loads(legs, route).values());
 
 function perGate(legs: readonly Leg[], gates: readonly string[]): Map<string, number> {
   const sum = boardings(legs);

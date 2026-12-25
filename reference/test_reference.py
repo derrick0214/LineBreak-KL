@@ -167,3 +167,59 @@ def test_direction_share_keeps_the_total(net):
     city = P.city_side(net, legs)
     for s in (0.2, 0.5, 0.8):
         assert sum(P.per_hour(legs, city, 0.1, s).values()) == pytest.approx(sum(legs.values()) * 0.1)
+
+
+@pytest.fixture(scope="module")
+def result_train():
+    return P.run(count_waiting=True, train_waiting=True)
+
+
+def test_train_plan_matches_expected_file(result_train):
+    gold = json.load(open("expected_plan_train.json", encoding="utf-8"))
+    assert json.loads(json.dumps(result_train)) == gold
+
+
+def test_train_switch_changes_nothing_without_a_train(result_backlog, result_train):
+    for k in result_backlog:
+        if "train" not in result_backlog[k]["input"]:
+            assert result_train[k]["output"] == result_backlog[k]["output"], k
+
+
+def test_train_never_leaves_more_waiting(result_backlog, result_train):
+    for k in result_backlog:
+        assert result_train[k]["output"]["left_at_end_total"] <= result_backlog[k]["output"]["left_at_end_total"], k
+
+
+def test_no_empty_seats_while_people_wait_for_the_train(monkeypatch):
+    # 每一步、每个方向：想搭列车的人还有剩，就一定有一段是满的；而且没有一段超载
+    seen = []
+    spare_seats = P.spare_seats
+
+    def record(waiting, new, left, city, g, stations, seats):
+        out = spare_seats(waiting, new, left, city, g, stations, seats)
+        for c in (True, False):
+            ride = [k for k in new if city[k] == c and k[0] in stations and k[1] in stations]
+            full = P.peak_load({k: new[k] - left[k] + out.get(k, 0) for k in ride}, g)
+            stay = sum(left[k] + waiting[k] - out.get(k, 0) for k in ride)
+            assert full <= seats + 1e-6
+            assert stay < 1e-6 or full > seats - 1e-6
+            seen.append(sum(out.get(k, 0) for k in ride))
+        return out
+
+    monkeypatch.setattr(P, "spare_seats", record)
+    P.run(count_waiting=True, train_waiting=True)
+    assert max(seen) > 10  # 真的有载到在等的人
+
+
+def test_may12_by_hand(net):
+    # 5 月 12 日只有一段，两个方向各一站，可以用手算：每 10 分钟列车每个方向载 472 x 10 / 6 人
+    od = [(r["from"], r["to"], float(r["normal"])) for r in rows("od_incident_C.csv")]
+    c = net.closed(SCENARIOS["C"][1])
+    _, legs = split(net, od, c)
+    hour = {int(r["hour"]): float(r["share_percent"]) / 100 for r in rows("hourly_profile_ktm2025.csv")}
+    for minutes in (60, 120, 180, 240):
+        wait = 0.0
+        for t in range(0, minutes, 10):
+            wait = max(0.0, wait + (sum(legs.values()) / 2 * hour[(1114 + t) // 60 % 24] - 4720) / 6)
+        got = P.simulate(net, legs, c, 1114, minutes, [(0, 0)], train=(P.KJ(15, 16), 6, 472), count_waiting=True, train_waiting=True)
+        assert got["left_at_end_total"] == pytest.approx(2 * wait, abs=0.2)

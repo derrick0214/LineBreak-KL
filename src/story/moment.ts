@@ -47,7 +47,8 @@ export function pillarsOf(
     times.map((minute, i) => ({ minute, people: upTo(minute, perHour) - upTo(times[i - 1] ?? 0, perHour) }));
   return [...plan.steps[0]!.demand.keys()].map((gate) => {
     const all = (s: Plan["steps"][number]) => s.demand.get(gate)!;
-    const left = (s: Plan["steps"][number]) => s.need.get(gate)!;
+    // 列车有空位时会补载在等的人，所以可能是负数
+    const left = (s: Plan["steps"][number]) => s.need.get(gate)! - (s.caughtUp.get(gate)! * 60) / step;
     const people = upTo(60, all);
     const waiting = upTo(60, left);
     return {

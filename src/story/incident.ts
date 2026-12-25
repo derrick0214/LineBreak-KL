@@ -146,7 +146,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
       legs: split.legs, closed, hourShare, startMin: story.startMin, durationMin, buses,
       train: shuttle?.crosses && s.trainEveryMin !== null ? { gates: shuttle.gates, everyMin: s.trainEveryMin, capacity: s.trainCapacity } : null,
       busSeats: s.busSeats, busCycleMin: s.busCycleMin, cityShare: s.cityShare,
-      stepMin: assumptions.step_min.value, minBusPerStation: assumptions.min_bus_per_station.value, countWaiting: true,
+      stepMin: assumptions.step_min.value, minBusPerStation: assumptions.min_bus_per_station.value, countWaiting: true, trainTakesWaiting: true,
       ...(assign && { assign }),
     });
 

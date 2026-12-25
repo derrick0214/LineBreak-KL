@@ -27,7 +27,7 @@ for (const [act, title, seconds] of ACTS) {
 }
 
 /** The example sentence, Malay and Chinese on purpose. reading is ILMU's (ilmu-glm-5.3) real answer on 2026-12-25, unchanged. */
-export const SAID = "Sekarang ada 6 bas je, 来回一趟大概 30 分钟";
+export const SAID = "Sekarang ada 6 bas je, \u6765\u56de\u4e00\u8d9f\u5927\u6982 30 \u5206\u949f";
 /** For people who cannot read it */
 export const SAID_IN_ENGLISH = "Only 6 buses right now, a round trip is about 30 minutes";
 export const HEARD: SpeechReading = {
@@ -37,7 +37,7 @@ export const HEARD: SpeechReading = {
   duration_min: null,
   duration_quote: null,
   round_trip_min: 30,
-  round_trip_quote: "来回一趟大概 30 分钟",
+  round_trip_quote: "\u6765\u56de\u4e00\u8d9f\u5927\u6982 30 \u5206\u949f",
   unsure: null,
 };
 

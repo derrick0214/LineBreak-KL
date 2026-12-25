@@ -1,12 +1,12 @@
 {
- "note": "盲测题，规则没看过。句子由用户提供。答案由 Claude 起草，再跟用户给的参考答案逐题核对，18 题一致。不要把这个文件放进提示词，也不要拿来当例子。",
+ "note": "Blind test questions, never seen by the rules. The sentences came from the user. The answers were drafted by Claude and checked one by one against the reference answers from the user, all 18 agree. Do not put this file into a prompt or use it as an example.",
  "fields": {
-  "now": "现在能用几辆；没提到就是 null，不是 0",
-  "arriving": "稍后到的每一批",
-  "duration_min": "还要多久；没提到就是 null",
-  "round_trip_min": "巴士来回几分钟；没提到就是 null"
+  "now": "\u73b0\u5728\u80fd\u7528\u51e0\u8f86\uff1b\u6ca1\u63d0\u5230\u5c31\u662f null\uff0c\u4e0d\u662f 0",
+  "arriving": "\u7a0d\u540e\u5230\u7684\u6bcf\u4e00\u6279",
+  "duration_min": "\u8fd8\u8981\u591a\u4e45\uff1b\u6ca1\u63d0\u5230\u5c31\u662f null",
+  "round_trip_min": "\u5df4\u58eb\u6765\u56de\u51e0\u5206\u949f\uff1b\u6ca1\u63d0\u5230\u5c31\u662f null"
  },
- "scoring": "四个字段全对才得 1 分，按 answer 计分。ambiguous 只是记录：这句话有另一种读法，确认画面上要让调度员容易改。",
+ "scoring": "\u56db\u4e2a\u5b57\u6bb5\u5168\u5bf9\u624d\u5f97 1 \u5206\uff0c\u6309 answer \u8ba1\u5206\u3002ambiguous \u53ea\u662f\u8bb0\u5f55\uff1a\u8fd9\u53e5\u8bdd\u6709\u53e6\u4e00\u79cd\u8bfb\u6cd5\uff0c\u786e\u8ba4\u753b\u9762\u4e0a\u8981\u8ba9\u8c03\u5ea6\u5458\u5bb9\u6613\u6539\u3002",
  "items": [
   {
    "id": "b1",
@@ -40,7 +40,7 @@
   },
   {
    "id": "b3",
-   "text": "手上现在只有 8 辆，多 15 分钟会到 4 辆，半个钟后再来 6 辆。",
+   "text": "\u624b\u4e0a\u73b0\u5728\u53ea\u6709 8 \u8f86\uff0c\u591a 15 \u5206\u949f\u4f1a\u5230 4 \u8f86\uff0c\u534a\u4e2a\u949f\u540e\u518d\u6765 6 \u8f86\u3002",
    "answer": {
     "now": 8,
     "arriving": [
@@ -59,7 +59,7 @@
   },
   {
    "id": "b4",
-   "text": "总共 14 辆，不过 2 辆 rosak，目前只有 12 辆可以跑。",
+   "text": "\u603b\u5171 14 \u8f86\uff0c\u4e0d\u8fc7 2 \u8f86 rosak\uff0c\u76ee\u524d\u53ea\u6709 12 \u8f86\u53ef\u4ee5\u8dd1\u3002",
    "answer": {
     "now": 12,
     "arriving": [],
@@ -94,7 +94,7 @@
   },
   {
    "id": "b7",
-   "text": "断电大概还要修两个钟，手上现在 14 辆车，等下 20 分钟补 4 辆。",
+   "text": "\u65ad\u7535\u5927\u6982\u8fd8\u8981\u4fee\u4e24\u4e2a\u949f\uff0c\u624b\u4e0a\u73b0\u5728 14 \u8f86\u8f66\uff0c\u7b49\u4e0b 20 \u5206\u949f\u8865 4 \u8f86\u3002",
    "answer": {
     "now": 14,
     "arriving": [
@@ -109,7 +109,7 @@
   },
   {
    "id": "b8",
-   "text": "Federal Highway 大塞车，来回起码要 45 分钟，目前只有 10 辆 bas。",
+   "text": "Federal Highway \u5927\u585e\u8f66\uff0c\u6765\u56de\u8d77\u7801\u8981 45 \u5206\u949f\uff0c\u76ee\u524d\u53ea\u6709 10 \u8f86 bas\u3002",
    "answer": {
     "now": 10,
     "arriving": [],
@@ -134,7 +134,7 @@
   },
   {
    "id": "b10",
-   "text": "20 辆车里面，12 辆已经到了，剩下 8 辆要 35 分钟才到。",
+   "text": "20 \u8f86\u8f66\u91cc\u9762\uff0c12 \u8f86\u5df2\u7ecf\u5230\u4e86\uff0c\u5269\u4e0b 8 \u8f86\u8981 35 \u5206\u949f\u624d\u5230\u3002",
    "answer": {
     "now": 12,
     "arriving": [
@@ -149,7 +149,7 @@
   },
   {
    "id": "b11",
-   "text": "Boss, sekarang ada 9 辆先跑，lagi 5 biji OTW，around 15 mins，应该要顶 3 hours。",
+   "text": "Boss, sekarang ada 9 \u8f86\u5148\u8dd1\uff0clagi 5 biji OTW\uff0caround 15 mins\uff0c\u5e94\u8be5\u8981\u9876 3 hours\u3002",
    "answer": {
     "now": 9,
     "arriving": [
@@ -164,7 +164,7 @@
   },
   {
    "id": "b12",
-   "text": "刚才讲的 18 辆要抽 4 辆去另一边，这边实际只剩 14 辆。",
+   "text": "\u521a\u624d\u8bb2\u7684 18 \u8f86\u8981\u62bd 4 \u8f86\u53bb\u53e6\u4e00\u8fb9\uff0c\u8fd9\u8fb9\u5b9e\u9645\u53ea\u5269 14 \u8f86\u3002",
    "answer": {
     "now": 14,
     "arriving": [],
@@ -174,7 +174,7 @@
   },
   {
    "id": "b13",
-   "text": "8 辆已经 standby，另外 3 辆 suku jam lagi sampai。",
+   "text": "8 \u8f86\u5df2\u7ecf standby\uff0c\u53e6\u5916 3 \u8f86 suku jam lagi sampai\u3002",
    "answer": {
     "now": 8,
     "arriving": [
@@ -204,7 +204,7 @@
   },
   {
    "id": "b15",
-   "text": "现在雨下很大，来回大概要 40 分钟，维修队讲至少要 2 小时。",
+   "text": "\u73b0\u5728\u96e8\u4e0b\u5f88\u5927\uff0c\u6765\u56de\u5927\u6982\u8981 40 \u5206\u949f\uff0c\u7ef4\u4fee\u961f\u8bb2\u81f3\u5c11\u8981 2 \u5c0f\u65f6\u3002",
    "answer": {
     "now": null,
     "arriving": [],
@@ -214,7 +214,7 @@
   },
   {
    "id": "b16",
-   "text": "手里大概 10 到 12 辆 bas，先按保守 10 辆算，另外 5 辆 25 分钟后到。",
+   "text": "\u624b\u91cc\u5927\u6982 10 \u5230 12 \u8f86 bas\uff0c\u5148\u6309\u4fdd\u5b88 10 \u8f86\u7b97\uff0c\u53e6\u5916 5 \u8f86 25 \u5206\u949f\u540e\u5230\u3002",
    "answer": {
     "now": 10,
     "arriving": [
@@ -241,7 +241,7 @@
     "duration_min": 90,
     "round_trip_min": null
    },
-   "ambiguous": "7 辆是刚从车厂出发，还是已经到站？"
+   "ambiguous": "7 \u8f86\u662f\u521a\u4ece\u8f66\u5382\u51fa\u53d1\uff0c\u8fd8\u662f\u5df2\u7ecf\u5230\u7ad9\uff1f"
   },
   {
    "id": "b18",
@@ -257,7 +257,7 @@
     "duration_min": null,
     "round_trip_min": null
    },
-   "ambiguous": "是 14 辆都还在路上，还是只有新加的 4 辆？"
+   "ambiguous": "\u662f 14 \u8f86\u90fd\u8fd8\u5728\u8def\u4e0a\uff0c\u8fd8\u662f\u53ea\u6709\u65b0\u52a0\u7684 4 \u8f86\uff1f"
   }
  ]
 }

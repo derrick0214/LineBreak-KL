@@ -89,7 +89,7 @@ npm run exam blind speech    # the blind test, taken once only
 
 Before the blind test on notices, two people have to fill in `exam/unseen_answers.csv` and save the originals as `exam/texts/<number>.txt`.
 
-Controllers in Malaysia mix Malay, English and Chinese. That is why the exam questions, the prompt that sat the exam, and the example sentence in the story contain Chinese. Everything else is in English.
+Controllers in Malaysia mix Malay, English and Chinese. That is why the exam questions, the prompt that sat the exam, and the example sentence in the story contain Chinese, written as `\u` codes. Everything else is in English.
 
 ## Tests
 

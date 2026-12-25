@@ -5,6 +5,7 @@
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
+import { Readable } from "node:stream";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { limiter, PER_DAY } from "./limit.ts";
@@ -40,8 +41,12 @@ function pageOf(file: string): Promise<Page | null> {
   return page;
 }
 
-/** Cloud Run refuses answers above 32 MB. Players ask for the next piece by themselves */
+/** Cloud Run refuses answers above 32 MB if their size is announced. Players ask for the next piece by themselves */
 const PIECE = 4_000_000;
+
+function* pieces(video: Buffer) {
+  for (let at = 0; at < video.length; at += PIECE) yield video.subarray(at, at + PIECE);
+}
 
 /** Players ask for a video piece by piece, and Safari plays nothing without it */
 function sendVideo(req: IncomingMessage, res: ServerResponse, video: Buffer): void {
@@ -54,7 +59,12 @@ function sendVideo(req: IncomingMessage, res: ServerResponse, video: Buffer): vo
     to = Math.min(to, from + PIECE - 1);
     if (from > to) return void res.writeHead(416, { "content-range": `bytes */${video.length}` }).end();
     res.writeHead(206, { ...headers, "content-range": `bytes ${from}-${to}/${video.length}`, "content-length": to - from + 1 });
-  } else res.writeHead(200, { ...headers, "content-length": video.length });
+  } else {
+    // Someone opened the address of the video itself and wants all of it: send it as a stream, without announcing the size
+    res.writeHead(200, headers);
+    if (req.method === "HEAD") return void res.end();
+    return void Readable.from(pieces(video)).on("error", () => res.destroy()).pipe(res);
+  }
   res.end(req.method === "HEAD" ? undefined : video.subarray(from, to + 1));
 }
 

@@ -59,17 +59,17 @@
    "id": "b3",
    "reading": {
     "now": 8,
-    "now_quote": "手上现在只有 8 辆",
+    "now_quote": "\u624b\u4e0a\u73b0\u5728\u53ea\u6709 8 \u8f86",
     "arriving": [
      {
       "buses": 4,
       "in_min": 15,
-      "quote": "多 15 分钟会到 4 辆"
+      "quote": "\u591a 15 \u5206\u949f\u4f1a\u5230 4 \u8f86"
      },
      {
       "buses": 6,
       "in_min": 30,
-      "quote": "半个钟后再来 6 辆"
+      "quote": "\u534a\u4e2a\u949f\u540e\u518d\u6765 6 \u8f86"
      }
     ],
     "duration_min": null,
@@ -87,7 +87,7 @@
    "id": "b4",
    "reading": {
     "now": 12,
-    "now_quote": "总共 14 辆，不过 2 辆 rosak，目前只有 12 辆可以跑。",
+    "now_quote": "\u603b\u5171 14 \u8f86\uff0c\u4e0d\u8fc7 2 \u8f86 rosak\uff0c\u76ee\u524d\u53ea\u6709 12 \u8f86\u53ef\u4ee5\u8dd1\u3002",
     "arriving": [],
     "duration_min": null,
     "duration_quote": null,
@@ -116,7 +116,7 @@
     "duration_quote": null,
     "round_trip_min": null,
     "round_trip_quote": null,
-    "unsure": "那3辆卡在LDP的巴士，调度员只说大概迟30分钟（估计值），实际几时到最好再确认。"
+    "unsure": "\u90a33\u8f86\u5361\u5728LDP\u7684\u5df4\u58eb\uff0c\u8c03\u5ea6\u5458\u53ea\u8bf4\u5927\u6982\u8fdf30\u5206\u949f\uff08\u4f30\u8ba1\u503c\uff09\uff0c\u5b9e\u9645\u51e0\u65f6\u5230\u6700\u597d\u518d\u786e\u8ba4\u3002"
    },
    "ai_wrong": [],
    "rules_wrong": [
@@ -145,16 +145,16 @@
    "id": "b7",
    "reading": {
     "now": 14,
-    "now_quote": "手上现在 14 辆车",
+    "now_quote": "\u624b\u4e0a\u73b0\u5728 14 \u8f86\u8f66",
     "arriving": [
      {
       "buses": 4,
       "in_min": 20,
-      "quote": "等下 20 分钟补 4 辆"
+      "quote": "\u7b49\u4e0b 20 \u5206\u949f\u8865 4 \u8f86"
      }
     ],
     "duration_min": 120,
-    "duration_quote": "断电大概还要修两个钟",
+    "duration_quote": "\u65ad\u7535\u5927\u6982\u8fd8\u8981\u4fee\u4e24\u4e2a\u949f",
     "round_trip_min": null,
     "round_trip_quote": null,
     "unsure": null
@@ -169,12 +169,12 @@
    "id": "b8",
    "reading": {
     "now": 10,
-    "now_quote": "目前只有 10 辆 bas",
+    "now_quote": "\u76ee\u524d\u53ea\u6709 10 \u8f86 bas",
     "arriving": [],
     "duration_min": null,
     "duration_quote": null,
     "round_trip_min": 45,
-    "round_trip_quote": "来回起码要 45 分钟",
+    "round_trip_quote": "\u6765\u56de\u8d77\u7801\u8981 45 \u5206\u949f",
     "unsure": null
    },
    "ai_wrong": [],
@@ -211,12 +211,12 @@
    "id": "b10",
    "reading": {
     "now": 12,
-    "now_quote": "20 辆车里面，12 辆已经到了",
+    "now_quote": "20 \u8f86\u8f66\u91cc\u9762\uff0c12 \u8f86\u5df2\u7ecf\u5230\u4e86",
     "arriving": [
      {
       "buses": 8,
       "in_min": 35,
-      "quote": "剩下 8 辆要 35 分钟才到"
+      "quote": "\u5269\u4e0b 8 \u8f86\u8981 35 \u5206\u949f\u624d\u5230"
      }
     ],
     "duration_min": null,
@@ -235,16 +235,16 @@
    "id": "b11",
    "reading": {
     "now": 9,
-    "now_quote": "sekarang ada 9 辆先跑",
+    "now_quote": "sekarang ada 9 \u8f86\u5148\u8dd1",
     "arriving": [
      {
       "buses": 5,
       "in_min": 15,
-      "quote": "lagi 5 biji OTW，around 15 mins"
+      "quote": "lagi 5 biji OTW\uff0caround 15 mins"
      }
     ],
     "duration_min": 180,
-    "duration_quote": "应该要顶 3 hours",
+    "duration_quote": "\u5e94\u8be5\u8981\u9876 3 hours",
     "round_trip_min": null,
     "round_trip_quote": null,
     "unsure": null
@@ -259,7 +259,7 @@
    "id": "b12",
    "reading": {
     "now": 14,
-    "now_quote": "刚才讲的 18 辆要抽 4 辆去另一边，这边实际只剩 14 辆。",
+    "now_quote": "\u521a\u624d\u8bb2\u7684 18 \u8f86\u8981\u62bd 4 \u8f86\u53bb\u53e6\u4e00\u8fb9\uff0c\u8fd9\u8fb9\u5b9e\u9645\u53ea\u5269 14 \u8f86\u3002",
     "arriving": [],
     "duration_min": null,
     "duration_quote": null,
@@ -276,12 +276,12 @@
    "id": "b13",
    "reading": {
     "now": 8,
-    "now_quote": "8 辆已经 standby",
+    "now_quote": "8 \u8f86\u5df2\u7ecf standby",
     "arriving": [
      {
       "buses": 3,
       "in_min": 15,
-      "quote": "另外 3 辆 suku jam lagi sampai"
+      "quote": "\u53e6\u5916 3 \u8f86 suku jam lagi sampai"
      }
     ],
     "duration_min": null,
@@ -326,9 +326,9 @@
     "now_quote": null,
     "arriving": [],
     "duration_min": 120,
-    "duration_quote": "维修队讲至少要 2 小时",
+    "duration_quote": "\u7ef4\u4fee\u961f\u8bb2\u81f3\u5c11\u8981 2 \u5c0f\u65f6",
     "round_trip_min": 40,
-    "round_trip_quote": "来回大概要 40 分钟",
+    "round_trip_quote": "\u6765\u56de\u5927\u6982\u8981 40 \u5206\u949f",
     "unsure": null
    },
    "ai_wrong": [],
@@ -342,12 +342,12 @@
    "id": "b16",
    "reading": {
     "now": 10,
-    "now_quote": "手里大概 10 到 12 辆 bas，先按保守 10 辆算",
+    "now_quote": "\u624b\u91cc\u5927\u6982 10 \u5230 12 \u8f86 bas\uff0c\u5148\u6309\u4fdd\u5b88 10 \u8f86\u7b97",
     "arriving": [
      {
       "buses": 5,
       "in_min": 25,
-      "quote": "另外 5 辆 25 分钟后到"
+      "quote": "\u53e6\u5916 5 \u8f86 25 \u5206\u949f\u540e\u5230"
      }
     ],
     "duration_min": null,

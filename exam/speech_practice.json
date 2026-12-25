@@ -1,9 +1,9 @@
 {
- "note": "我们自己出的口语题，只能当练习。正式考试要用别人写的句子。答案 = 现在几辆、稍后几辆、几分钟后到",
+ "note": "Sentences we wrote ourselves, for practice only. The real test needs sentences written by someone else. Answer = buses now, buses later, minutes until they arrive",
  "items": [
   {
    "id": "s1",
-   "text": "现在只剩 12 辆巴士",
+   "text": "\u73b0\u5728\u53ea\u5269 12 \u8f86\u5df4\u58eb",
    "answer": {
     "now": 12,
     "later": 0,
@@ -12,7 +12,7 @@
   },
   {
    "id": "s2",
-   "text": "现在只剩 12 辆巴士，其中 3 辆还在 PJ 堵着，20 分钟后才能到",
+   "text": "\u73b0\u5728\u53ea\u5269 12 \u8f86\u5df4\u58eb\uff0c\u5176\u4e2d 3 \u8f86\u8fd8\u5728 PJ \u5835\u7740\uff0c20 \u5206\u949f\u540e\u624d\u80fd\u5230",
    "answer": {
     "now": 9,
     "later": 3,
@@ -39,7 +39,7 @@
   },
   {
    "id": "s5",
-   "text": "本来 14 辆，刚刚借了 4 辆给 Ampang 线",
+   "text": "\u672c\u6765 14 \u8f86\uff0c\u521a\u521a\u501f\u4e86 4 \u8f86\u7ed9 Ampang \u7ebf",
    "answer": {
     "now": 10,
     "later": 0,
@@ -66,7 +66,7 @@
   },
   {
    "id": "s8",
-   "text": "十二辆，不对，是十一辆",
+   "text": "\u5341\u4e8c\u8f86\uff0c\u4e0d\u5bf9\uff0c\u662f\u5341\u4e00\u8f86",
    "answer": {
     "now": 11,
     "later": 0,
@@ -84,7 +84,7 @@
   },
   {
    "id": "s10",
-   "text": "现在没有车，要等一个小时才有 7 辆",
+   "text": "\u73b0\u5728\u6ca1\u6709\u8f66\uff0c\u8981\u7b49\u4e00\u4e2a\u5c0f\u65f6\u624d\u6709 7 \u8f86",
    "answer": {
     "now": 0,
     "later": 7,

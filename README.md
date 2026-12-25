@@ -63,8 +63,6 @@ If PowerShell on Windows says it cannot run scripts, use `npm.cmd` instead of `n
 
 | Path | Content |
 |---|---|
-| `PROMPT.md` | The prompts used to start each stage |
-| `CLAUDE.md` | Rules that Claude Code reads every time |
 | `docs/PLAN.md` | The plan |
 | `docs/FINDINGS.md` | Verified numbers, and what must not be claimed |
 | `data/` | Stations, lines, passengers, the 4 disruptions, assumptions |

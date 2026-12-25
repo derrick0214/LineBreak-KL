@@ -11,7 +11,7 @@ import { busesOn, type BusSpot } from "./buses";
 import { columns, type Pile, type Ripple, ripples } from "./columns";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
-import { BREAK, BUS, CARRIED, dimmed, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, VOID, WAITING } from "./palette";
+import { BREAK, BUS, CARRIED, dimmed, FAR, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, VOID, WAITING } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
 import type { Stage } from "./stage";
 import { type Run, runAlong, shuttleTrains, turningTrains } from "./trains";
@@ -47,6 +47,12 @@ export interface Live {
   preview: string | null;
 }
 
+/** 远处的两个地方，让人知道正在看哪里。位置用那一站的。 */
+export const PLACES = [
+  { key: "klcc", name: "KLCC", station: "KJ10" },
+  { key: "downtown", name: "Downtown KL", station: "KJ13" },
+];
+
 /** 列车到站后，涟漪几分钟散完 */
 const RIPPLE_MIN = 3.6;
 
@@ -65,7 +71,13 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
   };
   // 改搭其他线的人另外用蓝色画，所以先从车上的人里拿掉，才不会画两次
   const others = new Map([...day.aboard].map(([way, n]) => [way, Math.max(0, n - (day.rerouted.get(way) ?? 0))]));
-  const [usual, after, rerouted] = [day.usual, others, day.rerouted].map((m) => new Flow(m, PEOPLE_PER_DOT, stretchOf)) as [Flow, Flow, Flow];
+  const flow = (m: ReadonlyMap<string, number>) => new Flow(m, PEOPLE_PER_DOT, stretchOf);
+  // 出事的线和其他线分开画，俯冲之后其他线才能退到背景里
+  const split = (m: ReadonlyMap<string, number>) => {
+    const own = (way: string) => day.lines.includes(net.stations.get(way.split(">")[0]!)!.line);
+    return { own: flow(new Map([...m].filter(([way]) => own(way)))), far: flow(new Map([...m].filter(([way]) => !own(way)))) };
+  };
+  const [usual, after, rerouted] = [split(day.usual), split(others), flow(day.rerouted)];
   const place = (platform: string): LngLat => {
     const s = net.stations.get(platform)!;
     return [s.lon, s.lat];
@@ -94,21 +106,24 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
 
   const picking = day.closed.size === 0;
 
-  const base = [
+  const lines = (id: string, data: Route[], opacity: number) =>
     new PathLayer<Route>({
-      id: `routes-${day.id}`,
-      data: [...routes.values()],
+      id: `routes-${id}-${day.id}`,
+      data,
+      opacity,
       getPath: (r) => r.path.points as LngLat[],
       getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : dimmed(r.color, day.lines.includes(r.line) || picking ? 0.6 : 0.42)),
       getWidth: (r) => (day.lines.includes(r.line) ? 4.5 : 3),
       widthUnits: "pixels",
       capRounded: true,
       jointRounded: true,
-    }),
-  ];
-  const stations = new ScatterplotLayer({
-    id: "stations",
-    data: [...net.stations.values()],
+    });
+  const ownLines = [...routes.values()].filter((r) => day.lines.includes(r.line));
+  const farLines = [...routes.values()].filter((r) => !day.lines.includes(r.line));
+  const stations = (id: string, own: boolean, opacity: number) => new ScatterplotLayer({
+    id: `stations-${id}`,
+    data: [...net.stations.values()].filter((s) => day.lines.includes(s.line) === own),
+    opacity,
     getPosition: (s) => [s.lon, s.lat],
     getRadius: 1.8,
     radiusUnits: "pixels",
@@ -143,6 +158,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const [longest] = cuts;
     const anchors: Anchor[] = [
       { key: "city", at: place("KJ15"), metres: 0 },
+      ...PLACES.map(({ key, station }) => ({ key, at: place(station), metres: 0 })),
     ];
     if (longest) anchors.push({ key: "break", at: longest.route.path.at((longest.from + longest.to) / 2), metres: 0 });
     const pointed = preview === null ? undefined : stretches.get(preview);
@@ -168,12 +184,16 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       anchors.push({ key: `${p.gate} base`, at, metres: 0 });
     }
 
+    // 镜头越近，其他线退得越远；看谁能转线时再亮一点
+    const back = picking ? 0 : f.fly;
     const layers: Layer[] = [
-      ...base,
+      lines("far", farLines, 1 - 0.55 * back),
+      lines("own", ownLines, 1),
       strokes("slow", slow, SLOW, 9, 0.85),
       strokes("break-edge", black, BREAK, 22, 1, !status?.claims),
       strokes("break", black, VOID, 17, 1, !status?.claims),
-      stations,
+      stations("far", false, 1 - 0.6 * back),
+      stations("own", true, 1),
     ];
     // 远看时光点小一点，路线的颜色才看得出来
     const dot = 0.8 + 0.5 * f.fly;
@@ -182,15 +202,22 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const busy = f.dispatch > 0 ? Math.min(1, day.hourShare[hour % 24]! / day.hourShare[startHour]!) : 1;
     const dim = 1 - 0.55 * f.reroute;
     const ride = f.ride + f.idle;
-    if (broken < 1) layers.push(cloud("riding-usual", usual.at(ride, 1), RIDING, 0.78 * (1 - broken), dot, "pixels"));
-    if (broken > 0) layers.push(cloud("riding-after", after.at(ride, busy), RIDING, 0.78 * broken * dim, dot, "pixels"));
-    if (broken > 0) layers.push(cloud("rerouted", rerouted.at(ride, busy), REROUTED, broken * (0.85 + 0.15 * f.reroute), 1.8 + 0.7 * f.reroute, "pixels"));
+    const riders = (id: string, { own, far }: typeof usual, many: number, shown: number) => {
+      const away = far.at(ride, many);
+      // 两种颜色叠着淡入淡出，光点本身没有变
+      if (back > 0) layers.push(cloud(`riding-${id}-far`, away, FAR, 0.3 * back * shown, dot, "pixels"));
+      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, RIDING, 0.78 * (1 - back) * shown, dot, "pixels"));
+      layers.push(cloud(`riding-${id}-own`, own.at(ride, many), RIDING, 0.78 * shown, dot, "pixels"));
+    };
+    if (broken < 1) riders("usual", usual, 1, 1 - broken);
+    if (broken > 0) riders("after", after, busy, broken * dim);
+    if (broken > 0) layers.push(cloud("rerouted", rerouted.at(ride, busy), REROUTED, broken * (0.38 + 0.62 * f.reroute), 1.5 + f.reroute, "pixels"));
     // 派巴士的时候，列车还是一直在两端掉头
     const turns = Math.max(f.trains, f.dispatch);
     if (turns > 0) {
       const now = (f.dispatch > 0 ? f.busMinute : f.minute) + f.idle;
       const rings: Ripple[] = times.filter((t) => t <= now && now - t < RIPPLE_MIN).flatMap((t) => turning.map((at) => ({ at, age: (now - t) / RIPPLE_MIN })));
-      layers.push(ripples(rings, radius * 1.2, turns), strokes("trains", sides.flatMap((run) => turningTrains(run, now, times, trainLength)), TRAIN, 6, turns));
+      layers.push(ripples(rings, radius * 1.2, turns), strokes("trains", sides.flatMap((run) => turningTrains(run, now, times, trainLength)), TRAIN, 5, 0.8 * turns));
     }
     if (shuttle && trainEveryMin !== null && (f.trains > 0 || f.dispatch > 0)) {
       const now = (f.dispatch > 0 ? f.busMinute : f.minute) + f.idle;

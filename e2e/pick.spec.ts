@@ -41,7 +41,7 @@ for (const offline of [false, true]) {
     const start = Date.now();
     await page.mouse.click(x, y);
     await expect(page.locator("header")).toContainText("Pandan Indah to Cempaka is cut");
-    await expect(panel(page).getByText("The peak needs")).toBeVisible();
+    await expect(panel(page).getByText(/· \d+ on hand/)).toBeVisible();
     expect(Date.now() - start).toBeLessThan(1000);
     expect(page.url()).toContain("#pick/AG15-AG16");
     expect(crashes).toEqual([]);
@@ -67,7 +67,7 @@ test("选单换一段、关掉接驳列车、按后退", async ({ page }) => {
   await open(page, "pick/KJ14-KJ15");
   const answer = panel(page).getByRole("heading", { level: 2 });
   await expect(answer).toHaveText("Up to 11 buses short");
-  await expect(panel(page)).toContainText("Example only: starts with 11"); // 没有人知道手上几辆，要写明是示范
+  await expect(panel(page)).toContainText("Example: starts with 11"); // 没有人知道手上几辆，要写明是示范
   await panel(page).getByRole("tab", { name: "Assumptions & data" }).click();
   await panel(page).getByText("None", { exact: true }).click();
   await expect(answer).not.toHaveText("Up to 11 buses short");

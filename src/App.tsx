@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readBundled } from "./data/bundled";
 import { type BaseData, loadBase } from "./data/load";
 import type { IncidentId } from "./engine/scenarios";
@@ -190,11 +190,16 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
       />
       <nav className="days" aria-label="Choose a disruption">
         {[...IDS.map((id) => STORIES[id]), PICKING].map(({ slug, date }) => (
-          <button key={slug} type="button" aria-current={(sandbox ? PICKING.slug : day.story.slug) === slug ? "true" : undefined} onClick={() => onOpen(slug)}>
+          <Fragment key={slug}>
+          {slug === PICKING.slug && <i className="divider" />}
+          <button type="button" aria-current={(sandbox ? PICKING.slug : day.story.slug) === slug ? "true" : undefined} onClick={() => onOpen(slug)}>
             {date}
           </button>
+          </Fragment>
         ))}
-        <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>90-second story</button>
+        <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>
+          <svg viewBox="0 0 11 12" aria-hidden="true"><path d="M0 0l11 6-11 6z" /></svg>90-second story
+        </button>
         <span className="simulated">Simulation, not live</span>
       </nav>
       <div className="words">

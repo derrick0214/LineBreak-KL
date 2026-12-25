@@ -41,12 +41,21 @@ h1 { font-size: 46px; font-weight: 600; line-height: 1.12; letter-spacing: -0.02
 header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px; line-height: 1.5; }
 
 .anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
-/* 中间两站的字放在人柱右边，不跟折返站抢 */
-.pillar-label { position: absolute; left: 30px; top: 0; display: grid; white-space: nowrap; line-height: 1.2; }
-.pillar-label strong { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.pillar-label .station { font-size: 15px; color: var(--quiet); }
+/* 折返站：大数字在柱顶上面，一条细线接到柱子，背后一圈暗色把轨道隔开 */
+.pillar-label { position: absolute; display: grid; white-space: nowrap; line-height: 1.2; isolation: isolate; }
+.pillar-label::before { content: ""; font-size: 60px; position: absolute; z-index: -1; inset: -0.45em -0.8em -10px; background: radial-gradient(closest-side, rgb(14 25 40 / 0.9) 40%, rgb(14 25 40 / 0.66) 66%, rgb(14 25 40 / 0)); }
+.leader { position: absolute; bottom: 2px; width: 1px; height: 20px; background: linear-gradient(to top, rgb(237 241 245 / 0.25), rgb(237 241 245 / 0.8)); }
+/* 中间的小站只写站名 */
+.pillar-name { position: absolute; white-space: nowrap; font-size: 11px; line-height: 14px; color: #cfd9e4; }
+.pillar-name.above { bottom: 10px; transform: translateX(-50%); }
+.pillar-name.right { left: 21px; top: -7px; }
+.pillar-name.left { right: 21px; top: -7px; }
+/* 远处融进夜空 */
+.haze { position: absolute; inset: 0 0 auto; height: 35%; pointer-events: none; background: linear-gradient(to bottom, rgb(24 40 63 / 0.94), rgb(22 37 58 / 0.72) 30%, rgb(18 31 49 / 0.26) 68%, rgb(14 25 40 / 0)); }
+.far-place { position: absolute; left: 12px; top: -7px; white-space: nowrap; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(190 206 224 / 0.72); }
+.far-place.downtown { left: 0; top: 9px; transform: translateX(-50%); }
 .pillar-label small { margin-left: 0.15em; font-size: 0.6em; font-weight: 500; }
-.pillar-label.turnback { left: 0; top: auto; bottom: 18px; transform: translateX(-50%); justify-items: center; }
+.pillar-label.turnback { left: 0; top: auto; bottom: 24px; transform: translateX(-50%); justify-items: center; }
 .turnback strong { font-size: 60px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
 .turnback small { margin-left: 0.4em; font-size: max(12px, 0.34em); letter-spacing: 0; }
 .turnback .station { font-size: 22px; color: var(--text); }
@@ -107,19 +116,25 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .pillar-label .nobody { color: var(--quiet); }
 .turnback .still small { font-size: max(12px, 0.4em); }
 
-/* 派车面板：一整条，靠右，不分卡片 */
+/* 派车面板：一整条，靠右。两块重点有一点点底色，要在一屏里看完 */
 .panel { position: absolute; top: 0; right: 0; bottom: 0; width: 400px; padding: 24px 28px 20px; overflow-y: auto; background: rgb(12 21 34 / 0.94); font-size: 15px; line-height: 1.5; scrollbar-color: #47607d transparent; }
 .with-panel .words { right: 448px; }
 .answer { position: relative; }
 .panel h2 { padding-right: 56px; font-size: 27px; font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; }
 .answer p { margin-top: 6px; color: var(--quiet); }
 .panel section { margin-top: 15px; }
-.panel h3 { margin-bottom: 4px; font-size: 17px; font-weight: 650; }
+.panel h3 { margin-bottom: 4px; font-size: 16px; font-weight: 600; }
+.panel .card { position: relative; margin-top: 12px; padding: 11px 13px 12px; border: 1px solid rgb(148 178 212 / 0.16); border-radius: 8px; background: rgb(148 178 212 / 0.05); }
+/* 还差几辆：琥珀色的点和数字。红色只留给断口。 */
+.verdict::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--bus); vertical-align: 0.12em; }
+.verdict.short::before { background: var(--waiting); }
+.verdict.unsure::before { background: var(--quiet); }
+.verdict.short b { color: var(--waiting); font-weight: inherit; }
 .panel button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .panel .close { position: absolute; right: -8px; top: 4px; padding: 6px 8px; color: var(--quiet); }
 .panel .text { padding: 4px 0; color: var(--bus); }
 .panel .close:hover, .panel .text:hover { color: var(--text); }
-.with-train { color: #c3d3e2 !important; font-weight: 600; }
+.with-train { margin-top: 2px !important; }
 .note { font-size: 13px; color: var(--quiet); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 8px; background: #14253a; }
 .panel .tabs button { padding: 7px 4px; border-radius: 5px; color: var(--quiet); }
@@ -127,17 +142,23 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .panel .tabs button[aria-selected="true"] { background: #2b4463; color: var(--text); font-weight: 600; }
 
 /* 三种派法：长短就是人数 */
-.rivals { display: grid; gap: 9px; margin: 6px 0; padding: 0; list-style: none; }
-.rivals li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; }
-.rivals strong, .rivals small { text-align: right; }
-.rivals strong { font-size: 17px; font-variant-numeric: tabular-nums; }
-.rivals i { display: block; height: 9px; border-radius: 3px; background: #5b7490; align-self: center; }
-.rivals small { font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; }
-.rivals .ours span { font-weight: 650; }
+.rivals { width: 100%; }
+.panel .rivals thead th { font-weight: 500; }
+.panel .rivals td, .panel .rivals tbody th { padding: 3px 0; vertical-align: top; }
+.panel .rivals td { width: 4.1em; font-size: 15px; }
+.panel .rivals tbody th { white-space: nowrap; }
+.panel .rivals .left { font-weight: 400; color: var(--quiet); }
+.rivals i { display: block; height: 5px; margin-top: 2px; border-radius: 3px; background: #5b7490; }
+.rivals .ours th { font-weight: 650; }
 .rivals .ours i { background: var(--bus); }
-.assumed { margin-top: 12px; }
-.panel .assumed .text { margin-left: 6px; font-size: 13px; }
-.panel .cut.wide { width: 100%; margin-top: 14px; }
+.tag { margin-left: 7px; padding: 1px 6px; border-radius: 4px; background: rgb(116 235 176 / 0.14); color: var(--bus); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.tag.worse { background: rgb(255 190 92 / 0.14); color: var(--waiting); }
+.assumed { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.panel .assumed .text { font-size: 13px; }
+/* 「用一句话填」放在标题同一行 */
+.fleet > h3 + .text { position: absolute; top: 9px; right: 13px; font-size: 13px; }
+.fleet .batch .text { font-size: 13px; }
+.panel .cut.wide { width: 100%; margin-top: 12px; }
 
 .batch { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; white-space: nowrap; }
 .batch .text { margin-left: auto; }
@@ -147,7 +168,7 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .count input { width: 34px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 18px; font-weight: 600; text-align: center; appearance: textfield; }
 .count input::-webkit-inner-spin-button { appearance: none; }
 
-.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 0; padding: 0; border: 0; }
+.choice { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 6px 0 0; padding: 0; border: 0; }
 .choice legend { float: left; margin-right: auto; padding: 0; }
 .choice input { position: absolute; opacity: 0; }
 .choice span { display: block; padding: 4px 10px; border-radius: 6px; color: var(--quiet); cursor: pointer; }
@@ -157,6 +178,7 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .panel th, .panel td { padding: 1px 0; font-weight: 450; text-align: right; }
 .panel th:first-child { text-align: left; }
 .panel thead th { color: var(--quiet); }
+.panel thead h3 { margin: 0; letter-spacing: 0; text-transform: none; color: var(--text); }
 .panel tbody td { font-size: 17px; font-weight: 600; }
 
 .slide { display: grid; grid-template-columns: 1fr auto; margin-top: 8px; }
@@ -205,6 +227,11 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .simulated { margin-left: 14px; padding: 5px 12px; border: 1px solid #47607d; border-radius: 6px; background: rgb(14 25 40 / 0.7); color: #c6d2de; white-space: nowrap; }
 .days button { padding: 8px 14px; border: 0; border-radius: 6px; background: none; color: var(--quiet); font: inherit; font-size: 17px; text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); cursor: pointer; }
 .days button:hover { color: var(--text); }
+/* 日期和另外两样东西分开 */
+.divider { width: 1px; height: 20px; margin: 0 10px; background: #47607d; }
+.days .to-talk { display: flex; align-items: center; gap: 8px; margin-left: 8px; border: 1px solid #6f8cab; background: rgb(14 25 40 / 0.7); color: var(--text); }
+.days .to-talk:hover { background: #2b4463; }
+.to-talk svg { width: 11px; height: 12px; fill: currentColor; }
 .days button[aria-current] { background: #2b4463; color: var(--text); font-weight: 600; }
 
 .break-label.slow { color: var(--text); font-weight: 550; }
@@ -255,6 +282,7 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
   .line-name { font-size: 13px; }
   .simulated { margin-left: 8px; padding: 4px 9px; }
   .turnback strong { font-size: 42px; }
+  .pillar-label::before { font-size: 40px; }
   .turnback .station { font-size: 18px; }
   .pillar-label .waiting { font-size: 15px; }
   .break-label { font-size: 21px; }
@@ -262,12 +290,31 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
   .panel { width: 352px; padding: 18px 20px; font-size: 14px; }
   .with-panel .words { right: 380px; }
   .panel h2 { font-size: 22px; }
-  .panel section { margin-top: 14px; }
-  .panel h3 { margin-bottom: 3px; font-size: 15px; }
+  .panel section { margin-top: 12px; }
+  .panel .card { margin-top: 10px; padding: 9px 11px 10px; }
+  .panel h3 { margin-bottom: 3px; font-size: 14.5px; }
+  .fleet > h3 + .text { top: 6px; right: 11px; }
+  .choice span { padding: 3px 9px; }
+  .panel .rivals td { font-size: 14px; }
+  .panel tbody td { font-size: 15px; }
   .days { left: 20px; top: 14px; }
   .data-warning { margin-top: 6px; font-size: 14px; }
   .days button { padding: 6px 12px; font-size: 15px; }
   .break-label span { font-size: 14px; }
+}
+
+/* 小笔电：右栏再收紧一点，才不用滚动 */
+@media (max-height: 800px) and (min-width: 900px) {
+  .panel { padding: 12px 20px 10px; line-height: 1.42; }
+  .answer p { margin-top: 3px; }
+  .tabs { margin-top: 9px; }
+  .panel .tabs button { padding: 4px; }
+  .panel section, .panel .card, .picker { margin-top: 8px; }
+  .picker { gap: 5px; }
+  .picker select { height: 30px; }
+  .panel .cut { height: 34px; }
+  .panel tbody td, .panel tbody th { padding: 0; line-height: 1.35; }
+  .assumed { margin-top: 4px; }
 }
 
 /* 窄屏幕：面板盖满，看完再收起 */
@@ -279,7 +326,7 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 }
 
 @media (max-width: 700px) {
-  .days .to-talk { display: none; }
+  .days .to-talk, .divider { display: none; }
   .words { left: 20px; right: 20px; }
   h1 { font-size: 23px; }
   header > p { font-size: 15px; }
@@ -295,9 +342,10 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
   /* 手机太窄，照字的长度排，放不下就换行 */
   .chapters button { flex: 0 1 auto !important; min-width: min-content; margin-right: 10px; font-size: 12px; line-height: 1.25; white-space: normal; }
   .turnback strong { font-size: 27px; }
+  .pillar-label::before { font-size: 24px; }
   .turnback .still { font-size: 25px; }
   .turnback .station, .pillar-label .waiting { font-size: 13px; }
-  .pillar-label:not(.turnback), .city-label { display: none; }
+  .city-label { display: none; }
 }
 /* 矮的手机：字小一点，把地方留给地图 */
 @media (max-width: 700px) and (max-height: 740px) {

@@ -51,7 +51,7 @@ test("晚到的巴士，到了才派得出去", async ({ page }) => {
   await now.fill("0");
   await panel(page).getByRole("button", { name: "Add a later batch" }).click();
   const sent = async () => {
-    const cells = await panel(page).getByRole("table").first().locator("tbody td:nth-child(2)").allInnerTexts();
+    const cells = await panel(page).getByRole("table").last().locator("tbody td:nth-child(2)").allInnerTexts();
     return cells.reduce((n, c) => n + Number(c), 0);
   };
   expect(await sent()).toBe(0);
@@ -61,7 +61,7 @@ test("晚到的巴士，到了才派得出去", async ({ page }) => {
 
 test("假设值看得到，也写明不是量出来的", async ({ page }) => {
   await openAt(page, "60");
-  await expect(panel(page)).toContainText("Assumes 30 min round trips, 50% heading downtown"); // 第一页也看得到
+  await expect(panel(page)).toContainText("Assumes 30 min round trip, 50% downtown"); // 第一页也看得到
   await panel(page).getByRole("button", { name: "Change" }).click();
   for (const text of ["Assumptions, not measurements", "Drive time not checked, pure assumption", "Train type that day unknown", "About 8,600 fewer trips"]) {
     await expect(panel(page).getByText(text)).toBeVisible();
@@ -80,4 +80,33 @@ test("面板可以收起，也可以从别的章节打开", async ({ page }) => 
   await expect(panel(page)).toBeVisible();
   await page.getByRole("button", { name: "Watch the buses go out" }).click();
   await expect(heading(page)).toHaveText(/waiting/);
+});
+
+for (const [width, height] of [[1920, 1080], [1366, 768]] as const) {
+  test(`右栏一屏看得完：${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const slug of ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick/KJ14-KJ15"]) {
+      await page.goto("about:blank");
+      await page.goto(`/#${slug}`);
+      await page.waitForSelector("[data-ready]");
+      const slider = page.getByRole("slider", { name: "Timeline" });
+      for (const last of [false, true]) {
+        if (last) await slider.fill((await slider.getAttribute("max"))!);
+        const over = await page.locator(".panel").evaluate((e) => e.scrollHeight - e.clientHeight);
+        expect(over, slug).toBeLessThanOrEqual(0);
+      }
+    }
+  });
+}
+
+test("跟按进站人数派比的百分比，照现在的设定算", async ({ page }) => {
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-ready]");
+  const [ours, entries] = await page.locator(".rivals tbody td:nth-child(2)").allInnerTexts();
+  const n = (s: string) => Number(s.replace(/\D/g, ""));
+  await expect(page.locator(".rivals .tag")).toHaveText(`−${Math.round(100 * (1 - n(ours!) / n(entries!)))}% vs entries`);
+  // 三种派法一样时，不能写谁比较好
+  await page.goto("/#2026-12-08");
+  await expect(page.getByText("All three tie with this many buses")).toBeVisible();
+  await expect(page.locator(".rivals .tag")).toHaveCount(0);
 });

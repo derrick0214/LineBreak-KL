@@ -10,8 +10,8 @@ import { basemap } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
-import { buildScene, type Live, type PillarText } from "./layers";
-import { type LineName, lineNames } from "./names";
+import { buildScene, type Live, PLACES, type PillarText } from "./layers";
+import { type LineName, lineNames, placeNames } from "./names";
 import { openPack, PACKED } from "./pack";
 import { nearestTrack, segmentsOf } from "./pick";
 import { type Stage, stageOf } from "./stage";
@@ -164,8 +164,8 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
   const spot = new Map(
     picture.anchors.map(({ key, at, metres }) => {
       const [x, top] = screen.project([...at, metres]);
-      const [, base] = screen.project([...at, 0]);
-      return [key, { x: x!, top: top!, base: base! }];
+      const [foot, base] = screen.project([...at, 0]);
+      return [key, { x: x!, top: top!, base: base!, foot: foot! }];
     }),
   );
   const settled = room > 0.5 ? 1 : 0;
@@ -180,17 +180,18 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
     if (frame.fly === 1) nudge.set(p.gate, (nudge.get(p.gate) ?? 0) + Math.max(half, Math.min(farRight, x)) - x);
   }
   const put = (key: string) => ({ transform: `translate(${spot.get(key)!.x + (nudge.get(key) ?? 0)}px, ${spot.get(key)!.top}px)` });
-  const hidden = crowdedLabels(live.peak.pillars, spot, small);
+  const sides = smallNames(live.peak.pillars, spot, small);
 
   // 路线的名字只算一次，用镜头停下来的位置，才不会一直跳
-  const names = useMemo((): LineName[] => {
+  const { names, places } = useMemo((): { names: LineName[]; places: string[] } => {
     const view = shots[settled]!;
     const look = view.close ?? view.city;
     const flat = viewportOf(look, size);
-    const busy = stage.points.map(([lng, lat, metres]) => {
+    const busy = stage.points.flatMap(([lng, lat, metres]) => {
       const [x, y] = flat.project([lng, lat, metres]) as [number, number];
       const [, ground] = flat.project([lng, lat, 0]) as [number, number];
-      return metres > 0 ? [x - 115 * small, y - 130 * small, x + 115 * small, ground + 44] : [x - 24, y - 16, x + 24, y + 40 * small];
+      if (metres === 0) return [[x - 24, y - 16, x + 24, y + 40 * small]];
+      return [[x - 155 * small, y - 150 * small, x + 155 * small, y + 20], [x - 40 * small, y, x + 40 * small, ground + 44]];
     });
     const middle = flat.project(look.center) as [number, number];
     // 断口的字也要避开
@@ -199,14 +200,48 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       const [x, y] = flat.project(label.at) as [number, number];
       busy.push([x - 130, y, x + 130, y + 115 * small]);
     }
-    return lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, safe(size, settled), busy, middle);
+    const spots = PLACES.map((p) => ({ ...p, at: picture.anchors.find((a) => a.key === p.key)!.at }));
+    // 名字也不要压在出事的线上
+    for (const { path } of [...routes.values()].filter((l) => day.lines.includes(l.line))) {
+      for (let m = 0; m < path.length; m += 150) {
+        const [x, y] = flat.project(path.at(m)) as [number, number];
+        busy.push([x - 4, y - 4, x + 4, y + 4]);
+      }
+    }
+    const { shown, boxes } = stage.points.length ? placeNames(spots, look, size, safe(size, settled), []) : { shown: [], boxes: [] };
+    busy.push(...boxes);
+    const names = lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, safe(size, settled), busy, middle);
+    return { names, places: shown.map((p) => p.key) };
     // 断口的位置每场固定，不用跟着每一格重算
   }, [shots, settled, size, stage, day, routes, safe, small]);
+  // 远处地名看大数字现在的位置，因为面板一改，柱子会变高变矮
+  const clear = (key: string) => {
+    const at = spot.get(key)!;
+    return !onLabel(at.x - 50, at.x + 50, at.top - 10, at.top + 22) && !onPillar(at.x - 50, at.x + 50, at.top + 10);
+  };
+  /** 这个地方会不会碰到折返站的大数字 */
+  const onLabel = (left: number, right: number, top: number, bottom: number) =>
+    live.peak.pillars.some((p) => {
+      const to = spot.get(p.gate)!;
+      const x = to.x + (nudge.get(p.gate) ?? 0);
+      return p.turnback && left < x + 115 * small && right > x - 115 * small && top < to.top - 20 && bottom > to.top - 135 * small;
+    });
+  /** 会不会碰到柱子 */
+  const onPillar = (left: number, right: number, y: number) => live.peak.pillars.some((p) => {
+    const to = spot.get(p.gate)!;
+    return left < to.x + 24 && right > to.x - 24 && y > to.top - 10 && y < to.base + 10;
+  });
   const middleX = spot.get("break")?.x ?? size.width / 2;
 
   return (
     <div className="scene">
       <div ref={box} className="map" />
+      <div className="haze" style={{ opacity: picking ? 0 : frame.fly }} />
+      {PLACES.filter((p) => places.includes(p.key)).map((p) => (
+        <div key={p.key} className="anchor" style={{ ...put(p.key), opacity: picking || !clear(p.key) ? 0 : frame.fly ** 4 }}>
+          <p className={`far-place ${p.key}`}>{p.name}</p>
+        </div>
+      ))}
       {names.map(({ line, name, color, at }) => {
         const [x, y] = screen.project(at);
         return (
@@ -216,7 +251,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         );
       })}
       {!day.mainStop.has("KJ15") && (
-        <div className="anchor" style={{ ...put("city"), opacity: spot.get("city")!.x > size.width - safe(size, settled).right + 40 || spot.get("city")!.top < 80 || nearLabel(spot.get("city")!, live.peak.pillars, spot, small) ? 0 : 1 }}>
+        <div className="anchor" style={{ ...put("city"), opacity: spot.get("city")!.x > size.width - safe(size, settled).right + 40 || spot.get("city")!.top < 80 || nearLabel(spot.get("city")!, live.peak.pillars, spot, small) || onPillar(spot.get("city")!.x, spot.get("city")!.x + 100, spot.get("city")!.top + 12) ? 0 : 1 }}>
           <p className="city-label">KL Sentral</p>
         </div>
       )}
@@ -230,8 +265,9 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         const text = picture.pillars.get(p.gate)!;
         const shown = text.people === null ? frame.dispatch : text.people > 0 ? frame.replay * (1 - frame.reroute) : p.turnback ? frame.trains : 0;
         return (
-          <div key={p.gate} className="anchor" style={{ ...put(p.gate), opacity: hidden.has(p.gate) ? 0 : shown }}>
-            <PillarLabel pillar={p} text={text} />
+          <div key={p.gate} className="anchor" style={{ ...put(p.gate), opacity: p.turnback || sides.has(p.gate) ? shown : 0 }}>
+            {p.turnback && <i className="leader" style={{ left: -(nudge.get(p.gate) ?? 0) }} />}
+            <PillarLabel pillar={p} text={text} side={sides.get(p.gate)} />
           </div>
         );
       })}
@@ -241,7 +277,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
           <div key={`${g} turn`} className="anchor" style={{ transform: `translate(${x}px, ${top}px)`, opacity: Math.max(frame.trains, frame.dispatch) * (1 - frame.reroute) }}>
             <p className={x < middleX ? "turn-mark left" : "turn-mark"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V9a5 5 0 0 1 10 0v7m-4-3 4 4 4-4" /></svg>
-              <span>Turnback</span>
+              {!onLabel(x < middleX ? x - 130 : x, x < middleX ? x : x + 130, top + 6, top + 36) && <span>Turnback</span>}
             </p>
           </div>
         );
@@ -289,26 +325,42 @@ function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x:
   return out;
 }
 
-/** 中间小站的字如果会撞到折返站的字、断口的字或人柱，就先不显示。面板的表格里还是有。 */
-function crowdedLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number }>, scale: number): Set<string> {
-  const box = (x: number, y: number, left: number, right: number, up: number, down: number): Box => ({
-    left: x + left * scale, right: x + right * scale, top: y - up * scale, bottom: y + down * scale,
-  });
+type Side = "above" | "right" | "left";
+
+/** 中间小站的名字：先试柱顶，再试右边、左边。都会撞到别的字或柱子，才不显示。 */
+function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number; foot: number }>, scale: number): Map<string, Side> {
   const mid = spot.get("break");
-  const taken = mid ? [box(mid.x, mid.top, -135, 135, 0, 110)] : [];
+  const taken: (Box & { of?: string })[] = mid ? [{ left: mid.x - 135 * scale, right: mid.x + 135 * scale, top: mid.top + 24, bottom: mid.top + 110 * scale }] : [];
   for (const p of pillars) {
-    const { x, top, base } = spot.get(p.gate)!;
-    taken.push({ left: x - 24 * scale, right: x + 24 * scale, top, bottom: base });
-    if (p.turnback) taken.push(box(x, top, -95, 95, 135, 0), box(x, base, -130, 130, -8, 38));
+    const { x, top, base, foot } = spot.get(p.gate)!;
+    // 画面边上的柱子看起来是斜的，所以一截一截地占位
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = [i / 8, (i + 1) / 8].map((f) => x + (foot - x) * f) as [number, number];
+      const up = base - top;
+      taken.push({ left: Math.min(a, b) - 19 * scale, right: Math.max(a, b) + 19 * scale, top: top - 4 + (up * i) / 8, bottom: top + (up * (i + 1)) / 8, of: p.gate });
+    }
+    // 「TURNBACK」在柱脚的外侧
+    if (p.turnback) taken.push(foot < (mid?.x ?? 0) ? { left: foot - 130, right: foot, top: base + 4, bottom: base + 38 } : { left: foot, right: foot + 130, top: base + 4, bottom: base + 38 });
+    if (p.turnback) taken.push({ left: x - 105 * scale, right: x + 105 * scale, top: top - 140 * scale, bottom: top });
   }
-  const hidden = new Set<string>();
+  const out = new Map<string, Side>();
   for (const p of pillars.filter((q) => !q.turnback).sort((a, b) => b.people - a.people)) {
     const { x, top } = spot.get(p.gate)!;
-    const own = box(x, top, 28, 135, 0, 40);
-    if (taken.some((o) => own.left < o.right && o.left < own.right && own.top < o.bottom && o.top < own.bottom)) hidden.add(p.gate);
-    else taken.push(own);
+    const wide = p.name.length * 5.6 + 4;
+    const beside = 21; // 跟 style.css 的 .pillar-name 一样
+    const all: [Side, Box][] = [
+      ["above", { left: x - wide / 2, right: x + wide / 2, top: top - 26, bottom: top - 9 }],
+      ["right", { left: x + beside, right: x + beside + wide, top: top - 8, bottom: top + 9 }],
+      ["left", { left: x - beside - wide, right: x - beside, top: top - 8, bottom: top + 9 }],
+    ];
+    // 手机上放旁边会像是别根柱子的名字，所以只放柱顶
+    const tries = scale < 0.6 ? all.slice(0, 1) : all;
+    const free = tries.find(([, own]) => !taken.some((o) => o.of !== p.gate && own.left < o.right && o.left < own.right && own.top < o.bottom && o.top < own.bottom));
+    if (!free) continue;
+    out.set(p.gate, free[0]);
+    taken.push(free[1]);
   }
-  return hidden;
+  return out;
 }
 
 function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, frame, style }: Pick<Props, "day" | "live" | "frame"> & { style: { transform: string } }) {
@@ -341,11 +393,13 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, 
   );
 }
 
-function PillarLabel({ pillar: { name, turnback }, text: { people, waiting } }: { pillar: Pillar; text: PillarText }) {
+function PillarLabel({ pillar: { name, turnback }, text: { people, waiting }, side }: { pillar: Pillar; text: PillarText; side?: Side }) {
+  // 中间的小站只写站名，人数在面板的表格里
+  if (!turnback) return <p className={`pillar-name ${side ?? "above"}`}>{name}</p>;
   const n = (x: number) => Math.round(x).toLocaleString("en-US");
   const onlyWaiting = people === null;
   return (
-    <div className={turnback ? "pillar-label turnback" : "pillar-label"}>
+    <div className="pillar-label turnback">
       {(onlyWaiting || people > 0) && (
         <strong className={onlyWaiting ? (Math.round(waiting) > 0 ? "still" : "still nobody") : undefined}>
           <Figures>{n(people ?? waiting)}</Figures>
@@ -353,7 +407,7 @@ function PillarLabel({ pillar: { name, turnback }, text: { people, waiting } }: 
         </strong>
       )}
       <span className="station">{name}</span>
-      {turnback && !onlyWaiting && people - waiting > 0.5 && <span className="waiting">{n(waiting)} still waiting</span>}
+      {!onlyWaiting && people - waiting > 0.5 && <span className="waiting">{n(waiting)} still waiting</span>}
     </div>
   );
 }

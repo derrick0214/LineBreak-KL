@@ -48,7 +48,7 @@ test("5 月 12 日：巴士数量找不到，就说不知道", async ({ page }) 
   await expect(page.getByText("Grey line: Shah Alam, no data that day")).toBeVisible();
   await goTo(page, "60");
   await expect(page.getByText("The notices do not say how many buses ran")).toBeVisible();
-  await expect(page.getByText("How many ran that day is unknown")).toBeVisible();
+  await expect(page.getByText("Unknown how many ran")).toBeVisible();
   expect(crashes).toEqual([]);
 });
 

@@ -55,12 +55,12 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   return (
     <aside className="panel" aria-label="Dispatch panel">
       <div className="answer">
-        <h2 aria-live="polite">{shortText(plan, day.trusted)}</h2>
+        <h2 aria-live="polite" className={`verdict${!day.trusted ? " unsure" : plan.busesShort.max > 0 ? " short" : ""}`}>
+          {shortText(plan, day.trusted).split(/(\d+(?: to \d+)?)/).map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))}
+        </h2>
         <button type="button" className="close" onClick={onClose}>Close</button>
         <p>
-          {day.trusted ? "The peak needs" : "On the data we have, the peak needs"} {span(plan.busesNeeded)}, and you have {owned}.
-          {day.trusted && plan.busesNeeded.max === 0 && " Shuttle trains can carry everyone."}
-          {plan.busesNeeded.min !== plan.busesNeeded.max && " Low: buses full both ways. High: full one way only."}
+          {day.trusted && plan.busesNeeded.max === 0 ? "Shuttle trains can carry everyone" : `${day.trusted ? "Peak needs" : "On this data, peak needs"} ${span(plan.busesNeeded)} buses`} · {owned} on hand
         </p>
         {day.shuttle?.crosses && (
           <p className="with-train">{s.trainEveryMin === null ? "No shuttle train, buses only" : `Shuttle train every ${s.trainEveryMin} min, ${s.trainCapacity} people each`}</p>
@@ -75,12 +75,15 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
       {tab === "plan" ? (
       <>
       {children}
-      <section>
+      <section className="card fleet">
         <h3>Buses on hand</h3>
         <SpeechReader settings={s} cycleLimit={limits.busCycleMin} onConfirm={onChange} />
         <div className="batch">
           <Count label="Buses now" value={s.buses[0]!.count} max={MOST_BUSES} onChange={(count) => setBatch(0, { count })} />
-          ready to go now
+          ready now
+          {s.buses.length < 4 && (
+            <button type="button" className="text" onClick={() => set({ buses: [...s.buses, { count: 3, arrivesAt: 20 }] })}>Add a later batch</button>
+          )}
         </div>
         {s.buses.slice(1).map((b, i) => (
           <div className="batch" key={i}>
@@ -91,13 +94,8 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
             <button type="button" className="text" onClick={() => set({ buses: s.buses.filter((_, j) => j !== i + 1) })}>Remove</button>
           </div>
         ))}
-        {s.buses.length < 4 && (
-          <button type="button" className="text" onClick={() => set({ buses: [...s.buses, { count: 3, arrivesAt: 20 }] })}>
-            Add a later batch
-          </button>
-        )}
         <p className="note">
-          {sandbox ? (day.example ? `Example only: starts with ${day.example}, the calculated minimum. Change it to what you really have.` : "On the data we have no buses are needed, so this starts at 0.") : day.knownBuses === null ? `How many ran that day is unknown, so this starts at 0: ${day.busNote}.` : `That day: ${day.busNote}.`}
+          {sandbox ? (day.example ? `Example: starts with ${day.example}, the calculated minimum` : "Starts at 0: none needed on this data") : day.knownBuses === null ? "Unknown how many ran, so this starts at 0" : `Starts with the ${day.knownBuses} in that day's notices`}
         </p>
         <fieldset className="choice">
           <legend>Repair time</legend>
@@ -118,7 +116,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <Sending plan={plan} stations={stations} settings={s} minute={minute} clock={clock} />
       )}
       <p className="note assumed">
-        Assumes {s.busCycleMin} min round trips, {percent(s.cityShare)} heading downtown.
+        Assumes {s.busCycleMin} min round trip, {percent(s.cityShare)} downtown
         <button type="button" className="text" onClick={() => setTab("facts")}>Change</button>
       </p>
       </>
@@ -161,6 +159,15 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
       </section>
 
       <section>
+        <h3>How to read the plan</h3>
+        <p className="note">
+          Buses needed is a range. Low: buses run full both ways. High: full one way only.
+          {" "}People waiting is simulated. The other two methods are only for comparison. We do not claim controllers work that way, or that ours always wins.
+          {sandbox ? " The number of buses is an example. Change it to what you really have." : ` Buses that day: ${day.busNote}.`}
+        </p>
+      </section>
+
+      <section>
         <h3>What really happened</h3>
         <Real day={day} />
       </section>
@@ -170,24 +177,30 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   );
 }
 
-/** 最多时有几人在等，画成长短。只写真实算出来的人数，不写谁赢几成：我们的方法不是每次都最好。 */
+/** 最多时有几人在等，画成长短。百分比只比最多的那一刻，照现在的设定算，比较差时也照写；最后剩几人写在旁边。 */
 function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
   const longest = Math.max(1, ...rivals.map((r) => r.most));
   const same = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
+  const change = rivals[1]!.most >= 1 ? Math.round(100 * (rivals[0]!.most / rivals[1]!.most - 1)) : 0;
   return (
-    <section>
-      <h3>Most people waiting, by method</h3>
-      <ul className="rivals">
-        {rivals.map((r, i) => (
-          <li key={r.name} className={i === 0 ? "ours" : undefined}>
-            <span>{r.name}</span>
-            <strong><Figures>{people(r.most)}</Figures></strong>
-            <i style={{ width: `${(100 * r.most) / longest}%` }} />
-            <small>{people(r.atEnd)} left at {end}</small>
-          </li>
-        ))}
-      </ul>
-      <p className="note">{longest === 1 ? "Nobody has to wait." : same ? "With this many buses, all three methods give the same result." : "Shorter is better. The other two are only for comparison. We do not claim controllers work this way."}</p>
+    <section className="card">
+      <table className="rivals">
+        <thead><tr><th><h3>People waiting</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
+        <tbody>
+          {rivals.map((r, i) => (
+            <tr key={r.name} className={i === 0 ? "ours" : undefined}>
+              <th scope="row">
+                {r.name}
+                {i === 0 && change !== 0 && <span className={change < 0 ? "tag" : "tag worse"}>{change < 0 ? "−" : "+"}{Math.abs(change)}% vs entries</span>}
+                <i style={{ width: `${(100 * r.most) / longest}%` }} />
+              </th>
+              <td><Figures>{people(r.most)}</Figures></td>
+              <td className="left"><Figures>{people(r.atEnd)}</Figures></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">{longest === 1 ? "Nobody has to wait" : same ? "Simulated. All three tie with this many buses" : "Simulated · lower is better"}</p>
     </section>
   );
 }

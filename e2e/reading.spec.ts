@@ -61,7 +61,7 @@ test("没有 AI 时，同一张表自己填", async ({ page }) => {
   await form(page).getByLabel("Later batch 1: buses").fill("4");
   await form(page).getByLabel("Later batch 1: minutes away").fill("30");
   await form(page).getByRole("button", { name: "Confirm and use" }).click();
-  await expect(panel(page).getByText("you have 16")).toBeVisible();
+  await expect(panel(page).getByText("16 on hand")).toBeVisible();
 });
 
 test("贴公告：核对两个折返站，确认后点断一整段", async ({ page }) => {

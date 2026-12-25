@@ -8,6 +8,10 @@ Steps:
    count_waiting=False is an old method that only looks at new arrivals and leaves buses idle while people wait. Kept only so tests can compare
    With train_waiting=True, a train with room left after the new arrivals takes people already waiting (the panel and the replay use both)
    train_waiting=False is an old method where trains with room do not take people already waiting. Kept only so tests can compare
+   With fair=True the wait is shared: split_fair instead of split_ours (the panel and the replay use this too).
+   split_ours sends every bus to the largest queue until it is as short as the next one, so one station can wait for hours longer.
+   Never at the cost of more people waiting: if that happens in any step, the whole plan falls back to split_ours.
+   It happens in few cases, because who is left behind changes how many the shuttle train can pick up
 4. The backlog rolls forward every 10 minutes. Buses that have not arrived add no capacity
 
 All simulated. There are no real queue counts per station to check against.
@@ -16,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from collections import defaultdict
 
 import dispatch as D
@@ -108,7 +113,17 @@ def spare_seats(waiting, new, left, city, g, stations, train_per_step):
     return out
 
 
-def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=58, cycle_min=30.0, city_share=0.5, step=10, count_waiting=False, train_waiting=False):
+def simulate(net, legs, closed, start_min, minutes, buses, *, fair=False, **kw):
+    """fair=True returns two more numbers, so the old answer files stay as they are."""
+    old, waiting, slowest = simulate_with(D.split_ours, net, legs, closed, start_min, minutes, buses, **kw)
+    if not fair:
+        return old
+    new, waiting_new, slowest_new = simulate_with(D.split_fair, net, legs, closed, start_min, minutes, buses, **kw)
+    shared = all(n <= o + 1 for n, o in zip(waiting_new, waiting))
+    return {**(new if shared else old), "slowest_station_min": slowest_new if shared else slowest, "wait_shared": shared}
+
+
+def simulate_with(split_buses, net, legs, closed, start_min, minutes, buses, *, train=None, seats=58, cycle_min=30.0, city_share=0.5, step=10, count_waiting=False, train_waiting=False):
     """buses = [(how many, minutes after the start when they arrive)]; train = (stations, minutes between trains, people per train) or None"""
     hour = {int(r["hour"]): float(r["share_percent"]) / 100 for r in rows("hourly_profile_ktm2025.csv")}
     g, city = segment_graph(net, closed), city_side(net, legs)
@@ -116,11 +131,14 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
     stations = sorted({a for a, _ in legs})
     steps = range(0, minutes, step)
     need, load, low, high = [], [], 0, 0
+    queues, by_train = [], {s: 0.0 for s in stations}
     waiting = {k: 0.0 for k in legs}  # People still waiting, per demand
     at_gate = lambda x: {s: sum(n for (a, _), n in x.items() if a == s) for s in stations}
     for t in steps:
         h = (start_min + t) // 60 % 24
         x = per_hour(legs, city, hour[h], city_share)
+        before = at_gate(waiting)
+        demand = at_gate(x)
         if train:
             new, on_train = x, train[2] * 60 / train[1]
             x = after_train(new, city, g, set(train[0]), on_train)
@@ -129,20 +147,34 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
                 for k, n in spare_seats(waiting, part(new), part(x), city, g, set(train[0]), on_train * step / 60).items():
                     waiting[k] -= n
         b, w = at_gate(x), at_gate(waiting)
+        by_train = {s: (demand[s] - b[s]) * step / 60 + before[s] - w[s] for s in stations}
         have = sum(n for n, at in buses if at <= t)
         need.append(b)
         # People waiting should be gone within this step, so turn them into a rate per hour
         want = {s: b[s] + w[s] * 60 / step for s in stations} if count_waiting else b
-        load.append(D.split_ours(want, have, cap))
+        load.append(split_buses(want, have, cap))
         # Buses do not choose: people at a station board in proportion
         here = {s: b[s] * step / 60 + w[s] for s in stations}
         stay = {s: roll([here[s]], [load[-1][s] * cap * step / 60])[0] / here[s] if here[s] else 0.0 for s in stations}
         waiting = {k: (x[k] * step / 60 + n) * stay[k[0]] for k, n in waiting.items()}
+        queues.append(at_gate(waiting))
         low = max(low, math.ceil(peak_load(x, g) / cap - 1e-9))
         high = max(high, sum(math.ceil(n / cap - 1e-9) for n in b.values()))
     left = at_gate(waiting)
     owned = sum(n for n, _ in buses)
-    return {
+
+    def clear_after(s):
+        """Minutes until nobody waits at a station. If people are left at the end, count on at the same pace with nobody new arriving."""
+        busy = [i for i, q in enumerate(queues) if q[s] > 0.5]
+        if not busy:
+            return 0
+        if busy[-1] < len(queues) - 1:
+            return (busy[-1] + 2) * step
+        pace = load[-1][s] * cap / 60 + by_train[s] / step
+        return minutes + left[s] / pace if pace > 0 else math.inf
+
+    slowest = max((clear_after(s) for s in stations), default=0)
+    out = {
         "need_total": round(sum(sum(b.values()) for b in need) * step / 60, 1),
         "first_step_need_per_hour": {s: round(n, 1) for s, n in need[0].items()},
         "first_step_buses": load[0],
@@ -151,6 +183,7 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
         "buses_needed": [low, high],
         "short": [max(0, low - owned), max(0, high - owned)],
     }
+    return out, [sum(q.values()) for q in queues], None if slowest == math.inf else round(slowest, 1)
 
 
 KJ = lambda a, b: [f"KJ{i:02d}" for i in range(a, b + 1)]
@@ -169,7 +202,7 @@ CASES = {
 }
 
 
-def run(count_waiting=False, train_waiting=False):
+def run(count_waiting=False, train_waiting=False, fair=False):
     net, cache, out = Network(), {}, {}
     for name, (k, start, mins, buses, kw) in CASES.items():
         if k not in cache:
@@ -178,20 +211,23 @@ def run(count_waiting=False, train_waiting=False):
             cache[k] = (split(net, od, c)[1], c)
         legs, c = cache[k]
         out[name] = {"input": {"incident": k, "start_min": start, "minutes": mins, "buses": buses, **kw},
-                     "output": simulate(net, legs, c, start, mins, buses, count_waiting=count_waiting, train_waiting=train_waiting, **kw)}
+                     "output": simulate(net, legs, c, start, mins, buses, count_waiting=count_waiting, train_waiting=train_waiting, fair=fair, **kw)}
     return out
 
 
 if __name__ == "__main__":
-    # The first two are old methods, kept only to compare. The last one is used by the panel and the replay
+    # The first three are old methods, kept only to compare. The last one is used by the panel and the replay
     for name, switches in (
         ("expected_plan.json", {}),
         ("expected_plan_backlog.json", {"count_waiting": True}),
         ("expected_plan_train.json", {"count_waiting": True, "train_waiting": True}),
+        ("expected_plan_fair.json", {"count_waiting": True, "train_waiting": True, "fair": True}),
     ):
         r = run(**switches)
-        with open(name, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(r, f, ensure_ascii=False, indent=1)
+        # Leave a file alone if nothing in it would change
+        if not (os.path.exists(name) and json.load(open(name, encoding="utf-8")) == json.loads(json.dumps(r))):
+            with open(name, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(r, f, ensure_ascii=False, indent=1)
         print(name)
         for k, v in r.items():
             o = v["output"]

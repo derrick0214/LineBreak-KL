@@ -206,3 +206,17 @@ test("the shuttle train of your own cut is marked as assumed and can be turned o
   await holdAt(page, "60");
   await expect(panel(page).getByText("Assumed", { exact: true })).toHaveCount(0);
 });
+
+test("the panel says how long the slowest station takes, also when all methods are the same", async ({ page }) => {
+  const line = panel(page).getByText("Slowest station");
+  await page.goto("/#2026-12-08");
+  await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
+  await holdAt(page, "68");
+  await expect(line).toContainText(/cleared after 55\sh/);
+  await expect(line).toContainText("No difference between the methods");
+  await panel(page).getByRole("spinbutton", { name: "Buses now" }).fill("18");
+  await expect(line).toContainText(/cleared after 7\sh\s50\smin/);
+  await expect(line).toContainText(/Entries 14\sh, even split 18\sh/);
+  await panel(page).getByRole("spinbutton", { name: "Buses now" }).fill("0"); // No train and no bus: nobody ever leaves
+  await expect(line).toContainText("never cleared");
+});

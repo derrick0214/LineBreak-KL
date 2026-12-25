@@ -60,6 +60,44 @@ export async function read(kind: Kind, text: string, model = MODEL): Promise<Rea
   throw new ReadError("The AI could not read it this time. Please fill in the form yourself.");
 }
 
+const CHINESE = /[\u3400-\u9fff]/;
+/** Shown if the note cannot be put into English */
+export const NOT_SURE = "something in this sentence is unclear. Please check every field.";
+
+/**
+ * The frozen speech prompt asks for the note to the controller in Chinese, and changing it would void the exam.
+ * So the note alone is translated afterwards. The numbers in the form are not touched.
+ */
+export async function noteInEnglish(note: string | null, translate = askForEnglish): Promise<string | null> {
+  if (note === null || !CHINESE.test(note)) return note;
+  try {
+    const english = (await translate(note)).trim();
+    return english && !CHINESE.test(english) ? english : NOT_SURE;
+  } catch {
+    return NOT_SURE;
+  }
+}
+
+async function askForEnglish(note: string): Promise<string> {
+  const reply = await ask({
+    model: MODEL,
+    temperature: 0,
+    max_tokens: 1000,
+    reasoning_effort: "low", // about a second, and there is nothing to think about
+    messages: [
+      { role: "system", content: "Translate this note into one short, plain English sentence for the controller who sends shuttle buses during a train disruption. The vehicles are buses. Translate quoted words too. Keep all numbers and station names. Reply with the sentence only." },
+      { role: "user", content: note },
+    ],
+  });
+  return reply.choices?.[0]?.message?.content ?? "";
+}
+
+/** What the page gets: the same reading, with the note in English */
+export async function readForPage(kind: Kind, text: string): Promise<Read<SpeechReading | NoticeReading>> {
+  const answer = await read(kind, text);
+  return { ...answer, reading: { ...answer.reading, unsure: await noteInEnglish(answer.reading.unsure) } };
+}
+
 /** Some models wrap the JSON in ``` */
 function json(content: string): unknown {
   try {

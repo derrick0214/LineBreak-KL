@@ -46,7 +46,7 @@ Everything in this repository is written in English: code comments, test names, 
 ## When something is done
 
 For every stage: tests pass, open the page and look at a screenshot yourself, then tell the user how to see it and what is still lacking.
-The calculation must match `reference/expected.json` and `reference/expected_plan_train.json`. Two old methods are kept only for tests: `countWaiting: false` matches `reference/expected_plan.json`, and `trainTakesWaiting: false` matches `reference/expected_plan_backlog.json`. The error may be at most 1 person or 0.1 percentage points. If they differ, fix the program, not the answers.
+The calculation must match `reference/expected.json` and `reference/expected_plan_fair.json`. Three old methods are kept only for tests: `shareWait: false` matches `reference/expected_plan_train.json`, with `trainTakesWaiting: false` as well it matches `reference/expected_plan_backlog.json`, and with `countWaiting: false` on top `reference/expected_plan.json`. The error may be at most 1 person or 0.1 percentage points. If they differ, fix the program, not the answers.
 
 ```
 cd reference && python -m pytest     # reference answers, needs pip install pytest

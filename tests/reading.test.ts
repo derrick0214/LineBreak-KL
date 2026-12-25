@@ -7,9 +7,10 @@ import { fingerprint, type SpeechAnswer, wrongInNotice, wrongInSpeech } from "..
 import { limiter, PER_DAY } from "../server/limit";
 import { handle } from "../server/plugin";
 import { instructions, NOTICE_SYSTEM, schemaOf, SPEECH_SYSTEM } from "../server/prompts";
-import { read as ask, ReadError } from "../server/read";
+import { NOT_SURE, noteInEnglish, read as ask, ReadError } from "../server/read";
 import { draftOf, EMPTY_SPEECH, reallySaid, applySpeech, type SpeechReading } from "../src/reading/speech";
-import { type NoticeDraft, sectionOfNotice } from "../src/reading/notice";
+import { EXAMPLE_NOTICE, EXAMPLE_READING } from "../src/reading/example";
+import { draftOfNotice, type NoticeDraft, sectionOfNotice } from "../src/reading/notice";
 import { KJ_STATIONS, platformOf } from "../src/reading/stations";
 import { loadDay } from "../src/story/incident";
 import { base, read } from "./helpers";
@@ -139,6 +140,33 @@ describe("asking ILMU (fake answers, no cost)", () => {
       serve(new Response("secret detail", { status }));
       await expect(ask("speech", "x")).rejects.toThrow(words);
     }
+  });
+});
+
+describe("the AI's note to the controller is in English", () => {
+  const chinese = "\u6ca1\u8bf4\u51e0\u65f6\u4fee\u597d";
+
+  it("translates a Chinese note and leaves the rest alone", async () => {
+    const translate = vi.fn(async () => " Nobody said when it will be fixed. ");
+    expect(await noteInEnglish(chinese, translate)).toBe("Nobody said when it will be fixed.");
+    expect(await noteInEnglish("Ask how many buses.", translate)).toBe("Ask how many buses.");
+    expect(await noteInEnglish(null, translate)).toBeNull();
+    expect(translate).toHaveBeenCalledTimes(1);
+  });
+
+  it("still says in English that something is unclear when translating fails", async () => {
+    for (const translate of [async () => { throw new Error("offline"); }, async () => "", async () => chinese]) {
+      expect(await noteInEnglish(chinese, translate)).toBe(NOT_SURE);
+    }
+  });
+});
+
+describe("the saved example notice", () => {
+  it("only quotes words that are in the example, and can be cut", () => {
+    for (const [key, quote] of Object.entries(EXAMPLE_READING)) {
+      if (key.endsWith("_quote") && quote !== null) expect(reallySaid(EXAMPLE_NOTICE, quote as string), key).toBe(true);
+    }
+    expect(sectionOfNotice(draftOfNotice(EXAMPLE_READING))).toEqual({ section: ["KJ25", "KJ28"], problem: null });
   });
 });
 

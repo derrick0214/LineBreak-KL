@@ -1,10 +1,10 @@
 /**
  * The dispatch plan (F3, F4, F5, F12): shuttle trains load first, buses take the rest, rolled forward every 10 minutes.
  *
- * All of it is simulated. Same method as reference/plan.py, with both switches on or off.
+ * All of it is simulated. Same method as reference/plan.py, with every switch on or off.
  * Every assumption is passed in. No hidden defaults here.
  */
-import { type Assign, assignBuses, stillWaiting } from "./dispatch";
+import { type Assign, assignBuses, assignFairly, stillWaiting } from "./dispatch";
 import { type Closure, type Leg, type Network, boardings } from "./network";
 
 /** Masjid Jamek. Getting closer to it = heading downtown */
@@ -48,6 +48,11 @@ export interface PlanInput {
    * false is an old method that sends trains off with empty seats while people wait. Kept only so tests can compare.
    */
   trainTakesWaiting: boolean;
+  /**
+   * Whether the wait is shared between stations. The page always uses true.
+   * false is an old method that always serves the longest queue first. Kept only so tests can compare.
+   */
+  shareWait: boolean;
   /** Another way to dispatch, for comparison. Ours if left out */
   assign?: Assign;
 }
@@ -79,10 +84,28 @@ export interface Plan {
   backlogAtEnd: number;
   busesNeeded: Range;
   busesShort: Range;
+  /**
+   * Minutes from the start until nobody waits at the slowest station. If people are left at the end,
+   * it counts on at the pace of the last step with nobody new arriving. Infinity = never at that pace.
+   */
+  slowestStation: number;
 }
 
+/**
+ * Sharing the wait must never cost more people waiting. In few cases it would, because who is left behind changes
+ * how many the shuttle train can pick up. If that happens in any step, the whole plan uses the old method.
+ */
 export function makePlan(net: Network, input: PlanInput): Plan {
   check(input);
+  if (input.assign) return planWith(net, input, input.assign);
+  const old = planWith(net, input, (need, buses, capacity) => assignBuses(need, buses, capacity, input.minBusPerStation));
+  if (!input.shareWait) return old;
+  const fair = planWith(net, input, (need, buses, capacity) => assignFairly(need, buses, capacity, input.minBusPerStation));
+  const waiting = (p: Plan, i: number) => [...p.steps[i]!.backlog.values()].reduce((a, b) => a + b, 0);
+  return fair.steps.every((_, i) => waiting(fair, i) <= waiting(old, i) + 1) ? fair : old;
+}
+
+function planWith(net: Network, input: PlanInput, assign: Assign): Plan {
   const { legs, train, stepMin, startMin } = input;
   const route = shuttleRoutes(net, input.closed);
   const towardCity = cityBound(net, legs);
@@ -90,7 +113,6 @@ export function makePlan(net: Network, input: PlanInput): Plan {
   const perBus = (input.busSeats * 60) / input.busCycleMin;
   const perStep = stepMin / 60;
 
-  const assign = input.assign ?? ((need, buses, capacity) => assignBuses(need, buses, capacity, input.minBusPerStation));
   /** People still waiting, per demand. The destination matters, because it decides whether the train is any use to them. */
   let waiting = legs.map(() => 0);
   let atGate = perGate([], gates);
@@ -141,7 +163,19 @@ export function makePlan(net: Network, input: PlanInput): Plan {
     backlogAtEnd,
     busesNeeded,
     busesShort: { min: Math.max(0, busesNeeded.min - owned), max: Math.max(0, busesNeeded.max - owned) },
+    slowestStation: Math.max(0, ...gates.map((g) => clearAfter(g, steps, perBus, stepMin))),
   };
+}
+
+/** Minutes from the start until nobody waits at a station */
+function clearAfter(gate: string, steps: readonly PlanStep[], perBus: number, stepMin: number): number {
+  const busy = steps.findLastIndex((s) => s.backlog.get(gate)! > 0.5);
+  if (busy < 0) return 0;
+  if (busy < steps.length - 1) return (busy + 2) * stepMin;
+  const last = steps[busy]!;
+  const byTrain = ((last.demand.get(gate)! - last.need.get(gate)!) * stepMin) / 60 + last.caughtUp.get(gate)!;
+  const perMinute = (last.buses.get(gate)! * perBus) / 60 + byTrain / stepMin;
+  return steps.length * stepMin + (perMinute > 0 ? last.backlog.get(gate)! / perMinute : Infinity);
 }
 
 function check(i: PlanInput): void {

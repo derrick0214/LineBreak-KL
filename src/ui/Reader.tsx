@@ -1,25 +1,23 @@
 /** Paste text -> AI fills the form -> a person checks -> confirm. Without AI the same form is filled in by hand. */
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { EXAMPLE_NOTICE, EXAMPLE_READ_ON, EXAMPLE_READING } from "../reading/example";
 import { draftOfNotice, EMPTY_NOTICE, type NoticeDraft, type NoticeReading, type NoticeStatus, sectionOfNotice } from "../reading/notice";
 import { applySpeech, draftOf, EMPTY_SPEECH, reallySaid, type SpeechDraft, type SpeechReading } from "../reading/speech";
 import { KJ_STATIONS, type KjStation } from "../reading/stations";
 import type { Settings } from "../story/incident";
 import { askAi, useAi } from "./useReading";
 
-/** For people without a notice at hand. We wrote it ourselves, it is not an official text. The turn-back stations follow the notices of 26 November. */
-export const EXAMPLE_NOTICE = "Laluan Kelana Jaya: Tren dari Gombak berpatah balik di stesen Lembah Subang. Tren dari Putra Heights berpatah balik di stesen Subang Jaya. Bas perantara disediakan antara dua stesen ini.";
-
 interface AskProps<T> {
   kind: "speech" | "notice";
   label: string;
   placeholder: string;
-  /** An example filled in with one click */
-  example?: string;
+  /** Opens a saved example */
+  onExample?: () => void;
   onRead: (reading: T, original: string) => void;
   onManual: () => void;
 }
 
-function Ask<T>({ kind, label, placeholder, example, onRead, onManual }: AskProps<T>) {
+function Ask<T>({ kind, label, placeholder, onExample, onRead, onManual }: AskProps<T>) {
   const ai = useAi(kind);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -58,11 +56,9 @@ function Ask<T>({ kind, label, placeholder, example, onRead, onManual }: AskProp
         )}
         <button type="button" className="text" onClick={onManual}>Fill it in myself</button>
       </div>
-      {ai.ready && example && !busy && (text === example ? (
-        <p className="note">We wrote this example. It is not an official notice.</p>
-      ) : !text && (
-        <p className="note">No notice at hand? <button type="button" className="text" onClick={() => setText(example)}>Try an example</button></p>
-      ))}
+      {onExample && !busy && !text && (
+        <p className="note">No notice at hand? <button type="button" className="text" onClick={onExample}>Try an example</button></p>
+      )}
       {busy && <p className="note" role="status">Usually a few seconds, sometimes over a minute. In a hurry? Fill it in yourself.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
       {ai.ready === false && <p className="note">AI is not available. Filling it in yourself works the same.</p>}
@@ -83,7 +79,7 @@ const Source = ({ original, unsure }: { original: string | null; unsure: string 
   original === null ? null : (
     <>
       <p className="note original">Original: {original}</p>
-      {unsure && <p className="warning">{/[\u4e00-\u9fff]/.test(unsure) ? "The AI is not sure. Its note, in Chinese: " : "The AI is not sure: "}{unsure}</p>}
+      {unsure && <p className="warning">The AI is not sure: {unsure}</p>}
     </>
   );
 
@@ -147,14 +143,14 @@ export function SpeechReader({ settings, cycleLimit, onConfirm }: SpeechProps) {
 const STATUS_NAMES: Record<NoticeStatus, string> = { split: "Trains turn back at both ends", slow: "Slow, but still running through", restored: "Restored", info: "Something else" };
 
 export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, string]) => void }) {
-  const [form, setForm] = useState<{ draft: NoticeDraft; reading: NoticeReading | null; original: string | null } | null>(null);
+  const [form, setForm] = useState<{ draft: NoticeDraft; reading: NoticeReading | null; original: string | null; saved?: boolean } | null>(null);
   if (!form) {
     return (
       <Ask<NoticeReading>
         kind="notice"
         label="Or paste an official notice (Kelana Jaya line only)"
         placeholder="Paste the full notice here"
-        example={EXAMPLE_NOTICE}
+        onExample={() => setForm({ draft: draftOfNotice(EXAMPLE_READING), reading: EXAMPLE_READING, original: EXAMPLE_NOTICE, saved: true })}
         onRead={(reading, original) => setForm({ draft: draftOfNotice(reading), reading, original })}
         onManual={() => setForm({ draft: EMPTY_NOTICE, reading: null, original: null })}
       />
@@ -172,6 +168,7 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
   return (
     <form className="check" aria-label="Check" onSubmit={(e) => { e.preventDefault(); if (section) onConfirm(section); }}>
       <Source original={original} unsure={reading?.unsure ?? null} />
+      {form.saved && <p className="note saved"><strong>Saved answer.</strong> The AI read this on {EXAMPLE_READ_ON}. We wrote the example, it is not an official notice. Notices you paste are sent to the AI.</p>}
       {original === null && <p className="note">Kelana Jaya line only, from Gombak to Putra Heights.</p>}
       <Row wide name="Status now" quote={<Quote original={original} quote={reading?.status_quote ?? null} />}>
         <select aria-label="Status now" value={draft.status} onChange={(e) => edit({ status: e.currentTarget.value as NoticeStatus | "" })}>

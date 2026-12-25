@@ -1,22 +1,40 @@
 /**
  * Dispatch (F4) and the rolling backlog (F12).
- * Same as split_ours in reference/dispatch.py and roll in reference/network.py.
+ * Same as split_fair and split_ours in reference/dispatch.py and roll in reference/network.py.
  */
 
 /** A way to dispatch: people per hour at each station, number of buses, people per hour per bus -> buses per station */
 export type Assign = (need: ReadonlyMap<string, number>, buses: number, capacity: number) => Map<string, number>;
 
 /**
- * Give every station with demand its minimum first, then send each next bus where it carries the most extra people.
- * Stop once everyone is covered. The remaining buses stay in reserve.
+ * The method in use. Every station with demand gets its minimum first. Then each next bus goes where it can be filled best, and among
+ * equals to the station with the most people per bus already sent, so the wait is shared.
+ * Stops once everyone is covered. The remaining buses stay in reserve.
+ *
+ * People per bus alone would be simpler, but it sometimes sends a bus for the last few people of a station while another station
+ * could have filled it, and then more people wait in total.
  *
  * need: people per hour at each station. capacity: people per hour per bus
  */
-export function assignBuses(
+export const assignFairly = (need: ReadonlyMap<string, number>, buses: number, capacity: number, floor: number): Map<string, number> =>
+  // A hair of tolerance, so that rounding does not decide between equals
+  assign(need, buses, capacity, floor, (n, sent) => n / Math.max(sent, 1), 1 + 1e-9);
+
+/**
+ * The old method, kept for comparing: the same, but among equals the longest queue always goes first,
+ * so one station can wait hours longer than the others.
+ */
+export const assignBuses = (need: ReadonlyMap<string, number>, buses: number, capacity: number, floor: number): Map<string, number> =>
+  assign(need, buses, capacity, floor, (n, sent) => Math.max(0, n - sent * capacity), 1);
+
+function assign(
   need: ReadonlyMap<string, number>,
   buses: number,
   capacity: number,
   floor: number,
+  /** Decides between stations where the next bus carries equally many: people there per hour, buses already sent */
+  claim: (people: number, sent: number) => number,
+  margin: number,
 ): Map<string, number> {
   if (!Number.isInteger(buses) || buses < 0) throw new Error(`Bad number of buses: ${buses}`);
   if (!(capacity > 0)) throw new Error(`Bus capacity must be above 0: ${capacity}`);
@@ -35,15 +53,14 @@ export function assignBuses(
   for (; spare > 0; spare--) {
     let best: string | undefined;
     let bestGain = 0;
-    let bestRest = 0;
+    let bestClaim = 0;
     for (const [s, n] of need) {
-      const rest = Math.max(0, n - out.get(s)! * capacity);
-      const gain = Math.min(capacity, rest);
-      // On a tie, send it to the station with the most people left
-      if (gain > bestGain || (gain === bestGain && rest > bestRest)) {
+      const sent = out.get(s)!;
+      const gain = Math.min(capacity, Math.max(0, n - sent * capacity));
+      if (gain > bestGain || (gain === bestGain && gain > 0 && claim(n, sent) > bestClaim * margin)) {
         best = s;
         bestGain = gain;
-        bestRest = rest;
+        bestClaim = claim(n, sent);
       }
     }
     if (best === undefined) break;

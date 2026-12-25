@@ -4,7 +4,7 @@ import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/inc
 import { clockText, stepAt, wholeWaiting } from "../story/timeline";
 import { Figures } from "./Figures";
 import { SpeechReader } from "./Reader";
-import { buses as busCount, hours, people, percent, shortText, span } from "./words";
+import { buses as busCount, duration, hours, people, percent, shortText, span } from "./words";
 
 const MOST_BUSES = 200;
 
@@ -168,7 +168,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <h3>How to read the plan</h3>
         <p className="note">
           Buses needed is a range. Low: buses run full both ways. High: full one way only.
-          {" "}People waiting is simulated. The other two methods are only for comparison, and are left out when they give the same result. We do not claim controllers work that way, or that ours always wins.
+          {" "}People waiting is simulated. With more buses means sent at the start. If people are left when the time is up, the slowest station is counted on at the same pace with nobody new arriving. The other two methods are only for comparison, and are left out when they give the same result. We do not claim controllers work that way, or that ours always wins. Ours carries as many people as it can, and shares the wait between stations.
           {sandbox ? " The number of buses is an example. Change it to what you really have." : ` Buses that day: ${day.busNote}.`}
         </p>
       </section>
@@ -211,7 +211,7 @@ function Waiting({ rivals, day, settings, end }: { rivals: Dispatch["rivals"]; d
   return (
     <section className="card">
       <table className={same ? "rivals more" : "rivals"}>
-        <thead><tr><th><h3>{same ? "With more buses" : "People waiting"}</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
+        <thead><tr><th><h3>{same ? "Waiting, with more buses" : "People waiting"}</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={r.name} className={i === 0 ? "ours" : undefined}>
@@ -226,8 +226,20 @@ function Waiting({ rivals, day, settings, end }: { rivals: Dispatch["rivals"]; d
           ))}
         </tbody>
       </table>
-      <p className="note">{same ? "Simulated people waiting, if sent at the start" : "Simulated · lower is better"}</p>
+      <Slowest rivals={rivals} />
     </section>
+  );
+}
+
+/** The same number of people can wait while one station is left behind for hours, so say how long the slowest one takes */
+function Slowest({ rivals }: { rivals: Dispatch["rivals"] }) {
+  const [ours, entries, even] = rivals.map((r) => duration(r.slowest));
+  return (
+    <p className="note slowest">
+      Slowest station {ours === "never" ? <strong>never cleared</strong> : <>cleared after <strong>{ours}</strong></>}
+      <br />
+      {ours === entries && ours === even ? "Simulated. No difference between the methods" : `Simulated. Entries ${entries}, even split ${even}`}
+    </p>
   );
 }
 

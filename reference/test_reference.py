@@ -223,3 +223,68 @@ def test_may12_by_hand(net):
             wait = max(0.0, wait + (sum(legs.values()) / 2 * hour[(1114 + t) // 60 % 24] - 4720) / 6)
         got = P.simulate(net, legs, c, 1114, minutes, [(0, 0)], train=(P.KJ(15, 16), 6, 472), count_waiting=True, train_waiting=True)
         assert got["left_at_end_total"] == pytest.approx(2 * wait, abs=0.2)
+
+
+# ---- the fair rule ----
+@pytest.fixture(scope="module")
+def result_fair():
+    return P.run(count_waiting=True, train_waiting=True, fair=True)
+
+
+def test_fair_plan_matches_expected_file(result_fair):
+    gold = json.load(open("expected_plan_fair.json", encoding="utf-8"))
+    assert json.loads(json.dumps(result_fair)) == gold
+
+
+def test_fair_rule_by_hand():
+    # One bus each first. Then a has 900 per bus, c 300, b 40, so a gets the next ones until fewer wait per bus than at c
+    need = {"a": 900.0, "b": 40.0, "c": 300.0}
+    assert D.split_fair(need, 3, 100) == {"a": 1, "b": 1, "c": 1}
+    assert D.split_fair(need, 5, 100) == {"a": 3, "b": 1, "c": 1}
+    assert D.split_fair(need, 7, 100) == {"a": 4, "b": 1, "c": 2}  # 900 / 4 is less than 300 / 1
+    assert D.split_ours(need, 7, 100) == {"a": 5, "b": 1, "c": 1}  # the old rule keeps feeding a
+    # Enough is enough, and the rest stays in reserve
+    assert D.split_fair(need, 50, 100) == {"a": 9, "b": 1, "c": 3}
+    # Too few for everyone: the busiest first. Nobody waiting: no bus
+    assert D.split_fair(need, 1, 100) == {"a": 1, "b": 0, "c": 0}
+    assert D.split_fair({"a": 0.0, "b": 5.0}, 3, 100) == {"a": 0, "b": 1}
+
+
+def test_fair_rule_carries_as_many_as_the_old_one_in_a_step():
+    import random
+
+    rnd = random.Random(7)
+    for _ in range(3000):
+        need = {s: rnd.choice([0, rnd.uniform(1, 60), rnd.uniform(1, 3000)]) for s in "abcdef"}
+        buses, cap = rnd.randrange(0, 70), rnd.uniform(30, 250)
+        fair, old = D.split_fair(need, buses, cap), D.split_ours(need, buses, cap)
+        assert D.left_behind(need, fair, cap) <= D.left_behind(need, old, cap) + 1e-6
+        assert sum(fair.values()) == sum(old.values())
+        for s in need:  # no bus where there is already enough
+            assert fair[s] <= max(1, -(-need[s] // cap)) and (need[s] > 0 or fair[s] == 0)
+
+
+def test_sharing_the_wait_never_costs_more_people_waiting(net):
+    # Every step of many settings, against the old rule. Also counts how often sharing helps the slowest station
+    od = {k: [(r["from"], r["to"], float(r["normal"])) for r in rows(f"od_incident_{k}.csv")] for k in "ABCD"}
+    kj, faster, slower, fell_back, checked = P.KJ, 0, 0, 0, 0
+    for k, start, train in (("A", 480, (kj(25, 28), 12, 472)), ("B", 620, None), ("C", 1114, (kj(15, 16), 6, 472)), ("D", 480, None)):
+        closed = net.closed(SCENARIOS[k][1])
+        legs = split(net, od[k], closed)[1]
+        for city in (0.2, 0.5, 0.8):
+            for cycle in (30.0, 70.0):
+                for n in (1, 4, 6, 9, 12, 18, 25, 36, 52):
+                    kw = dict(train=train, city_share=city, cycle_min=cycle, count_waiting=True, train_waiting=True)
+                    args = (net, legs, closed, start, 120, [(n, 0)])
+                    _, old, slow_old = P.simulate_with(D.split_ours, *args, **kw)
+                    _, new, slow_new = P.simulate_with(D.split_fair, *args, **kw)
+                    used = P.simulate(*args, fair=True, **kw)
+                    kept = new if used["wait_shared"] else old
+                    assert all(a <= b + 1 for a, b in zip(kept, old)), (k, city, cycle, n)
+                    checked += 1
+                    fell_back += not used["wait_shared"]
+                    a, b = (1e9 if x is None else x for x in (used["slowest_station_min"], slow_old))
+                    faster += a < b - 1
+                    slower += a > b + 1
+    assert slower == 0 and faster > checked / 4 and fell_back < checked / 5
+

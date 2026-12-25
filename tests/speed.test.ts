@@ -14,7 +14,7 @@ it("any segment can be worked out, in under 1 second", async () => {
     const closed = net.close([pair]);
     const { legs } = splitTrips(net, trips, closed, limit);
     const plan = makePlan(net, {
-      legs, closed, hourShare, startMin: 420, durationMin: 180, train: null, countWaiting: true, trainTakesWaiting: true,
+      legs, closed, hourShare, startMin: 420, durationMin: 180, train: null, countWaiting: true, trainTakesWaiting: true, shareWait: true,
       buses: [{ count: 12, arrivesAt: 0 }], ...assumedValues(assumptions, "B"),
     });
     slowest = Math.max(slowest, performance.now() - start);

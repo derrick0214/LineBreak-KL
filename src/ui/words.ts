@@ -7,6 +7,15 @@ export const people = (x: number): string => Math.round(x).toLocaleString("en-US
 export const percent = (x: number): string => `${Math.round(x * 100)}%`;
 /** 60 -> 1 hour, 95 -> 95 min */
 export const hours = (min: number): string => (min % 60 === 0 ? `${min / 60} hour${min === 60 ? "" : "s"}` : `${min} min`);
+/** How long until everyone is gone. 70 -> 1 h 10 min, 3310 -> 55 h. From half a day on, minutes would only pretend to be exact */
+export function duration(min: number): string {
+  if (min === Infinity) return "never";
+  const round = min < 720 ? Math.round(min / 10) * 10 : Math.round(min / 60) * 60;
+  const [h, m] = [Math.floor(round / 60), round % 60];
+  // Hard spaces, so a time is never split over two lines
+  return [h > 0 && `${h.toLocaleString("en-US")}\u00a0h`, m > 0 && `${m}\u00a0min`].filter(Boolean).join("\u00a0") || "0\u00a0min";
+}
+
 export const span = ({ min, max }: Range): string => (min === max ? `${min}` : `${min} to ${max}`);
 export const buses = (n: number): string => `${n} bus${n === 1 ? "" : "es"}`;
 export const sentence = (text: string): string => text[0]!.toUpperCase() + text.slice(1);

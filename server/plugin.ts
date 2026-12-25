@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import type { Kind } from "./prompts.ts";
-import { read, ReadError } from "./read.ts";
+import { ReadError, readForPage } from "./read.ts";
 
 const MOST_LETTERS = 6000;
 /** One spoken sentence is short. Long texts only burn the quota */
@@ -31,7 +31,7 @@ export function examResult(kind: Kind): boolean | null {
 type Reader = (kind: Kind, text: string) => Promise<{ reading: unknown }>;
 
 /** refuse: the live site uses it to stop at the daily limit. null means go ahead */
-export async function handle(req: IncomingMessage, res: ServerResponse, reader: Reader = read, refuse: () => string | null = () => null): Promise<boolean> {
+export async function handle(req: IncomingMessage, res: ServerResponse, reader: Reader = readForPage, refuse: () => string | null = () => null): Promise<boolean> {
   const send = (status: number, body: unknown) => {
     res.statusCode = status;
     res.setHeader("content-type", "application/json; charset=utf-8");

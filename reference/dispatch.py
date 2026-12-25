@@ -138,6 +138,35 @@ def split_ours(need: dict[int, float], buses: int, cap: float, floor: int = 1) -
     return out
 
 
+def split_fair(need: dict[int, float], buses: int, cap: float, floor: int = 1) -> dict[int, int]:
+    """The method in use: carries as many people as split_ours, but shares the wait.
+
+    Every station with demand gets its minimum first. Then each next bus goes where it can be filled best, and among
+    equals to the station with the most people per bus already sent. Stations with enough capacity get no more.
+    People per bus alone would be simpler, but it sometimes sends a bus for the last few people of a station
+    while another station could have filled it, and then more people wait in total.
+    """
+    out = {s: 0 for s in need}
+    left = buses
+    for _ in range(floor):
+        for s in sorted(need, key=lambda s: -need[s]):
+            if left and need[s] > 0:
+                out[s] += 1
+                left -= 1
+    for _ in range(left):
+        best, gain, crowd = None, 0.0, 0.0
+        for s in need:
+            rest = max(0.0, need[s] - out[s] * cap)
+            g, c = min(cap, rest), need[s] / max(out[s], 1)
+            # A hair of tolerance, so that rounding does not decide between equals
+            if g > gain or (g == gain and g > 0 and c > crowd * (1 + 1e-9)):
+                best, gain, crowd = s, g, c
+        if best is None:
+            break  # Enough. The remaining buses stay in reserve
+        out[best] += 1
+    return out
+
+
 def left_behind(need, alloc, cap) -> float:
     return sum(max(0.0, need[s] - alloc[s] * cap) for s in need)
 

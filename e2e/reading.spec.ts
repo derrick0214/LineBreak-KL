@@ -24,7 +24,7 @@ test("filling the form from one sentence: nothing changes until it is confirmed"
   const said = "Tinggal 12 bas je sekarang, 3 bas sampai dalam 20 minit, round trip about 50 minutes";
   const asked = await fakeAi(page, {
     now: 9, now_quote: "Tinggal 12 bas", arriving: [{ buses: 3, in_min: 20, quote: "3 bas sampai dalam 20 minit" }],
-    duration_min: null, duration_quote: null, round_trip_min: 50, round_trip_quote: "round trip takes 50 minutes", unsure: "\u6ca1\u8bf4\u51e0\u65f6\u4fee\u597d",
+    duration_min: null, duration_quote: null, round_trip_min: 50, round_trip_quote: "round trip takes 50 minutes", unsure: "Nobody said when it will be fixed.",
   });
   await open(page, "pick/KJ14-KJ15");
   const now = panel(page).getByRole("spinbutton", { name: "Buses now" });
@@ -36,7 +36,7 @@ test("filling the form from one sentence: nothing changes until it is confirmed"
   await expect(form(page).getByLabel("Buses now")).toHaveValue("9");
   await expect(form(page).getByText("“Tinggal 12 bas”")).toBeVisible();
   await expect(form(page).getByText("“round trip takes 50 minutes” is not in the original")).toBeVisible(); // A wrong quote must be flagged
-  await expect(form(page).getByText("The AI is not sure. Its note, in Chinese: \u6ca1\u8bf4\u51e0\u65f6\u4fee\u597d")).toBeVisible();
+  await expect(form(page).getByText("The AI is not sure: Nobody said when it will be fixed.")).toBeVisible();
   await expect(form(page).getByLabel("Repair time")).toHaveValue(""); // Unknown stays blank, it is not 0
   await expect(now).toHaveValue("11"); // Not confirmed yet, so still the example number
 
@@ -85,13 +85,15 @@ test("pasting a notice: check both turn-back stations, then cut the whole sectio
   expect(page.url()).toContain("#pick/KJ25-KJ28");
 });
 
-test("people without a notice can try an example, marked as not official", async ({ page }) => {
-  await fakeAi(page, { status: "info", status_quote: null, from_gombak: null, from_gombak_quote: null, from_putra: null, from_putra_quote: null, bus: null, bus_quote: null, unsure: null });
+test("the example shows a saved answer at once, says so, and asks no AI", async ({ page }) => {
+  await page.route("**/api/**", (r) => r.abort()); // Works offline and without a key too
   await open(page, "pick");
   await page.getByRole("button", { name: "Try an example" }).click();
-  await expect(page.getByLabel("Or paste an official notice")).toHaveValue(/Tren dari Gombak berpatah balik di stesen Lembah Subang/);
-  await expect(page.getByText("We wrote this example. It is not an official notice.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Let AI fill the form" })).toBeEnabled();
+  await expect(form(page).getByText("Saved answer. The AI read this on 25 December 2026. We wrote the example, it is not an official notice.")).toBeVisible();
+  await expect(form(page).getByLabel("Trains from Gombak turn back at")).toHaveValue("Lembah Subang");
+  await expect(form(page).getByLabel("Trains from Putra Heights turn back at")).toHaveValue("Subang Jaya");
+  await form(page).getByRole("button", { name: "Confirm and cut" }).click();
+  await expect(page.locator("header")).toContainText("Lembah Subang to Subang Jaya is cut");
 });
 
 test("if the notice only says trains are slow, there is no break to cut", async ({ page }) => {

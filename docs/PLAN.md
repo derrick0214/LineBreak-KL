@@ -63,13 +63,13 @@ Look at how they work, but **do not copy code**.
 3. People who need a shuttle are counted at the last station before the break on their usual path.
 4. Demand per hour = people per day × that hour's share.
 5. Take off what the shuttle trains carry first. Only the rest is for buses. A train with room left after the new arrivals takes people already waiting.
-6. Every station gets one bus first, then each next bus goes where it carries the most extra people. People already waiting count: no bus may be idle while someone waits.
+6. Every station gets one bus first, then each next bus goes where it carries the most extra people. If several stations could fill it, it goes to the one with the most people per bus already sent, so the wait is shared. A station with enough buses gets no more. People already waiting count: no bus may be idle while someone waits. If sharing would leave more people waiting in total than the old method at any moment, the old method is used.
 7. Every 10 minutes: backlog = max(0, backlog before + new arrivals − capacity in place).
 8. Range of missing buses: lowest = full both ways, highest = full one way only.
 
 Reference programs: `network.py` works out switching lines, `plan.py` the shuttle trains, dispatch, backlog and shortage. `dispatch.py` is an earlier single-line version, and `plan.py` only uses its dispatch function `split_ours`.
 
-Reference answers: `expected.json` for switching lines, `expected_plan_train.json` for dispatch, 10 cases in all. `expected_plan.json` and `expected_plan_backlog.json` are old methods kept only to compare.
+Reference answers: `expected.json` for switching lines, `expected_plan_fair.json` for dispatch, 10 cases in all. `expected_plan.json`, `expected_plan_backlog.json` and `expected_plan_train.json` are old methods kept only to compare.
 
 ## 8. The look
 

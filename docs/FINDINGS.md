@@ -56,6 +56,22 @@ The round trip matters a lot. With the same 18 buses our method leaves 455 peopl
 - That "by station entries" is what controllers do. Nobody has confirmed it.
 - "Our method is always the best". In 615 settings for 26 November it never lost at the moment with the most people waiting. But with only 1 to 4 buses and a shuttle train, it can leave more people at the end than "by station entries", up to 61 more, because it does not foresee which station the trains will help next.
 
+**The slowest station.** The same total can hide one station that waits hours longer. So among stations that could fill the next bus, it goes to the one with the most people per bus already sent. Hours from 10:20 until nobody waits at the slowest station on 8 December (70-minute round trip, both directions equal, counted on after 3 hours at the same pace with nobody new arriving). Worked out by the page itself, `simulate(..., fair=True)` in `plan.py` gives the same for our method:
+
+| Buses | Even split | By station entries | Our method |
+|---|---|---|---|
+| 6 (announced that day) | 55 | 55 | 55 |
+| 12 | 28 | 28 | 14 |
+| 18 | 18 | 14 | 8 |
+| 24 | 14 | 11 | 5 |
+| 36 | 9 | 8 | 3.5 |
+
+With 6 buses there is no difference, and the page says so. In 615 settings each for 26 November and 8 December ours was slower than another method twice, both on 26 November.
+
+People per bus alone, without first asking where the bus can be filled, was tried and dropped: it sometimes sends a bus for the last few people of a station, and then more people wait in total.
+
+**Known limit: buses change station every 10 minutes.** The simulation may move every bus at every step, but a round trip takes 45 to 70 minutes, so in reality it could not. Measured once with a separate script that is not in `reference/`, holding every bus until its round trip is over: with the numbers the page opens with, nothing changes for any of the four days. In 576 settings the peak was higher in 26 (at most 127 people) and the end in 23 (at most 221). With 36 buses on 8 December 911 people are left instead of 864. Emptying the last station can take up to 110 minutes longer. So real results would be slightly worse than shown, never better. The drive between two stations is not counted. This has not been changed.
+
 **The percentage on the panel** (such as "−26% vs entries") only compares the moment with the most people waiting. It is simulated and worked out from the current settings. It is hidden on a tie and shown with a + when ours is worse. The people left at the end must always be shown beside it. Say "with these settings", never "our method is 26% better".
 
 ## 5. How many are missing depends on trains and direction (simulated)
@@ -89,4 +105,5 @@ All 22 texts they had seen were right. Unseen official notices 1/2. Unseen media
 - The bus round trip on 8 December is not 30 minutes. After checking drive times it became 42 to 95 minutes. The old conclusion "18 buses leave only 42 people" is void.
 - Dispatch must look at people already waiting, not only at new arrivals. The old reference method called all buses back when nobody new arrived: on 26 November from 8:00, with 6 buses for 3 hours, 355 people were never picked up. Corrected, they are gone by about 9:40, and with the next correction by about 9:10. The old answers in `expected_plan.json` are kept only to compare, and the method of `expected_plan_backlog.json` was used at the time. In the standard cases for 8 December and 28 May there were never enough buses, so both methods give the same result.
 - 36 buses were not enough on 8 December. With 36 from 10:20, 864 people are still waiting after 3 hours and the number keeps rising. Only 52 leave nobody behind (70-minute round trip, both directions equal).
-- Shuttle trains with room left must also take people already waiting. The old method only let them take new arrivals: on 12 May from 18:34 without buses, 6,172 people were waiting at the peak and nobody ever picked them up. Corrected, 120 are left at 21:34 and all are gone by about 21:44. 26 November is affected too, 8 December and 28 May are not. The page and the talk use the method of `expected_plan_train.json`.
+- Shuttle trains with room left must also take people already waiting. The old method only let them take new arrivals: on 12 May from 18:34 without buses, 6,172 people were waiting at the peak and nobody ever picked them up. Corrected, 120 are left at 21:34 and all are gone by about 21:44. 26 November is affected too, 8 December and 28 May are not. That method is in `expected_plan_train.json`.
+- Buses must share the wait. The old method always served the longest queue first among equals: on 8 December with 18 buses the slowest station needed about 12 hours, now about 8, with the same total waiting. The page and the talk use the method of `expected_plan_fair.json`.

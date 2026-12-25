@@ -154,7 +154,7 @@ it("more buses gives the same numbers as changing the buses, and never more peop
     for (const extra of [0, 10, 20, 30]) {
       const more = day.withMore(day.defaults, extra);
       const { rivals } = day.dispatch({ ...day.defaults, buses: [{ count: day.defaults.buses[0]!.count + extra, arrivesAt: 0 }] });
-      expect(more).toEqual({ most: rivals[0]!.most, atEnd: rivals[0]!.atEnd });
+      expect(more).toEqual({ most: rivals[0]!.most, atEnd: rivals[0]!.atEnd, slowest: rivals[0]!.slowest });
       expect(more.atEnd).toBeLessThanOrEqual(last + 1e-6);
       last = more.atEnd;
     }

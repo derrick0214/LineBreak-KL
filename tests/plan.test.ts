@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignBuses, splitByWeight, stillWaiting } from "../src/engine/dispatch";
+import { assignBuses, assignFairly, splitByWeight, stillWaiting } from "../src/engine/dispatch";
 import { boardings } from "../src/engine/network";
 import { makePlan, type PlanInput } from "../src/engine/plan";
 import { assumedValues, type IncidentId, incidentTrain } from "../src/engine/scenarios";
@@ -24,16 +24,20 @@ interface Case {
     left_at_end_total: number;
     buses_needed: [number, number];
     short: [number, number];
+    slowest_station_min?: number | null;
+    wait_shared?: boolean;
   };
 }
 const answers = await readAnswer<Record<string, Case>>("expected_plan.json");
 const backlogAnswers = await readAnswer<Record<string, Case>>("expected_plan_backlog.json");
+const fairAnswers = await readAnswer<Record<string, Case>>("expected_plan_fair.json");
 const trainAnswers = await readAnswer<Record<string, Case>>("expected_plan_train.json");
 
 /** The switches used on screen. The old methods are kept only to compare */
-const NOW = { countWaiting: true, trainTakesWaiting: true };
-const BEFORE_TRAIN = { countWaiting: true, trainTakesWaiting: false };
-const OLDEST = { countWaiting: false, trainTakesWaiting: false };
+const NOW = { countWaiting: true, trainTakesWaiting: true, shareWait: true };
+const BEFORE_SHARING = { ...NOW, shareWait: false };
+const BEFORE_TRAIN = { countWaiting: true, trainTakesWaiting: false, shareWait: false };
+const OLDEST = { countWaiting: false, trainTakesWaiting: false, shareWait: false };
 const splits = Object.fromEntries(await Promise.all(IDS.map(async (id) => [id, await splitIncident(id)] as const)));
 
 function planFor(id: IncidentId, change: Partial<PlanInput> = {}) {
@@ -70,7 +74,8 @@ function expectClose(got: ReadonlyMap<string, number>, want: Numbers) {
 }
 
 describe.each([
-  { file: "expected_plan_train.json", cases: trainAnswers, switches: NOW },
+  { file: "expected_plan_fair.json", cases: fairAnswers, switches: NOW },
+  { file: "expected_plan_train.json", cases: trainAnswers, switches: BEFORE_SHARING },
   { file: "expected_plan_backlog.json", cases: backlogAnswers, switches: BEFORE_TRAIN },
   { file: "expected_plan.json", cases: answers, switches: OLDEST },
 ])("matches reference/$file", ({ cases, switches }) => {
@@ -86,6 +91,7 @@ describe.each([
     expect(Object.fromEntries(p.steps[0]!.buses)).toEqual(want.first_step_buses);
     expect([p.busesNeeded.min, p.busesNeeded.max]).toEqual(want.buses_needed);
     expect([p.busesShort.min, p.busesShort.max]).toEqual(want.short);
+    if (want.slowest_station_min !== undefined) expect(Math.abs(p.slowestStation - (want.slowest_station_min ?? Infinity))).toBeLessThanOrEqual(1);
   });
 });
 
@@ -182,6 +188,7 @@ describe("three ways to dispatch", () => {
       const left = (plan: Map<string, number>) => Math.round(sum([...need].map(([g, n]) => Math.max(0, n - plan.get(g)! * perBus))));
       expect(left(splitByWeight(new Map([...need.keys()].map((g) => [g, 1])), buses))).toBe(even);
       expect(left(splitByWeight(entries, buses))).toBe(byEntries);
+      expect(left(assignFairly(need, buses, perBus, 1))).toBe(ours);
       expect(left(assignBuses(need, buses, perBus, 1))).toBe(ours);
     },
   );
@@ -214,6 +221,42 @@ describe("the dispatch plan", () => {
     expect(() => planFor("B", { cityShare: 1.2 })).toThrow("cityShare");
     expect(() => planFor("B", { buses: [{ count: -1, arrivesAt: 0 }] })).toThrow("Bad number of buses");
     expect(() => planFor("B", { buses: [{ count: 3, arrivesAt: NaN }] })).toThrow("No arrival time");
+  });
+});
+
+describe("sharing the wait", () => {
+  const need = new Map([["a", 900], ["b", 40], ["c", 300]]);
+  const shared = (buses: number) => Object.fromEntries(assignFairly(need, buses, 100, 1));
+
+  it("matches the example worked out by hand", () => {
+    expect(shared(3)).toEqual({ a: 1, b: 1, c: 1 }); // one each first
+    expect(shared(5)).toEqual({ a: 3, b: 1, c: 1 });
+    expect(shared(7)).toEqual({ a: 4, b: 1, c: 2 }); // 900 / 4 is less than 300 / 1
+    expect(Object.fromEntries(assignBuses(need, 7, 100, 1))).toEqual({ a: 5, b: 1, c: 1 }); // the old rule keeps feeding a
+    expect(shared(50)).toEqual({ a: 9, b: 1, c: 3 }); // enough is enough
+    expect(shared(1)).toEqual({ a: 1, b: 0, c: 0 });
+  });
+
+  it("never leaves more people waiting than the old method, in any step, and the slowest station is never slower", () => {
+    let faster = 0;
+    let checked = 0;
+    for (const id of IDS) {
+      const train = id === "A" || id === "C" ? incidentTrain(incident(id), 472) : null;
+      for (const cityShare of [0.2, 0.5, 0.8]) {
+        for (const busCycleMin of [30, 45, 70]) {
+          for (const count of [1, 2, 4, 6, 8, 10, 12, 15, 18, 22, 26, 30, 36, 42, 52, 60]) {
+            const change = { startMin: 480, durationMin: 120, cityShare, busCycleMin, train, buses: [{ count, arrivesAt: 0 }] };
+            const [now, old] = [planFor(id, change), planFor(id, { ...change, shareWait: false })];
+            const where = `${id} ${cityShare} ${busCycleMin} ${count}`;
+            now.steps.forEach((s, i) => expect(sum(s.backlog.values()), where).toBeLessThanOrEqual(sum(old.steps[i]!.backlog.values()) + 1));
+            expect(now.slowestStation, where).toBeLessThanOrEqual(old.slowestStation + 1);
+            if (now.slowestStation < old.slowestStation - 1) faster++;
+            checked++;
+          }
+        }
+      }
+    }
+    expect(faster).toBeGreaterThan(checked / 4);
   });
 });
 

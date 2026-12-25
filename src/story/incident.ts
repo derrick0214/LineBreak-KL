@@ -39,6 +39,8 @@ export interface Rival {
   most: number;
   /** People still waiting when time is up */
   atEnd: number;
+  /** Minutes from the start until nobody waits at the slowest station */
+  slowest: number;
 }
 
 export interface Dispatch {
@@ -150,7 +152,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
       legs: split.legs, closed, hourShare, startMin: story.startMin, durationMin, buses,
       train: shuttle?.crosses && s.trainEveryMin !== null ? { gates: shuttle.gates, everyMin: s.trainEveryMin, capacity: s.trainCapacity } : null,
       busSeats: s.busSeats, busCycleMin: s.busCycleMin, cityShare: s.cityShare,
-      stepMin: assumptions.step_min.value, minBusPerStation: assumptions.min_bus_per_station.value, countWaiting: true, trainTakesWaiting: true,
+      stepMin: assumptions.step_min.value, minBusPerStation: assumptions.min_bus_per_station.value, countWaiting: true, trainTakesWaiting: true, shareWait: true,
       ...(assign && { assign }),
     });
 
@@ -165,7 +167,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
 
   const entries = new Map(gates.map((g) => [g, trips.reduce((n, t) => n + (t.from === g ? t.count : 0), 0)]));
   const same = new Map(gates.map((g) => [g, 1]));
-  const left = (p: Plan) => ({ most: Math.max(0, ...p.steps.map((x) => [...x.backlog.values()].reduce((a, b) => a + b, 0))), atEnd: p.backlogAtEnd });
+  const left = (p: Plan) => ({ most: Math.max(0, ...p.steps.map((x) => [...x.backlog.values()].reduce((a, b) => a + b, 0))), atEnd: p.backlogAtEnd, slowest: p.slowestStation });
   const withMore = (s: Settings, extra: number) => {
     const [first, ...later] = s.buses;
     return left(planWith(s, s.durationMin, [{ ...first!, count: first!.count + extra }, ...later]));

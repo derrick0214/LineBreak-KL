@@ -37,12 +37,13 @@ test("一句话填表：确认前面板不变，确认后才重算", async ({ pa
   await expect(form(page).getByText("原话里找不到“来回要 50 分钟”")).toBeVisible(); // 引错了要警告
   await expect(form(page).getByText("AI 拿不准：没说几时修好")).toBeVisible();
   await expect(form(page).getByLabel("还要修多久")).toHaveValue(""); // 不知道就空着，不是 0
-  await expect(now).toHaveValue("0"); // 还没确认
+  await expect(now).toHaveValue("11"); // 还没确认，还是示范的数字
 
   await form(page).getByLabel("现在几辆").fill("8"); // 人改掉
   await form(page).getByRole("button", { name: "确认，放进面板" }).click();
   await expect(now).toHaveValue("8");
   await expect(panel(page).getByRole("spinbutton", { name: "晚到第 1 批几辆" })).toHaveValue("3");
+  await panel(page).getByRole("tab", { name: "假设与真实数据" }).click();
   await expect(panel(page).getByLabel("巴士来回一趟")).toHaveValue("50");
   expect(asked).toEqual([{ kind: "speech", text: said }]);
 });
@@ -77,7 +78,7 @@ test("贴公告：核对两个折返站，确认后点断一整段", async ({ pa
   await expect(yes).toBeDisabled(); // 另一边没写，不猜
   await form(page).getByLabel("Putra Heights 来的折返").selectOption("Subang Jaya");
   await yes.click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Lembah Subang 至 Subang Jaya断了");
+  await expect(page.locator("header")).toContainText("Lembah Subang 至 Subang Jaya断了");
   expect(page.url()).toContain("#pick/KJ25-KJ28");
 });
 

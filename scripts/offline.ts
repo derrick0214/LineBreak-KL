@@ -6,7 +6,7 @@
  *
  * 底图来自 OpenFreeMap / OpenStreetMap（ODbL），只存这几场重播看得到的格子。
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 import { build, createServer } from "vite";
@@ -17,38 +17,46 @@ const FILE = `${OUT}/KL断线.html`;
 
 /** 把每一场从头走一遍，记下用到哪些格子 */
 async function saveTiles() {
+  rmSync(TILES, { recursive: true, force: true });
   mkdirSync(TILES, { recursive: true });
   const server = await createServer({ server: { port: 5199, strictPort: true }, logLevel: "error" });
   await server.listen();
   const browser = await chromium.launch({ channel: "msedge" });
-  const saved = new Set<string>();
+  /** 格子的名字 -> 网址 */
+  const wanted = new Map<string, string>();
   const visit = async (slug: string, width: number, height: number) => {
     const page = await browser.newPage({ viewport: { width, height } });
-    const saving: Promise<void>[] = [];
-    page.on("response", (r) => {
+    page.on("request", (r) => {
       const at = /\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(new URL(r.url()).pathname);
-      const name = at?.slice(1).join("-");
-      if (!name || !r.ok() || saved.has(name)) return;
-      saved.add(name);
-      saving.push(r.body().then((b) => writeFileSync(`${TILES}/${name}.gz`, gzipSync(b, { level: 9 }))));
+      if (at) wanted.set(at.slice(1).join("-"), r.url());
     });
     await page.goto(`http://localhost:5199/#${slug}`);
     await page.waitForSelector("[data-ready]");
     const slider = page.getByRole("slider", { name: "时间轴" });
     const end = (await slider.count()) ? Number(await slider.getAttribute("max")) : 0;
-    if (slug !== "talk" && end) await page.getByRole("button", { name: "暂停" }).click();
+    await page.waitForTimeout(3000); // 等俯冲完，路上经过的底图也存下来
     for (let t = 0; t <= end; t += t > 10 && t < 16 ? 0.5 : 2) {
       if (end) await slider.fill(String(t));
       await page.waitForFunction(() => document.querySelector<HTMLElement>(".map")?.dataset.settled === "true", null, { timeout: 15_000 });
     }
-    await Promise.all(saving);
     await page.close();
   };
   const slugs = ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick", "talk"];
   for (const [w, h] of [[1920, 1080], [1366, 768], [2560, 1440], [390, 844]] as const) await Promise.all(slugs.map((s) => visit(s, w, h)));
   await browser.close();
   await server.close();
-  console.log(`存了 ${saved.size} 格底图`);
+  // 走完再下载：镜头动得快时，浏览器可能来不及留住内容
+  const list = [...wanted];
+  await Promise.all(
+    Array.from({ length: 8 }, async () => {
+      for (let next = list.pop(); next; next = list.pop()) {
+        const response = await fetch(next[1]);
+        if (!response.ok) throw new Error(`底图 ${next[0]} 下载不到：${response.status}`);
+        writeFileSync(`${TILES}/${next[0]}.gz`, gzipSync(Buffer.from(await response.arrayBuffer()), { level: 9 }));
+      }
+    }),
+  );
+  console.log(`存了 ${wanted.size} 格底图`);
 }
 
 /** 打包成一个可以直接放进 <script> 的档 */
@@ -96,5 +104,6 @@ async function pack() {
   console.log(`做好了：${FILE}，${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB，底图 ${Object.keys(tiles).length} 格`);
 }
 
+rmSync(FILE, { force: true }); // 做失败时不要留下旧的，免得拿去录像
 if (process.argv[2] === "tiles" || !existsSync(TILES)) await saveTiles();
 await pack();

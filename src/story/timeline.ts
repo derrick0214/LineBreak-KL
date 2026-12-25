@@ -49,6 +49,12 @@ export function chaptersOf(list: readonly { kind: ChapterKind; title: string }[]
 
 export const durationOf = (chapters: readonly Chapter[]): number => chapters.at(-1)!.end;
 
+/** 打开时停在哪一秒：人最多、最看得懂的那一刻 */
+export function openingOf(chapters: readonly Chapter[]): number {
+  const down = chapters.find((c) => c.kind === "setdown");
+  return down ? down.end - 0.1 : durationOf(chapters);
+}
+
 export interface Frame {
   t: number;
   /** 第几章 */
@@ -76,13 +82,15 @@ export interface Frame {
   dispatch: number;
   /** 派巴士的时钟：开始后几分钟 */
   busMinute: number;
+  /** 停住时，列车和光点另外又走了几分钟。柱子和时钟不受影响。 */
+  idle: number;
   /** 公告的时钟：从午夜算起几分钟。不在公告那一章就是 null。 */
   noticeMinute: number | null;
 }
 
 export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const between = (t: number, from: number, to: number): number => clamp01((t - from) / (to - from));
-const ease = (x: number): number => x * x * x * (x * (6 * x - 15) + 10);
+export const ease = (x: number): number => x * x * x * (x * (6 * x - 15) + 10);
 
 /** durationMin：调度员预计要修多久 */
 export function frameAt(second: number, chapters: readonly Chapter[], notices: readonly Notice[], durationMin: number): Frame {
@@ -122,6 +130,7 @@ export function frameAt(second: number, chapters: readonly Chapter[], notices: r
     reroute: reroute ? between(t, reroute.start, reroute.start + 2) * (1 - (buses ? between(t, reroute.end - 1, reroute.end) : 0)) : 0,
     dispatch: buses ? between(t, busesAt + 1, busStart) : 0,
     busMinute: buses ? between(t, busStart, busEnd) * durationMin : 0,
+    idle: 0,
     noticeMinute: bulletin && t >= bulletin.start && t < bulletin.end ? noticeClock(t - bulletin.start, notices) : null,
   };
 }

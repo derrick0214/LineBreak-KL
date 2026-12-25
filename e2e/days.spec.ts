@@ -9,7 +9,6 @@ async function open(page: Page, slug: string, offline = false) {
   page.on("pageerror", (e) => crashes.push(e.message));
   await page.goto(`/#${slug}`);
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
-  await page.getByRole("button", { name: "暂停" }).click();
   return crashes;
 }
 
@@ -46,7 +45,7 @@ test("5 月 12 日：巴士数量找不到，就说不知道", async ({ page }) 
   const crashes = await open(page, "2026-05-12");
   await goTo(page, "44.5");
   await expect(heading(page)).toHaveText("19:34，整车人被放下来");
-  await expect(page.getByText("这一天没有 Shah Alam 线的资料")).toBeVisible();
+  await expect(page.getByText("灰线是 Shah Alam 线，这一天没有资料")).toBeVisible();
   await goTo(page, "60");
   await expect(page.getByText("当天有没有巴士，公告里找不到")).toBeVisible();
   await expect(page.getByText("当天有几辆：不知道")).toBeVisible();
@@ -66,16 +65,24 @@ test("5 月 28 日：分叉的断口、转线和假期提醒", async ({ page }) 
   expect(crashes).toEqual([]);
 });
 
-test("换一场就从头播，改过的数字还在", async ({ page }) => {
+test("正在播放时换一场，也会停在那一场的高峰", async ({ page }) => {
+  await open(page, "2026-05-28");
+  await page.getByRole("button", { name: "播放" }).click();
+  await page.getByRole("navigation").getByRole("button", { name: "5 月 12 日" }).click();
+  await expect(heading(page)).toHaveText("19:34，整车人被放下来");
+  await expect(page.getByRole("button", { name: "播放" })).toBeVisible();
+});
+
+test("换一场就停在那一场的高峰，改过的数字还在", async ({ page }) => {
   await open(page, "2026-12-08");
   await goTo(page, "60");
   const count = page.getByRole("spinbutton", { name: "现在几辆" });
   await count.fill("36");
   await page.getByRole("navigation", { name: "选哪一场断线" }).getByRole("button", { name: "11 月 26 日" }).click();
-  await expect(heading(page)).toHaveText("平常的星期四");
+  await expect(heading(page)).toHaveText("9:00，整车人被放下来");
   expect(page.url()).toContain("#2026-11-26");
   await page.getByRole("navigation").getByRole("button", { name: "12 月 8 日" }).click();
-  await expect(heading(page)).toHaveText("平常的星期二");
+  await expect(heading(page)).toHaveText(/^13:20，还有 [\d,]+ 人在等$/);
   await goTo(page, "60");
   await expect(count).toHaveValue("36");
 });

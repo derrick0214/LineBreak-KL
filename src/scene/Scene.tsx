@@ -1,4 +1,3 @@
-import { WebMercatorViewport } from "@deck.gl/core";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import { Map as MapView, setWorkerUrl } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
@@ -8,14 +7,24 @@ import type { Day } from "../story/incident";
 import type { Pillar } from "../story/moment";
 import type { Frame } from "../story/timeline";
 import { basemap } from "./basemap";
-import { type Camera, cameraAt } from "./camera";
+import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { buildScene, type Live, type PillarText } from "./layers";
+import { type LineName, lineNames } from "./names";
 import { openPack, PACKED } from "./pack";
 import { nearestTrack, segmentsOf } from "./pick";
+import { type Stage, stageOf } from "./stage";
 
 if (PACKED) openPack();
 else setWorkerUrl(workerUrl);
+
+/** 开场时慢慢转，画面才不会死：每秒几度 */
+const DRIFT = 0.7;
+/** 还没点断时没有柱子 */
+const NO_STAGE: Stage = { points: [], metresPerPerson: 1, scale: 1 };
+
+/** 看整个 KL 时没有柱子和大数字，所以可以画得更满 */
+const wideSafe = (s: Safe): Safe => ({ ...s, top: Math.min(s.top, 100), bottom: s.bottom * 0.62 });
 
 /** 底图太慢时，几毫秒后照样开始 */
 const PATIENCE = 4000;
@@ -26,26 +35,39 @@ interface Props {
   day: Day;
   live: Live;
   frame: Frame;
-  /** 右边的面板开着，画面要让开几成：0 至 1 */
+  /** 文字和面板占掉哪里。open：右边有没有东西 */
+  safe: (size: Size, open: 0 | 1) => Safe;
+  /** 右边的东西开到几成：0 至 1 */
   room: number;
   /** 点选轨道时才有 */
   picking: { name: string | null; onPoint: (track: string | null) => void; onPick: (track: string) => void } | null;
   onReady: () => void;
 }
 
-export function Scene({ net, routes, day, live, frame, room, picking, onReady }: Props) {
+export function Scene({ net, routes, day, live, frame, safe, room, picking, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [view, setView] = useState<{ map: MapView; overlay: MapboxOverlay }>();
-  const draw = useMemo(() => buildScene(net, routes, day), [net, routes, day]);
+  const stage = useMemo(() => (day.closed.size ? stageOf(net, routes, day) : NO_STAGE), [net, routes, day]);
+  const draw = useMemo(() => buildScene(net, routes, day, stage), [net, routes, day, stage]);
   const picture = useMemo(() => draw(frame, live), [draw, frame, live]);
 
   // 点选时镜头由用户拖动；点断后从那里飞过去
   const [dragged, setDragged] = useState<Camera>();
   const left = useRef<Camera>(undefined);
-  const planned = picking
-    ? cameraAt(day.story, { t: 0, fly: 1, room, back: 0, ...size })
-    : cameraAt(day.story, { t: frame.t, fly: frame.fly, room, back: 0.9 * frame.reroute, ...size, from: day.id === "X" ? left.current : undefined });
+  const shots = useMemo(() => {
+    const all = [...net.stations.values()].map((p): [number, number, number] => [p.lon, p.lat, 0]);
+    const low = { pitch: LOW_PITCH, bearing: day.story.bearing };
+    return ([0, 1] as const).map((open) => ({
+      city: fitCamera(all, CITY_LOOK, size, wideSafe(safe(size, open))),
+      close: stage.points.length ? fitCamera(stage.points, low, size, safe(size, open)) : null,
+    }));
+  }, [net, day, stage, size, safe]);
+  const at = (which: "city" | "close") => between(shots[0]![which] ?? shots[0]!.city, shots[1]![which] ?? shots[1]!.city, room);
+  const city = at("city");
+  const wide = { ...city, bearing: city.bearing + Math.min(frame.t, 15) * DRIFT };
+  const close = at("close");
+  const planned = picking ? city : between((day.id === "X" && left.current) || wide, { ...close, zoom: close.zoom - 0.9 * frame.reroute }, frame.fly);
   const camera = (picking && dragged) || planned;
   const firstCamera = useRef(camera);
 
@@ -105,7 +127,7 @@ export function Scene({ net, routes, day, live, frame, room, picking, onReady }:
     const trackAt = ({ x, y }: { x: number; y: number }) => {
       const { lng, lat } = map.getCenter();
       const { clientWidth: width, clientHeight: height } = map.getContainer();
-      const now = new WebMercatorViewport({ width, height, longitude: lng, latitude: lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+      const now = viewportOf({ center: [lng, lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() }, { width, height });
       return nearestTrack(segments, (at) => now.project(at), x, y);
     };
     const cursor = map.getCanvas().style;
@@ -137,8 +159,7 @@ export function Scene({ net, routes, day, live, frame, room, picking, onReady }:
     view.overlay.setProps({ layers: picture.layers });
   });
 
-  const [longitude, latitude] = camera.center;
-  const screen = new WebMercatorViewport({ ...size, ...camera, longitude, latitude });
+  const screen = viewportOf(camera, size);
   const spot = new Map(
     picture.anchors.map(({ key, at, metres }) => {
       const [x, top] = screen.project([...at, metres]);
@@ -146,15 +167,55 @@ export function Scene({ net, routes, day, live, frame, room, picking, onReady }:
       return [key, { x: x!, top: top!, base: base! }];
     }),
   );
+  const settled = room > 0.5 ? 1 : 0;
   const small = size.width < 700 ? 0.55 : size.width < 1500 || size.height < 850 ? 0.75 : 1;
-  const nudge = spreadLabels(live.peak.pillars, spot, 225 * small);
+  const nudge = spreadLabels(live.peak.pillars, spot, 225 * small, 112 * small);
+  // 大数字不能跑出画面
+  const half = (size.width < 700 ? 84 : 112 * small) + 6;
+  const farRight = size.width - (safe(size, settled).right - safe(size, 0).right) - half;
+  for (const p of live.peak.pillars) {
+    if (!p.turnback) continue;
+    const x = spot.get(p.gate)!.x + (nudge.get(p.gate) ?? 0);
+    if (frame.fly === 1) nudge.set(p.gate, (nudge.get(p.gate) ?? 0) + Math.max(half, Math.min(farRight, x)) - x);
+  }
   const put = (key: string) => ({ transform: `translate(${spot.get(key)!.x + (nudge.get(key) ?? 0)}px, ${spot.get(key)!.top}px)` });
   const hidden = crowdedLabels(live.peak.pillars, spot, small);
+
+  // 路线的名字只算一次，用镜头停下来的位置，才不会一直跳
+  const names = useMemo((): LineName[] => {
+    const view = shots[settled]!;
+    const look = view.close ?? view.city;
+    const flat = viewportOf(look, size);
+    const busy = stage.points.map(([lng, lat, metres]) => {
+      const [x, y] = flat.project([lng, lat, metres]) as [number, number];
+      const [, ground] = flat.project([lng, lat, 0]) as [number, number];
+      return metres > 0 ? [x - 115 * small, y - 130 * small, x + 115 * small, ground + 44] : [x - 24, y - 16, x + 24, y + 40 * small];
+    });
+    const middle = flat.project(look.center) as [number, number];
+    // 断口的字也要避开
+    const label = picture.anchors.find((a) => a.key === "break");
+    if (label) {
+      const [x, y] = flat.project(label.at) as [number, number];
+      busy.push([x - 130, y, x + 130, y + 115 * small]);
+    }
+    return lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, safe(size, settled), busy, middle);
+    // 断口的位置每场固定，不用跟着每一格重算
+  }, [shots, settled, size, stage, day, routes, safe, small]);
+  const middleX = spot.get("break")?.x ?? size.width / 2;
+
   return (
     <div className="scene">
       <div ref={box} className="map" />
+      {names.map(({ line, name, color, at }) => {
+        const [x, y] = screen.project(at);
+        return (
+          <div key={line} className="anchor" style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? 1 : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
+            <p className="line-name"><i style={{ background: color }} />{name}</p>
+          </div>
+        );
+      })}
       {!day.mainStop.has("KJ15") && (
-        <div className="anchor" style={{ ...put("city"), opacity: spot.get("city")!.x > size.width - (room > 0 ? 500 : 90) ? 0 : 1 }}>
+        <div className="anchor" style={{ ...put("city"), opacity: spot.get("city")!.x > size.width - safe(size, settled).right + 40 || spot.get("city")!.top < 80 || nearLabel(spot.get("city")!, live.peak.pillars, spot, small) ? 0 : 1 }}>
           <p className="city-label">KL Sentral</p>
         </div>
       )}
@@ -173,6 +234,17 @@ export function Scene({ net, routes, day, live, frame, room, picking, onReady }:
           </div>
         );
       })}
+      {day.turnbacks.filter((g) => spot.has(`${g} base`)).map((g) => {
+        const { x, top } = spot.get(`${g} base`)!;
+        return (
+          <div key={`${g} turn`} className="anchor" style={{ transform: `translate(${x}px, ${top}px)`, opacity: Math.max(frame.trains, frame.dispatch) * (1 - frame.reroute) }}>
+            <p className={x < middleX ? "turn-mark left" : "turn-mark"}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V9a5 5 0 0 1 10 0v7m-4-3 4 4 4-4" /></svg>
+              <span>列车折返</span>
+            </p>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -184,8 +256,16 @@ interface Box {
   bottom: number;
 }
 
+/** 会不会撞到柱子顶的大数字 */
+function nearLabel({ x, top }: { x: number; top: number }, pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number }>, scale: number): boolean {
+  return pillars.some((p) => {
+    const at = spot.get(p.gate)!;
+    return p.turnback && x + 110 > at.x - 115 * scale && x < at.x + 115 * scale && top + 26 > at.top - 140 * scale && top < at.top + 10;
+  });
+}
+
 /** 两个折返站靠得太近时，把大数字往两边推开几格 */
-function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number }>, gap: number): Map<string, number> {
+function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number }>, gap: number, half: number): Map<string, number> {
   const big = pillars.filter((p) => p.turnback).map((p) => ({ gate: p.gate, ...spot.get(p.gate)! })).sort((a, b) => a.x - b.x);
   const out = new Map<string, number>();
   for (let i = 0; i + 1 < big.length; i++) {
@@ -194,6 +274,16 @@ function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x:
     if (short <= 0 || Math.abs(a.top - b.top) > gap / 2) continue;
     out.set(a.gate, (out.get(a.gate) ?? 0) - short / 2);
     out.set(b.gate, (out.get(b.gate) ?? 0) + short / 2);
+  }
+  // 也不要压在别的柱子上
+  for (const p of big) {
+    for (const q of pillars) {
+      if (q.gate === p.gate) continue;
+      const other = spot.get(q.gate)!;
+      const at = p.x + (out.get(p.gate) ?? 0);
+      const overlap = half + 24 - Math.abs(at - other.x);
+      if (overlap > 0 && overlap < half && other.top < p.top && other.base > p.top - gap / 2) out.set(p.gate, (out.get(p.gate) ?? 0) + Math.sign(at - other.x) * overlap);
+    }
   }
   return out;
 }
@@ -204,11 +294,11 @@ function crowdedLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x
     left: x + left * scale, right: x + right * scale, top: y - up * scale, bottom: y + down * scale,
   });
   const mid = spot.get("break");
-  const taken = mid ? [box(mid.x, mid.top, -70, 70, 0, 100)] : [];
+  const taken = mid ? [box(mid.x, mid.top, -135, 135, 0, 110)] : [];
   for (const p of pillars) {
     const { x, top, base } = spot.get(p.gate)!;
     taken.push({ left: x - 24 * scale, right: x + 24 * scale, top, bottom: base });
-    if (p.turnback) taken.push(box(x, top, -95, 95, 135, 0));
+    if (p.turnback) taken.push(box(x, top, -95, 95, 135, 0), box(x, base, -130, 130, -8, 38));
   }
   const hidden = new Set<string>();
   for (const p of pillars.filter((q) => !q.turnback).sort((a, b) => b.people - a.people)) {

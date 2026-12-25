@@ -1,13 +1,13 @@
 :root {
-  --night: #122033;
+  --night: #0e1928;
   --text: #edf1f5;
-  --quiet: #a3b4c7;
+  --quiet: #a9b9cb;
   --waiting: #ffbe5c;
   --carried: #96b2cb;
   --riding: #ecd6b2;
   --break: #ff3b30;
-  --bus: #7ae0be;
-  --rerouted: #c6f06c;
+  --bus: #74ebb0;
+  --rerouted: #5cc4ff;
   color-scheme: dark;
   font-family: "Overpass Variable", "Noto Sans SC Variable", "Microsoft YaHei UI", sans-serif;
   color: var(--text);
@@ -25,11 +25,11 @@ body { overflow: hidden; }
 .failed { padding: 48px; font-size: 20px; }
 
 /* 文字、时间轴、说明，从下往上叠在左下角 */
-.words { position: absolute; left: 48px; right: 48px; bottom: 24px; display: grid; gap: 18px; pointer-events: none; }
+.words { position: absolute; left: 48px; right: 48px; bottom: 20px; display: grid; gap: 14px; pointer-events: none; }
 header { text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); }
-h1 { font-size: 52px; font-weight: 650; line-height: 1.2; }
+h1 { font-size: 52px; font-weight: 700; line-height: 1.15; }
 h1 time { font-variant-numeric: tabular-nums; }
-header > p { min-height: 3.2em; margin-top: 12px; font-size: 22px; line-height: 1.6; }
+header > p { min-height: 3em; margin-top: 8px; font-size: 21px; line-height: 1.5; }
 
 .anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
 /* 中间两站的字放在人柱右边，不跟折返站抢 */
@@ -37,7 +37,7 @@ header > p { min-height: 3.2em; margin-top: 12px; font-size: 22px; line-height: 
 .pillar-label strong { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .pillar-label .station { font-size: 15px; color: var(--quiet); }
 .pillar-label small { margin-left: 0.15em; font-size: 0.6em; font-weight: 500; }
-.pillar-label.turnback { left: 0; top: auto; bottom: 32px; transform: translateX(-50%); justify-items: center; }
+.pillar-label.turnback { left: 0; top: auto; bottom: 18px; transform: translateX(-50%); justify-items: center; }
 .turnback strong { font-size: 68px; font-weight: 700; line-height: 1; }
 .turnback small { font-size: 0.4em; }
 .turnback .station { font-size: 22px; color: var(--text); }
@@ -47,8 +47,23 @@ header > p { min-height: 3.2em; margin-top: 12px; font-size: 22px; line-height: 
 .break-label { position: absolute; top: 30px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 26px; font-weight: 650; color: var(--break); }
 .break-label span { display: block; margin-top: 2px; font-size: 16px; font-weight: 450; color: var(--text); }
 
-footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
-.legend { display: flex; gap: 28px; padding: 0; margin-bottom: 8px; list-style: none; font-size: 16px; color: var(--text); }
+/* 从下往上的深色，文字才不会跟轨道糊在一起 */
+.map::after { content: ""; position: absolute; z-index: 5; inset: auto 0 0; height: 400px; pointer-events: none; background: linear-gradient(to top, var(--night) 30%, rgb(14 25 40 / 0.9) 62%, rgb(14 25 40 / 0)); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.credit { font-size: 12px; color: var(--quiet); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.legend .missing { color: var(--quiet); }
+.bar { display: inline-block; width: 7px; height: 17px; margin-right: 9px; border-radius: 2px; vertical-align: -3px; }
+.bar.waiting { background: var(--waiting); }
+
+.about { position: relative; flex: none; pointer-events: auto; }
+.about button { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border: 0; border-radius: 6px; background: rgb(43 68 99 / 0.55); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.about button:hover { background: #2b4463; }
+.about svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.about-card { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(440px, calc(100vw - 40px)); max-height: 60vh; padding: 20px 22px; overflow-y: auto; border-radius: 8px; background: #16273d; font-size: 14px; line-height: 1.6; box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
+.about-card h3 { margin-bottom: 4px; font-size: 16px; font-weight: 650; }
+.about-card p { margin-bottom: 10px; color: #c6d2de; }
+.about-card button { margin-top: 2px; }
 .dot { display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; }
 .riding { background: var(--riding); }
 .carried { background: var(--carried); }
@@ -69,16 +84,22 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 .chapters button { flex-basis: 0; min-width: 0; padding: 2px 0 4px; text-align: left; white-space: nowrap; font-size: 15px; color: var(--quiet); }
 .chapters button:hover, .chapters button[aria-current] { color: var(--text); }
 
+.line-name { position: absolute; left: 8px; bottom: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--quiet); }
+.line-name i { width: 14px; height: 4px; border-radius: 2px; }
+/* 列车在这里掉头。左边的站放左边，右边的站放右边，不挡住断口的字。 */
+.turn-mark { position: absolute; left: 18px; top: 10px; display: flex; align-items: center; gap: 5px; white-space: nowrap; font-size: 17px; font-weight: 600; }
+.turn-mark.left { left: auto; right: 18px; }
+.turn-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
 .rerouted { background: var(--rerouted); }
 .dot.bus { background: var(--bus); border-radius: 2px; }
 .pillar-label .still { color: var(--waiting); }
 .turnback .still { font-size: 52px; }
 .pillar-label .nobody { color: var(--quiet); }
-.break-label.lower { top: 66px; }
 .turnback .still small { font-size: 0.42em; }
 
 /* 派车面板：一整条，靠右，不分卡片 */
-.panel { position: absolute; top: 0; right: 0; bottom: 0; width: 400px; padding: 24px 28px 20px; overflow-y: auto; background: rgb(13 24 39 / 0.93); font-size: 15px; line-height: 1.5; scrollbar-color: #47607d transparent; }
+.panel { position: absolute; top: 0; right: 0; bottom: 0; width: 400px; padding: 24px 28px 20px; overflow-y: auto; background: rgb(12 21 34 / 0.94); font-size: 15px; line-height: 1.5; scrollbar-color: #47607d transparent; }
 .with-panel .words { right: 448px; }
 .answer { position: relative; }
 .panel h2 { padding-right: 52px; font-size: 30px; font-weight: 700; line-height: 1.25; }
@@ -89,7 +110,25 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 .panel .close { position: absolute; right: -8px; top: 4px; padding: 6px 8px; color: var(--quiet); }
 .panel .text { padding: 4px 0; color: var(--bus); }
 .panel .close:hover, .panel .text:hover { color: var(--text); }
+.with-train { color: #c3d3e2 !important; font-weight: 600; }
 .note { font-size: 13px; color: var(--quiet); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 8px; background: #14253a; }
+.panel .tabs button { padding: 7px 4px; border-radius: 5px; color: var(--quiet); }
+.panel .tabs button:hover { color: var(--text); }
+.panel .tabs button[aria-selected="true"] { background: #2b4463; color: var(--text); font-weight: 600; }
+
+/* 三种派法：长短就是人数 */
+.rivals { display: grid; gap: 9px; margin: 6px 0; padding: 0; list-style: none; }
+.rivals li { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 10px; }
+.rivals strong, .rivals small { text-align: right; }
+.rivals strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+.rivals i { display: block; height: 9px; border-radius: 3px; background: #5b7490; align-self: center; }
+.rivals small { font-size: 13px; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.rivals .ours span { font-weight: 650; }
+.rivals .ours i { background: var(--bus); }
+.assumed { margin-top: 12px; }
+.panel .assumed .text { margin-left: 6px; font-size: 13px; }
+.panel .cut.wide { width: 100%; margin-top: 14px; }
 
 .batch { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; white-space: nowrap; }
 .batch .text { margin-left: auto; }
@@ -152,7 +191,8 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 .data-warning { max-width: 34em; margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--waiting); font-size: 17px; line-height: 1.5; }
 
 /* 选哪一场 */
-.days { position: absolute; left: 34px; top: 24px; display: flex; gap: 2px; }
+.days { position: absolute; left: 34px; top: 24px; display: flex; align-items: center; gap: 2px; }
+.simulated { margin-left: 14px; padding: 5px 12px; border: 1px solid #47607d; border-radius: 6px; background: rgb(14 25 40 / 0.7); color: #c6d2de; font-size: 14px; white-space: nowrap; }
 .days button { padding: 8px 14px; border: 0; border-radius: 6px; background: none; color: var(--quiet); font: inherit; font-size: 17px; text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); cursor: pointer; }
 .days button:hover { color: var(--text); }
 .days button[aria-current] { background: #2b4463; color: var(--text); font-weight: 600; }
@@ -161,13 +201,14 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 
 .open-panel { position: absolute; top: 28px; right: 28px; padding: 10px 16px; border: 0; border-radius: 6px; background: #2b4463; color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
 .open-panel:hover { background: #365479; }
-.panel :focus-visible, .open-panel:focus-visible, .days :focus-visible, .picker :focus-visible, .ask :focus-visible, .check :focus-visible, .choice input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
+.panel :focus-visible, .open-panel:focus-visible, .days :focus-visible, .picker :focus-visible, .about :focus-visible, .ask :focus-visible, .check :focus-visible, .choice input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
 
 /* 90 秒故事：字要大，坐在后排也看得到。长度跟着画面高度走。 */
 .talk { --u: calc(100vh / 1080); }
-.talk .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, var(--night) 6%, rgb(13 24 39 / 0) 36%); }
+.talk .map::after { display: none; }
+.talk .shade { position: absolute; inset: 0; pointer-events: none; pointer-events: none; background: linear-gradient(to top, var(--night) 6%, rgb(14 25 40 / 0) 36%); }
 .talk .break-label span { display: none; }
-.talk.act-real .shade { background: rgb(9 17 28 / 0.93); }
+.talk.act-real .shade { background: rgb(8 15 25 / 0.93); }
 .talk.act-real .anchor { visibility: hidden; }
 .story { position: absolute; left: calc(72 * var(--u)); right: calc(72 * var(--u)); bottom: calc(92 * var(--u)); }
 .story h1 { font-size: calc(68 * var(--u)); font-weight: 720; line-height: 1.15; }
@@ -195,20 +236,24 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 [data-recording] .talk-controls { display: none; }
 
 @media (max-width: 1500px), (max-height: 850px) {
-  .words { left: 32px; right: 32px; bottom: 14px; gap: 10px; }
+  .words { left: 28px; right: 28px; bottom: 12px; gap: 8px; }
+  .map::after { height: 300px; }
   h1 { font-size: 36px; }
-  header > p { margin-top: 6px; font-size: 17px; }
-  .legend { margin-bottom: 4px; font-size: 14px; }
-  footer { font-size: 12px; line-height: 1.5; }
+  header > p { margin-top: 5px; font-size: 16px; }
+  .legend { gap: 2px 18px; font-size: 14px; }
+  .about button { padding: 4px 9px; font-size: 13px; }
+  .credit { font-size: 11px; }
+  .turn-mark { font-size: 14px; }
+  .turn-mark svg { width: 18px; height: 18px; }
+  .line-name { font-size: 13px; }
+  .simulated { margin-left: 8px; padding: 3px 9px; font-size: 13px; }
   .turnback strong { font-size: 48px; }
   .turnback .station { font-size: 18px; }
   .pillar-label .waiting { font-size: 15px; }
   .break-label { font-size: 21px; }
   .turnback .still { font-size: 36px; }
-  .break-label.lower { top: 48px; }
-  .break-label.lower span { display: none; }
   .panel { width: 352px; padding: 18px 20px; font-size: 14px; }
-  .with-panel .words { right: 384px; }
+  .with-panel .words { right: 380px; }
   .panel h2 { font-size: 24px; }
   .panel section { margin-top: 14px; }
   .panel h3 { margin-bottom: 3px; font-size: 15px; }
@@ -223,6 +268,7 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
   .panel { left: 0; width: auto; background: var(--night); }
   .open-panel { top: 60px; right: 20px; }
   .with-panel .words { right: 20px; }
+  .panel { z-index: 1; }
 }
 
 @media (max-width: 700px) {
@@ -231,9 +277,12 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
   h1 { font-size: 26px; }
   header > p { font-size: 15px; }
   header br { display: none; }
-  .legend { flex-wrap: wrap; gap: 2px 18px; }
-  footer { font-size: 11px; }
+  .legend { gap: 2px 14px; font-size: 13px; }
+  .map::after { height: 420px; }
+  .foot { align-items: flex-end; gap: 10px; }
+  .turn-mark span, .line-name { display: none; }
   .days { left: 8px; right: 8px; }
+  .simulated { position: absolute; left: 10px; top: 50px; margin: 0; }
   .days button { flex: 1; padding: 6px 1px; font-size: 12px; white-space: nowrap; }
   .chapters button { overflow: hidden; margin-right: 8px; font-size: 13px; text-overflow: ellipsis; }
   .turnback strong { font-size: 30px; }

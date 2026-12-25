@@ -1,7 +1,7 @@
 /** 一场断线，真实的或自己点的：路网只算一次，之后改假设值只重算派车。 */
 import { type BaseData, loadHeadway, loadIncidentTrips, loadTypicalTrips, type IncidentTrip, type Read } from "../data/load";
 import { type Assign, splitByWeight } from "../engine/dispatch";
-import { boardings, type Closure, type Kind, type Network, type Split, splitTrips, type Trip } from "../engine/network";
+import { type Closure, type Kind, type Network, type Split, splitTrips, type Trip } from "../engine/network";
 import { type BusBatch, makePlan, type Plan } from "../engine/plan";
 import { assumedValues, incidentClosure, type IncidentId } from "../engine/scenarios";
 import { entryShare, nameOf, peopleOnTracks, type Pillar, pillarsOf, runTimes } from "./moment";
@@ -95,6 +95,8 @@ export interface Day {
   missingLines: string[];
   /** 断的那条线资料齐不齐；不齐就不能说「够了」 */
   trusted: boolean;
+  /** 自己点断时，先当作手上有几辆来示范；真实断线是 null */
+  example: number | null;
   peak: (s: Settings) => Peak;
   dispatch: (s: Settings) => Dispatch;
 }
@@ -221,6 +223,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
     cycleNote: c.cycleNote,
     change: c.change,
     trusted: c.trusted,
+    example: null,
     missingLines,
     peak,
     dispatch,
@@ -316,17 +319,18 @@ export async function loadSandbox(base: BaseData, read: Read, lineNames: Readonl
     const closed = net.close(tracksOf(section));
     const split = splitTrips(net, trips, closed, assumptions.reroute_limit_min.value);
     const ends = pair.map((p) => net.gateOf(p)) as [string, string];
-    // 最高的人柱大约几人，用来决定画多高
-    const tallest = Math.max(0, ...boardings(split.legs).values()) * hourShare[Math.floor(PICKING.startMin / 60)]!;
-    return makeDay(base, {
+    const day = makeDay(base, {
       ...common, split, closed, headwayMin,
       key: `X ${pair.join("-")}`,
-      story: storyForCut(net, pair, split.totals, warnings.get(line)!, tallest),
+      story: storyForCut(net, pair, split.totals, warnings.get(line)!),
       lines: [line],
       turnbacks: ends,
       trusted: warnings.get(line)!.length === 0,
       train: { gates: section.map((p) => net.gateOf(p)), everyMin: SANDBOX_TRAIN_MIN },
     });
+    // 没有人知道手上有几辆，所以用算出来的最少需要做示范，画面会写明是示范
+    const example = day.dispatch(day.defaults).plan.busesNeeded.min;
+    return { ...day, example, defaults: { ...day.defaults, buses: [{ count: example, arrivesAt: 0 }] } };
   };
   // 点选时没有时间轴，光点一直走
   const chapters: Chapter[] = [{ kind: "usual", title: PICKING.usual.title, start: 0, end: 3600 }];

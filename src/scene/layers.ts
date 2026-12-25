@@ -8,10 +8,12 @@ import { runTimes } from "../story/moment";
 import type { Status } from "../story/notices";
 import { clamp01, type Frame, pillarAt, SETTLE, stepAt, waitingAt } from "../story/timeline";
 import { busesOn, type BusSpot } from "./buses";
+import { columns, type Pile, type Ripple, ripples } from "./columns";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
 import { BREAK, BUS, CARRIED, dimmed, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, VOID, WAITING } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
+import type { Stage } from "./stage";
 import { type Run, runAlong, shuttleTrains, turningTrains } from "./trains";
 
 /** 贴在画面上的字，位置跟着镜头走 */
@@ -45,10 +47,15 @@ export interface Live {
   preview: string | null;
 }
 
-export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Day): (f: Frame, live: Live) => Picture {
+/** 列车到站后，涟漪几分钟散完 */
+const RIPPLE_MIN = 3.6;
+
+export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Day, stage: Stage): (f: Frame, live: Live) => Picture {
   const { story, shuttle } = day;
-  /** 镜头拉近时，列车、人柱、巴士都要缩小：以 11 月 26 日为 1 */
-  const scale = 2 ** (13.55 - story.camera.zoom);
+  const { scale, metresPerPerson } = stage;
+  const radius = 118 * scale;
+  /** 人很多时，一个人占的高度小，点也要小，才看得出是一个个人 */
+  const grain = 9.5 * scale * Math.min(1, Math.max(0.55, Math.sqrt(metresPerPerson / 0.7)));
   const stretches = trackStretches(net, routes);
   const stretchOf = (from: string, to: string) => {
     const key = trackKey(from, to);
@@ -56,7 +63,9 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const minutes = net.trackMinutes.get(key)!;
     return net.tracks.get(key)![0] === from ? { ...s, minutes } : { route: s.route, from: s.to, to: s.from, minutes };
   };
-  const [usual, after, rerouted] = [day.usual, day.aboard, day.rerouted].map((m) => new Flow(m, PEOPLE_PER_DOT, stretchOf)) as [Flow, Flow, Flow];
+  // 改搭其他线的人另外用蓝色画，所以先从车上的人里拿掉，才不会画两次
+  const others = new Map([...day.aboard].map(([way, n]) => [way, Math.max(0, n - (day.rerouted.get(way) ?? 0))]));
+  const [usual, after, rerouted] = [day.usual, others, day.rerouted].map((m) => new Flow(m, PEOPLE_PER_DOT, stretchOf)) as [Flow, Flow, Flow];
   const place = (platform: string): LngLat => {
     const s = net.stations.get(platform)!;
     return [s.lon, s.lat];
@@ -68,7 +77,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
   const stops = new Map(
     [...day.mainStop].map(([gate, { line, to }]) => {
       const at = place(net.platformsAt(gate)[0]!);
-      const size = { metresPerPerson: story.metresPerPerson, radius: 135 * scale, fall: 200 * scale };
+      const size = { metresPerPerson, radius, fall: 220 * scale };
       return [gate, { at, stack: new Stack(at, size), path: routes.get(line)!.path, from: metresOn(gate, line), to: metresOn(to, line) }];
     }),
   );
@@ -79,7 +88,9 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
   // 开始前的列车也照一样的间隔，画面才不会空
   const first = day.headwayMin(story.startMin);
   const times = [...Array.from({ length: 40 }, (_, i) => -i * first), ...runTimes(story.startMin, day.headwayMin)];
-  for (let t = 60 + first; t < 60 + 40 * first; t += first) times.push(t);
+  for (let i = 1; i < 500; i++) times.push(60 + i * first);
+  /** 列车真的在哪些站掉头 */
+  const turning = day.turnbacks.filter((g) => stops.has(g)).map((g) => stops.get(g)!.at);
 
   const picking = day.closed.size === 0;
 
@@ -88,8 +99,8 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       id: `routes-${day.id}`,
       data: [...routes.values()],
       getPath: (r) => r.path.points as LngLat[],
-      getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : dimmed(r.color, 0.5)),
-      getWidth: 3.5,
+      getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : dimmed(r.color, day.lines.includes(r.line) || picking ? 0.6 : 0.42)),
+      getWidth: (r) => (day.lines.includes(r.line) ? 4.5 : 3),
       widthUnits: "pixels",
       capRounded: true,
       jointRounded: true,
@@ -124,6 +135,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       }
     }
 
+    const piles: Pile[] = [];
     const carried: number[] = [];
     const waiting: number[] = [];
     const buses: BusSpot[] = [];
@@ -143,14 +155,17 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
         pillars.set(p.gate, state);
         stack.addFalling(f.t, f.hourStart, p.landings, state.carried, carried, waiting);
         height = state.people;
+        piles.push({ at, carried: state.carried * metresPerPerson, waiting: state.waiting * metresPerPerson });
       } else {
         height = waitingAt(plan, p.gate, f.busMinute);
         pillars.set(p.gate, { people: null, waiting: height });
         stack.addWaiting(height, waiting);
+        piles.push({ at, carried: 0, waiting: height * metresPerPerson });
         const count = stepAt(plan, f.busMinute).buses.get(p.gate)!;
-        buses.push(...busesOn(path, from, to, count, f.busMinute, busCycleMin, story.camera.bearing, scale));
+        buses.push(...busesOn(path, from, to, count, f.busMinute + f.idle, busCycleMin, story.bearing, scale));
       }
-      anchors.push({ key: p.gate, at, metres: height * story.metresPerPerson });
+      anchors.push({ key: p.gate, at, metres: height * metresPerPerson });
+      anchors.push({ key: `${p.gate} base`, at, metres: 0 });
     }
 
     const layers: Layer[] = [
@@ -166,23 +181,28 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const hour = Math.floor((story.startMin + Math.max(0, f.busMinute - 1e-6)) / 60);
     const busy = f.dispatch > 0 ? Math.min(1, day.hourShare[hour % 24]! / day.hourShare[startHour]!) : 1;
     const dim = 1 - 0.55 * f.reroute;
-    if (broken < 1) layers.push(cloud("riding-usual", usual.at(f.ride, 1), RIDING, 0.78 * (1 - broken), dot, "pixels"));
-    if (broken > 0) layers.push(cloud("riding-after", after.at(f.ride, busy), RIDING, 0.78 * broken * dim, dot, "pixels"));
-    if (f.reroute > 0) layers.push(cloud("rerouted", rerouted.at(f.ride, 1), REROUTED, f.reroute, 2.1, "pixels"));
-    if (f.trains > 0) {
-      const turning = sides.flatMap((run) => turningTrains(run, f.minute, times, trainLength));
-      layers.push(strokes("trains", turning, TRAIN, 6, f.trains));
+    const ride = f.ride + f.idle;
+    if (broken < 1) layers.push(cloud("riding-usual", usual.at(ride, 1), RIDING, 0.78 * (1 - broken), dot, "pixels"));
+    if (broken > 0) layers.push(cloud("riding-after", after.at(ride, busy), RIDING, 0.78 * broken * dim, dot, "pixels"));
+    if (broken > 0) layers.push(cloud("rerouted", rerouted.at(ride, busy), REROUTED, broken * (0.85 + 0.15 * f.reroute), 1.8 + 0.7 * f.reroute, "pixels"));
+    // 派巴士的时候，列车还是一直在两端掉头
+    const turns = Math.max(f.trains, f.dispatch);
+    if (turns > 0) {
+      const now = (f.dispatch > 0 ? f.busMinute : f.minute) + f.idle;
+      const rings: Ripple[] = times.filter((t) => t <= now && now - t < RIPPLE_MIN).flatMap((t) => turning.map((at) => ({ at, age: (now - t) / RIPPLE_MIN })));
+      layers.push(ripples(rings, radius * 1.2, turns), strokes("trains", sides.flatMap((run) => turningTrains(run, now, times, trainLength)), TRAIN, 6, turns));
     }
     if (shuttle && trainEveryMin !== null && (f.trains > 0 || f.dispatch > 0)) {
-      const now = f.dispatch > 0 ? f.busMinute : f.minute;
+      const now = (f.dispatch > 0 ? f.busMinute : f.minute) + f.idle;
       const moving = shuttles.flatMap((run) => shuttleTrains(run, now, trainEveryMin, trainLength));
       layers.push(strokes("shuttles", moving, CARRIED, 8, Math.max(f.trains, f.dispatch)));
     }
     const pile = f.dispatch > 0 ? 1 : f.replay * (1 - 0.6 * f.reroute);
     layers.push(
       blocks(buses, f.dispatch, scale), // 没有巴士时也放着，第一次出现才不会卡
-      cloud("carried", Float32Array.from(carried), CARRIED, 0.75 * pile, 12.5 * scale, "meters"),
-      cloud("waiting", Float32Array.from(waiting), WAITING, pile, 17 * scale, "meters"),
+      ...columns(piles, radius, pile),
+      cloud("carried", Float32Array.from(carried), CARRIED, 0.42 * pile, 0.72 * grain, "meters"),
+      cloud("waiting", Float32Array.from(waiting), WAITING, pile, grain, "meters"),
     );
     if (picking) {
       layers.push(strokes("pointed", pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [], TRAIN, 9));
@@ -252,6 +272,7 @@ const strokes = (id: string, paths: LngLat[][], color: Rgb, width: number, opaci
     capRounded: round,
     jointRounded: true,
     opacity,
+    parameters: { depthCompare: "always", depthWriteEnabled: false }, // 都贴在地上，照先后画，红边才不会跟黑线打架
   });
 
 const blocks = (buses: BusSpot[], opacity: number, scale: number) =>

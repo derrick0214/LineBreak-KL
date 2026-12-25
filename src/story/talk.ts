@@ -57,7 +57,7 @@ export interface TalkFrame {
   day: Day;
   settings: Settings;
   frame: Frame;
-  /** 画面往左让开多少，右边放说话的表。1 = 跟派车面板打开时一样。 */
+  /** 右边说话的表开到几成 */
   room: number;
   /** 0 = 看得到，1 = 全黑。换场时用。 */
   black: number;
@@ -65,8 +65,6 @@ export interface TalkFrame {
 
 /** 换场时黑掉和亮起来各几秒 */
 const BLINK = 0.5;
-/** 说话的表比派车面板宽 */
-const ASIDE = 1.85;
 /** 人柱最高的一刻 */
 const PEAK = 44.9;
 
@@ -119,5 +117,5 @@ export function talkAt(second: number, { A, B }: TalkDays, { said, six, enough }
   const cuts = TALK.filter((c) => c.act === "six" || c.act === "real").map((c) => c.start);
   const near = Math.min(...cuts.map((c) => Math.abs(t - c)));
   const room = act === "ask" ? clamp01(since) * clamp01((length - since) / 0.8) : 0;
-  return { act, index, since, ...scene(), room: ASIDE * room * room * (3 - 2 * room), black: 1 - clamp01(near / BLINK) };
+  return { act, index, since, ...scene(), room: room * room * (3 - 2 * room), black: 1 - clamp01(near / BLINK) };
 }

@@ -10,13 +10,16 @@ import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
 import type { TalkDays } from "./story/talk";
-import { clockText, durationOf, type Frame, frameAt } from "./story/timeline";
+import { clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, waitingAt } from "./story/timeline";
+import { About } from "./ui/About";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
 import { NoticeReader } from "./ui/Reader";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Talk } from "./ui/Talk";
+import { replaySafe } from "./ui/safe";
 import { Timeline } from "./ui/Timeline";
+import { useDive, useIdle } from "./ui/useMotion";
 import { usePlayer } from "./ui/usePlayer";
 import { people, percent, shortText } from "./ui/words";
 
@@ -102,19 +105,24 @@ export function App() {
 const roomForPanel = () => window.innerWidth >= 900;
 
 function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOpen: (slug: string) => void }) {
-  // 用户要求减少动画时，不自动播放，直接给看断线后的画面
+  // 用户要求减少动画时，不俯冲，停住时也不流动
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const picking = day.closed.size === 0;
   const lastStart = day.chapters.at(-1)!.start;
   const duration = durationOf(day.chapters);
-  const opening = still && !picking ? lastStart - 0.1 : 0;
+  // 打开时停在人最多的那一刻，要看经过才按播放
+  const opening = picking ? 0 : openingOf(day.chapters);
   const player = usePlayer(duration, opening);
-  const { t, play, seek } = player;
+  const { t, playing, play, pause, seek } = player;
+  const [ready, setReady] = useState(false);
+  const dive = ease(useDive(day.key, ready, still || picking));
+  const idle = useIdle(ready && !playing && !still);
 
   const [changed, setChanged] = useState<Readonly<Record<string, Settings>>>({});
   const settings = changed[day.key] ?? day.defaults;
   const [open, setOpen] = useState(roomForPanel);
-  const frame = useMemo(() => frameAt(t, day.chapters, day.notices, settings.durationMin), [t, day, settings.durationMin]);
+  const moment = useMemo(() => frameAt(t, day.chapters, day.notices, settings.durationMin), [t, day, settings.durationMin]);
+  const frame = useMemo(() => ({ ...moment, idle, fly: Math.min(moment.fly, dive) }), [moment, idle, dive]);
   const { noticeMinute } = frame;
   const status = useMemo(() => (noticeMinute === null ? null : statusAt(day.notices, noticeMinute)), [day, noticeMinute]);
   const peak = useMemo(() => day.peak(settings), [day, settings]);
@@ -127,25 +135,25 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
     [peak, dispatch, busCycleMin, trainEveryMin, status, picking, preview],
   );
 
-  const [ready, setReady] = useState(false);
-  const started = useRef<string>(null);
   const onReady = useCallback(() => setReady(true), []);
+  const shown = useRef(day.key);
   useEffect(() => {
-    if (!ready || started.current === day.key) return;
-    const first = started.current === null;
-    started.current = day.key;
-    if (!first) seek(opening); // 换一场就从头来
-    if (!still) play();
-  }, [ready, day, opening, still, seek, play]);
+    if (shown.current === day.key) return;
+    shown.current = day.key;
+    pause();
+    seek(opening); // 换一场就停在那一场的高峰
+  }, [day, opening, pause, seek]);
 
   const dispatching = frame.kind === "dispatch";
   const own = sandbox !== null && !picking; // 自己点断的，面板一直开着，马上看到要几辆
-  const showPanel = open && (dispatching || own);
+  /** 从放人那一章开始，右边就有派车面板 */
+  const panelFrom = day.chapters.find((c) => c.kind === "setdown" || c.kind === "dispatch")?.start ?? 0;
+  const showPanel = open && !picking && (own || t >= panelFrom);
   const showBoard = open && status !== null;
   const showPicker = open && picking;
   const anyPanel = showPanel || showBoard || showPicker;
   // 面板打开时，画面让开几成
-  const room = !anyPanel ? 0 : picking ? 1 : own || status ? frame.fly : frame.replay > 0 ? 1 - frame.replay : 1;
+  const room = !anyPanel ? 0 : own || status || picking || day.notices.length > 0 ? 1 : clamp01(t - panelFrom);
   const openSection = (a: string, b: string) => onOpen(`${PICKING.slug}/${a}-${b}`);
   const cut = (track: string) => {
     setPreview(track);
@@ -153,14 +161,13 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
   };
   const pickerFor = (track: string | null) =>
     sandbox && <SegmentPicker done={own} net={net} routes={routes} warnings={sandbox.warnings} track={track} onPreview={setPreview} onCut={cut} />;
+  const toBuses = () => {
+    seek(still ? duration : lastStart);
+    if (!still) play();
+  };
   const openPanel = () => {
     setOpen(true);
-    if (dispatching || status || sandbox) return;
-    if (still) seek(duration);
-    else {
-      seek(lastStart);
-      play();
-    }
+    if (!status && !sandbox && t < panelFrom) seek(opening);
   };
 
   return (
@@ -171,6 +178,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
         day={day}
         live={live}
         frame={frame}
+        safe={replaySafe}
         room={room}
         picking={picking ? { name: preview && segmentName(net, preview), onPoint: (track) => track && setPreview(track), onPick: cut } : null}
         onReady={onReady}
@@ -182,11 +190,16 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
           </button>
         ))}
         <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>90 秒故事</button>
+        <span className="simulated">模拟，不是实时</span>
       </nav>
       <div className="words">
         <Caption frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />
         {!picking && <Timeline player={player} chapters={day.chapters} index={frame.index} />}
-        <Notes day={day} settings={settings} frame={frame} />
+        <div className="foot">
+          <Legend day={day} frame={frame} />
+          <About day={day} settings={settings} />
+        </div>
+        <p className="credit">学生项目，跟 Rapid KL 没有关系。地图 © OpenStreetMap、OpenFreeMap，资料 data.gov.my</p>
       </div>
       {showPanel && (
         <Panel
@@ -194,7 +207,8 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
           stations={peak.pillars}
           settings={settings}
           dispatch={dispatch}
-          minute={frame.busMinute}
+          minute={dispatching ? frame.busMinute : null}
+          onBuses={toBuses}
           onChange={(s) => setChanged((all) => ({ ...all, [day.key]: s }))}
           onClose={() => setOpen(false)}
         >
@@ -260,7 +274,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       const total = peak.pillars.reduce((n, p) => n + p.people, 0);
       return [
         <><time>{clockText(story.startMin + Math.max(0, frame.minute))}</time>，整车人被放下来</>,
-        "列车在断口两端掉头，车上的人全部要下车。",
+        `${sandbox ? `${story.broken.title}。` : ""}列车在断口两端掉头，车上的人全部要下车。`,
         turnbacks === peak.pillars.length
           ? `这一小时有 ${people(sandbox ? total : Math.round(total / 100) * 100)} 人要过这一段${settings.trainEveryMin === null ? "，没有接驳列车" : `，一列接驳列车只载 ${settings.trainCapacity} 人`}。`
           : `这${"零一两三四"[turnbacks]}个站只占进站人数的 ${percent(day.entryShare)}，却占接驳需求的 ${percent(peak.demandShare)}。`,
@@ -271,24 +285,30 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
         const perHour = day.totals.reroute * day.hourShare[Math.floor(story.startMin / 60)]!;
         return [
           day.totals.bridge > 0 ? "有路可转的人" : "大家都有路可转",
-          `绿色是改搭其他线的人，这一小时 ${people(perHour)} 人，多花不超过 15 分钟。`,
+          `蓝色是改搭其他线的人，这一小时 ${people(perHour)} 人，多花不超过 15 分钟。`,
           day.totals.bridge > 0 ? undefined : "所以这一段断了，不用派巴士。",
         ];
       }
       return [
         "有路可转，和没路可转",
-        `绿色是改搭其他线的人。当天有路可转的行程少了 ${percent(-day.change.reroute)}，没路可转的少了 ${percent(-day.change.bridge)}。`,
+        `蓝色是改搭其他线的人。当天有路可转的行程少了 ${percent(-day.change.reroute)}，没路可转的少了 ${percent(-day.change.bridge)}。`,
         story.warnings[0],
       ];
     case "dispatch": {
       const now = settings.buses[0]!.count;
       const later = settings.buses.slice(1).reduce((n, b) => n + b.count, 0);
-      const none = now === 0 && later === 0;
-      const unknown = day.knownBuses === null && none && !sandbox;
+      const waiting = Math.round(peak.pillars.reduce((n, p) => n + waitingAt(plan, p.gate, frame.busMinute), 0));
+      const short = shortText(plan, day.trusted);
+      const before = plan.steps.some((x) => x.at < frame.busMinute && [...x.backlog.values()].some((n) => n >= 0.5));
+      const sent = now + later === 0
+        ? day.knownBuses === null && !sandbox ? "当天有没有巴士，公告里找不到，所以先看没有巴士会怎样。" : "现在当作没有巴士。"
+        : `${story.ifSent} ${now} 辆巴士${later > 0 ? `，再等晚到的 ${later} 辆` : ""}。`;
       return [
-        <><time>{clockText(story.startMin + frame.busMinute)}</time>，{shortText(plan, day.trusted)}</>,
-        unknown ? "当天有没有巴士，公告里找不到。先看没有巴士会怎样。" : none && plan.busesNeeded.max === 0 ? (day.trusted ? "接驳列车载得完这一段的人。" : "照现有的资料，接驳列车载得完，但人数偏少。") : none ? "还没有巴士。填上手上有几辆，画面会马上变。" : `${story.ifSent} ${now} 辆巴士${later > 0 ? `，再等晚到的 ${later} 辆` : ""}。`,
-        "人柱只算还在等的人，缺几辆看最忙的时候。",
+        <><time>{clockText(story.startMin + frame.busMinute)}</time>，{waiting > 0 ? `还有 ${people(waiting)} 人在等` : before ? "没有人在等了" : "还没有人在等"}</>,
+        `${sent}${/^(还差|最多)/.test(short) ? `最忙时${short}。` : `${short}。`}`,
+        day.shuttle?.crosses && settings.trainEveryMin !== null
+          ? `列车过不去，在两端折返放人。接驳列车 ${settings.trainEveryMin} 分钟一班，也在把人载走。`
+          : "列车过不去，在两端折返放人，只有巴士能载他们过去。",
       ];
     }
   }
@@ -305,33 +325,17 @@ function noticeCaption({ mode, shown, claims }: Status, before: string): [ReactN
   return [<>{time}，{heading}</>, `${latest.what}。`, latest.note && `${latest.note}。`];
 }
 
-function Notes({ day, settings: s, frame }: { day: Day; settings: Settings; frame: Frame }) {
-  const { story, shuttle } = day;
-  const dispatching = frame.kind === "dispatch";
-  const assumed = [
-    shuttle?.crosses && (s.trainEveryMin === null ? "没有接驳列车" : `接驳列车 ${s.trainEveryMin} 分钟一班、一列 ${s.trainCapacity} 人`),
-    `往市中心的人占 ${percent(s.cityShare)}`,
-    dispatching ? `巴士来回 ${s.busCycleMin} 分钟、一辆 ${s.busSeats} 人` : frame.kind === "setdown" && "掉头的列车照平常的班次",
-    "每小时比例用 KTM 2025",
-  ].filter(Boolean);
+/** 颜色跟画面一样：红是断口，橙是在等的人，蓝是改搭其他线，绿是巴士 */
+function Legend({ day, frame: { kind } }: { day: Day; frame: Frame }) {
+  const after = kind !== "usual" && kind !== "notices";
   return (
-    <footer>
-      <ul className="legend">
-        <li><i className="dot riding" />一个光点 = {PEOPLE_PER_DOT} 人</li>
-        {frame.kind === "reroute" && <li><i className="dot rerouted" />改搭其他线的人</li>}
-        {frame.kind !== "notices" && frame.kind !== "usual" && <li><i className="dot waiting" />还在等车</li>}
-        {!dispatching && frame.kind !== "usual" && shuttle?.crosses && <li><i className="dot carried" />接驳列车载走</li>}
-        {dispatching && <li><i className="dot bus" />一个方块 = 1 辆巴士，淡色是空车</li>}
-      </ul>
-      <p>
-        模拟，不是实时人数，人柱从 {clockText(story.startMin)} 算起。{day.id === "X" && "人数是平常工作日。"}假设：{assumed.join("，")}。
-        Putrajaya 线资料不齐，那里的人数偏少。
-        {day.missingLines.includes("SA") && "这一天没有 Shah Alam 线的资料，画成灰色。"}
-      </p>
-      <p>
-        资料：data.gov.my（Rapid Rail 站到站、GTFS、KTM Komuter，CC BY 4.0），Rapid KL 公告。地图 © OpenStreetMap、OpenFreeMap。
-        学生项目，跟 Rapid KL 和 Prasarana 没有关系。
-      </p>
-    </footer>
+    <ul className="legend">
+      <li><i className="dot riding" />一点 = {PEOPLE_PER_DOT} 人</li>
+      {after && kind !== "break" && <li><i className="bar waiting" />还在等的人</li>}
+      {after && kind !== "break" && kind !== "dispatch" && day.shuttle?.crosses && <li><i className="bar carried" />接驳列车载走</li>}
+      {after && day.totals.reroute > 0 && <li><i className="dot rerouted" />改搭其他线</li>}
+      {kind === "dispatch" && <li><i className="dot bus" />巴士，淡色是空车</li>}
+      {day.missingLines.includes("SA") && <li className="missing">灰线是 Shah Alam 线，这一天没有资料</li>}
+    </ul>
   );
 }

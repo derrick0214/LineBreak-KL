@@ -21,8 +21,8 @@ export async function sweep(part: 0 | 1) {
     // 人柱加起来 = 全天要接驳的人 × 8 点的比例
     expect(sum(pillars.map((p) => p.people)), track).toBeCloseTo(day.totals.bridge * base.hourShare[8]!, 3);
     expect(plan.busesNeeded.min, track).toBeLessThanOrEqual(plan.busesNeeded.max);
-    const { camera, metresPerPerson } = day.story;
-    for (const x of [...camera.center, camera.zoom, camera.bearing, metresPerPerson]) expect(Number.isFinite(x), track).toBe(true);
+    expect(Number.isFinite(day.story.bearing), track).toBe(true);
+    expect(day.defaults.buses[0]!.count, track).toBe(plan.busesNeeded.min);
     expect(frameAt(1e9, day.chapters, [], 120).kind, track).toBe(day.chapters.at(-1)!.kind);
   }
   expect(slowest).toBeLessThan(1000);

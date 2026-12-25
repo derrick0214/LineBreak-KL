@@ -7,6 +7,7 @@ import { Scene } from "../scene/Scene";
 import { REAL_TRIPS } from "../story/incident";
 import { EXAM, HEARD, SAID, TALK, talkAt, type TalkDays, type TalkFrame, talkSettings } from "../story/talk";
 import { clockText, durationOf } from "../story/timeline";
+import { talkSafe } from "./safe";
 import { Timeline } from "./Timeline";
 import { usePlayer } from "./usePlayer";
 import { people, span } from "./words";
@@ -57,7 +58,7 @@ export function Talk({ net, routes, days, onLeave }: Props) {
 
   return (
     <main className={`talk act-${act}`} data-ready={ready || undefined} data-recording={recording || undefined}>
-      <Scene net={net} routes={routes} day={day} live={live} frame={frame} room={now.room} picking={null} onReady={() => setReady(true)} />
+      <Scene net={net} routes={routes} day={day} live={live} frame={frame} safe={talkSafe} room={now.room} picking={null} onReady={() => setReady(true)} />
       <div className="shade" />
       {act === "ask" && <Heard since={now.since} left={TALK[index]!.end - TALK[index]!.start - now.since} />}
       <div className="story">{words(now)}</div>

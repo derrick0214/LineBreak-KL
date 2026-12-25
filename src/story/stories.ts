@@ -20,13 +20,8 @@ export interface Story {
   warnings: readonly string[];
   /** 断口本身有争议，派车是假设它一直断着 */
   disputed?: true;
-  camera: { center: [number, number]; zoom: number; pitch: number; bearing: number };
-  /** 手机上镜头往后退几度，人柱才不会被文字盖住 */
-  phoneShift: [number, number];
-  /** 面板打开时，镜头往右几度 */
-  panelShift: [number, number];
-  /** 人柱里一个人占几米高 */
-  metresPerPerson: number;
+  /** 镜头朝哪个方向看（度） */
+  bearing: number;
 }
 
 const FULL = [
@@ -49,10 +44,7 @@ export const STORIES: Record<IncidentId, Story> = {
     ifSent: "如果 8 点就派出",
     warnings: [],
     // 从西边望过去：Lembah Subang 在左，Subang Jaya 在右，市中心在远处
-    camera: { center: [101.6045, 3.1025], zoom: 13.55, pitch: 54, bearing: 90 },
-    phoneShift: [-0.0245, -0.0035],
-    panelShift: [0, -0.0068],
-    metresPerPerson: 0.8,
+    bearing: 90,
   },
   B: {
     slug: "2026-12-08",
@@ -70,10 +62,7 @@ export const STORIES: Record<IncidentId, Story> = {
     disputed: true,
     warnings: ["11:06 的声明说 10:00 已经恢复。如果那是真的，就不用派这些车。这里照折返公告算。"],
     // 从南边望过去：Lembah Subang 在左，Taman Jaya 在右
-    camera: { center: [101.6195, 3.1105], zoom: 13, pitch: 54, bearing: 8 },
-    phoneShift: [0, -0.03],
-    panelShift: [0.0105, 0],
-    metresPerPerson: 0.8,
+    bearing: 8,
   },
   C: {
     slug: "2026-05-12",
@@ -94,10 +83,7 @@ export const STORIES: Record<IncidentId, Story> = {
     ifSent: "如果 6:34 就派出",
     warnings: [],
     // 从东南边望过去：Bangsar 在左，KL Sentral 在右
-    camera: { center: [101.681, 3.1335], zoom: 14.35, pitch: 54, bearing: 318 },
-    phoneShift: [0.008, -0.009],
-    panelShift: [0.0022, 0.0022],
-    metresPerPerson: 0.22,
+    bearing: 318,
   },
   D: {
     slug: "2026-05-28",
@@ -119,9 +105,6 @@ export const STORIES: Record<IncidentId, Story> = {
     ifSent: "如果 8 点就派出",
     warnings: ["前一天是假期，平常的人数估得不准。", "这是早上的断口，下午 Maluri 至 Chan Sow Lin 已经有接驳列车。"],
     // 从东南边望过去，市中心在后面
-    camera: { center: [101.7215, 3.1262], zoom: 13.45, pitch: 54, bearing: 300 },
-    phoneShift: [0.02, -0.01],
-    panelShift: [0.0035, 0.006],
-    metresPerPerson: 0.6,
+    bearing: 300,
   },
 };

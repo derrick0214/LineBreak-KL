@@ -2,11 +2,11 @@ export type Rgb = [number, number, number];
 
 /** 夜色 */
 export const NIGHT = {
-  ground: "#122033",
-  water: "#0b1625",
-  street: "#1a2b41",
-  highway: "#20344d",
-  building: "#22364f",
+  ground: "#0e1928",
+  water: "#081019",
+  street: "#16253a",
+  highway: "#1d3049",
+  building: "#253a56",
 };
 
 /** 等巴士的人：路灯的琥珀色 */
@@ -16,13 +16,13 @@ export const CARRIED: Rgb = [150, 178, 203];
 /** 车上的人 */
 export const RIDING: Rgb = [236, 214, 178];
 /** 改搭其他线的人 */
-export const REROUTED: Rgb = [198, 240, 108];
+export const REROUTED: Rgb = [92, 196, 255];
 /** 人工驾驶、列车慢的路段 */
 export const SLOW: Rgb = [226, 232, 240];
 /** 没有资料的线 */
 export const UNKNOWN: Rgb = [52, 68, 90];
 /** 巴士 */
-export const BUS: Rgb = [122, 224, 190];
+export const BUS: Rgb = [116, 235, 176];
 /** 掉头的列车 */
 export const TRAIN: Rgb = [255, 255, 255];
 /** 红色只留给断口 */

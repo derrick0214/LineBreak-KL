@@ -6,8 +6,10 @@ export interface Player {
   seek: (t: number) => void;
   toggle: () => void;
   play: () => void;
+  pause: () => void;
 }
 
+/** start：打开时停在哪一秒。停在那里还没动过时按播放，就从头讲起。 */
 export function usePlayer(duration: number, start: number): Player {
   const [t, setT] = useState(start);
   const [playing, setPlaying] = useState(false);
@@ -21,9 +23,10 @@ export function usePlayer(duration: number, start: number): Player {
     [duration],
   );
   const play = useCallback(() => {
-    if (now.current >= duration) seek(0); // 播完了再按，就从头来
+    if (now.current >= duration || now.current === start) seek(0); // 播完了或刚打开，就从头来
     setPlaying(true);
-  }, [duration, seek]);
+  }, [duration, start, seek]);
+  const pause = useCallback(() => setPlaying(false), []);
   const toggle = useCallback(() => (playing ? setPlaying(false) : play()), [playing, play]);
 
   useEffect(() => {
@@ -38,5 +41,5 @@ export function usePlayer(duration: number, start: number): Player {
     return () => cancelAnimationFrame(id);
   }, [playing, duration, seek]);
 
-  return { t, playing, seek, toggle, play };
+  return { t, playing, seek, toggle, play, pause };
 }

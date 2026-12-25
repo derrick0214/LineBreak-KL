@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useId, useState } from "react";
 import type { Pillar } from "../story/moment";
 import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/incident";
 import { clockText, stepAt, waitingAt } from "../story/timeline";
@@ -12,8 +12,10 @@ interface Props {
   stations: readonly Pillar[];
   settings: Settings;
   dispatch: Dispatch;
-  /** 开始派车后几分钟 */
-  minute: number;
+  /** 开始派车后几分钟；还没讲到派巴士是 null */
+  minute: number | null;
+  /** 跳去看巴士怎么派 */
+  onBuses: () => void;
   onChange: (s: Settings) => void;
   onClose: () => void;
   /** 放在最上面，例如选哪一段 */
@@ -23,15 +25,12 @@ interface Props {
 /** 自己点断时，接驳列车可以选几分钟一班：11 月 26 日是 12，5 月 12 日是 6 */
 const TRAIN_CHOICES = [null, 12, 6];
 
-export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, minute, onChange, onClose, children }: Props) {
+export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, minute, onBuses, onChange, onClose, children }: Props) {
+  const [tab, setTab] = useState<"plan" | "facts">("plan");
   const set = (change: Partial<Settings>) => onChange({ ...s, ...change });
   const setBatch = (i: number, change: Partial<Settings["buses"][number]>) =>
     set({ buses: s.buses.map((b, j) => (j === i ? { ...b, ...change } : b)) });
   const owned = s.buses.reduce((n, b) => n + b.count, 0);
-  const here = s.buses.reduce((n, b) => n + (b.arrivesAt <= stepAt(plan, minute).at ? b.count : 0), 0);
-  const { buses } = stepAt(plan, minute);
-  const spare = here - [...buses.values()].reduce((a, b) => a + b, 0);
-  const sameResult = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
   const { limits, defaults, story } = day;
   const clock = (after: number) => clockText(story.startMin + after);
   const assumedChanged = (["busCycleMin", "busSeats", "cityShare", "trainCapacity", "trainEveryMin"] as const).some((k) => s[k] !== defaults[k]);
@@ -62,10 +61,19 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
           {day.trusted && plan.busesNeeded.max === 0 && "接驳列车载得完。"}
           {plan.busesNeeded.min !== plan.busesNeeded.max && "少的是来回都载满，多的是只有一边载满。"}
         </p>
+        {day.shuttle?.crosses && (
+          <p className="with-train">{s.trainEveryMin === null ? "没有接驳列车，全部靠巴士" : `含接驳列车，${s.trainEveryMin} 分钟一班，一列 ${s.trainCapacity} 人`}</p>
+        )}
         {warnings}
       </div>
+      <div className="tabs" role="tablist">
+        {([["plan", "派车方案"], ["facts", "假设与真实数据"]] as const).map(([id, name]) => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>{name}</button>
+        ))}
+      </div>
+      {tab === "plan" ? (
+      <>
       {children}
-
       <section>
         <h3>手上的巴士</h3>
         <SpeechReader settings={s} cycleLimit={limits.busCycleMin} onConfirm={onChange} />
@@ -88,7 +96,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
           </button>
         )}
         <p className="note">
-          {sandbox ? "填上手上有几辆，马上重算。" : day.knownBuses === null ? `当天有几辆：不知道，先当作 0 辆。${day.busNote}。` : `当天：${day.busNote}。`}
+          {sandbox ? (day.example ? `示范：先当作有 ${day.example} 辆，就是算出来的最少需要。请改成你手上真的有几辆。` : "照现有的资料算出来不用巴士，所以先当作 0 辆。") : day.knownBuses === null ? `当天有几辆：不知道，先当作 0 辆。${day.busNote}。` : `当天：${day.busNote}。`}
         </p>
         <fieldset className="choice">
           <legend>预计还要修多久</legend>
@@ -101,36 +109,20 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         </fieldset>
       </section>
 
-      <section>
-        <h3>{clock(stepAt(plan, minute).at)} 派去哪里</h3>
-        <table>
-          <thead><tr><th>站</th><th>巴士</th><th>在等的人</th></tr></thead>
-          <tbody>
-            {stations.map((p) => (
-              <tr key={p.gate}>
-                <th scope="row">{p.name}</th>
-                <td>{buses.get(p.gate)}</td>
-                <td>{people(waitingAt(plan, p.gate, minute))}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {spare > 0 && <p className="note">{spare} 辆留作后备，不用派也载得完。</p>}
-      </section>
+      <Rivals rivals={rivals} end={clock(s.durationMin)} />
 
-      <section>
-        <h3>换一种派法会怎样</h3>
-        <table>
-          <thead><tr><th>派法</th><th>最多时在等</th><th>{clock(s.durationMin)} 在等</th></tr></thead>
-          <tbody>
-            {rivals.map((r) => (
-              <tr key={r.name}><th scope="row">{r.name}</th><td>{people(r.most)}</td><td>{people(r.atEnd)}</td></tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="note">{sameResult ? "这个数量下，三种派法一样。" : "后两种只是对照，不代表调度员真的这样派。"}</p>
-      </section>
-
+      {minute === null ? (
+        <button type="button" className="cut wide" onClick={onBuses}>看巴士怎么派</button>
+      ) : (
+        <Sending plan={plan} stations={stations} settings={s} minute={minute} clock={clock} />
+      )}
+      <p className="note assumed">
+        假设：来回 {s.busCycleMin} 分钟，{percent(s.cityShare)} 往市中心。
+        <button type="button" className="text" onClick={() => setTab("facts")}>改假设</button>
+      </p>
+      </>
+      ) : (
+      <>
       <section>
         <h3>假设，不是量出来的</h3>
         <Slide label="巴士来回一趟" value={s.busCycleMin} limit={limits.busCycleMin} step={5} show={(x) => `${x} 分钟`} note={day.cycleNote} onChange={(busCycleMin) => set({ busCycleMin })} />
@@ -171,7 +163,65 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <h3>当天真实的数字</h3>
         <Real day={day} />
       </section>
+      </>
+      )}
     </aside>
+  );
+}
+
+/** 最多时有几人在等，画成长短。只写真实算出来的人数，不写谁赢几成：我们的方法不是每次都最好。 */
+function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
+  const longest = Math.max(1, ...rivals.map((r) => r.most));
+  const same = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
+  return (
+    <section>
+      <h3>三种派法，最多时几人在等</h3>
+      <ul className="rivals">
+        {rivals.map((r, i) => (
+          <li key={r.name} className={i === 0 ? "ours" : undefined}>
+            <span>{r.name}</span>
+            <strong>{people(r.most)}</strong>
+            <i style={{ width: `${(100 * r.most) / longest}%` }} />
+            <small>{end} 剩 {people(r.atEnd)}</small>
+          </li>
+        ))}
+      </ul>
+      <p className="note">{longest === 1 ? "没有人要等。" : same ? "这个数量下，三种派法一样。" : "越短越好。后两种只是对照，不代表调度员真的这样派。"}</p>
+    </section>
+  );
+}
+
+interface SendingProps {
+  plan: Dispatch["plan"];
+  stations: readonly Pillar[];
+  settings: Settings;
+  minute: number;
+  clock: (after: number) => string;
+}
+
+/** 这十分钟，每个站派几辆 */
+function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
+  const step = stepAt(plan, minute);
+  const next = plan.steps[plan.steps.indexOf(step) + 1]?.at ?? s.durationMin;
+  const here = s.buses.reduce((n, b) => n + (b.arrivesAt <= step.at ? b.count : 0), 0);
+  const spare = here - [...step.buses.values()].reduce((a, b) => a + b, 0);
+  return (
+    <section>
+      <h3>{clock(step.at)} 至 {clock(next)} 派去哪里</h3>
+      <table>
+        <thead><tr><th>站</th><th>巴士</th><th>在等的人</th></tr></thead>
+        <tbody>
+          {stations.map((p) => (
+            <tr key={p.gate}>
+              <th scope="row">{p.name}</th>
+              <td>{step.buses.get(p.gate)}</td>
+              <td>{people(waitingAt(plan, p.gate, minute))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {spare > 0 && <p className="note">{spare} 辆留作后备，不用派也载得完。</p>}
+    </section>
   );
 }
 

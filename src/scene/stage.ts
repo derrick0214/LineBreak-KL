@@ -11,6 +11,8 @@ const TALLEST = 2400;
 export interface Stage {
   /** 镜头一定要看到的点：断口、每根柱子的底和顶 */
   points: Point[];
+  /** 每根柱子最高时的顶 */
+  tops: ReadonlyMap<string, Point>;
   /** 柱子里一个人占几米高。一场只用一个比例，所以同一场的柱子可以比高低。 */
   metresPerPerson: number;
   /** 列车、柱子、巴士画多大：断口 3 公里是 1 */
@@ -34,10 +36,9 @@ export function stageOf(net: Network, routes: ReadonlyMap<string, Route>, day: D
   const heights = [day.defaults.cityShare, ...cityShare].map((share) => tallest(day, share));
   const metresPerPerson = Math.min(TALL * length, TALLEST) / Math.max(1, ...heights[0]!.values());
   const points: Point[] = ground.map((p) => [...p, 0]);
-  for (const gate of day.mainStop.keys()) {
-    points.push([...placeOf(gate), Math.max(...heights.map((h) => h.get(gate) ?? 0)) * metresPerPerson]);
-  }
-  return { points, metresPerPerson, scale: Math.min(1.3, Math.max(0.35, (length / 3000) ** 0.75)) };
+  const tops = new Map([...day.mainStop.keys()].map((gate): [string, Point] => [gate, [...placeOf(gate), Math.max(...heights.map((h) => h.get(gate) ?? 0)) * metresPerPerson]]));
+  points.push(...tops.values());
+  return { points, tops, metresPerPerson, scale: Math.min(1.3, Math.max(0.35, (length / 3000) ** 0.75)) };
 }
 
 /** 每个站最多会有几人：有放人那一章就看那一小时，没有就看派车时在等的人 */

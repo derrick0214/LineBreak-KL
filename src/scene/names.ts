@@ -7,6 +7,8 @@ export interface LineName {
   name: string;
   color: string;
   at: LngLat;
+  /** 镜头停下来时在画面上的哪里 */
+  box: readonly number[];
 }
 
 /** 每隔几米看一个地方 */
@@ -31,7 +33,7 @@ export function lineNames(routes: Iterable<Route>, camera: Camera, size: Size, s
     }
     if (!best) continue;
     taken.push(best.box);
-    out.push({ line, name, color, at: best.at });
+    out.push({ line, name, color, at: best.at, box: best.box });
   }
   return out;
 }

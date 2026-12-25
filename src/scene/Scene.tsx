@@ -6,7 +6,7 @@ import type { Network } from "../engine/network";
 import type { Day } from "../story/incident";
 import type { Pillar } from "../story/moment";
 import { busesOut, type Frame } from "../story/timeline";
-import { basemap } from "./basemap";
+import { basemap, keepOut } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
@@ -22,7 +22,7 @@ else setWorkerUrl(workerUrl);
 /** 开场时慢慢转，画面才不会死：每秒几度 */
 const DRIFT = 0.7;
 /** 还没点断时没有柱子 */
-const NO_STAGE: Stage = { points: [], metresPerPerson: 1, scale: 1 };
+const NO_STAGE: Stage = { points: [], tops: new Map(), metresPerPerson: 1, scale: 1 };
 
 /** 看整个 KL 时没有柱子和大数字，所以可以画得更满 */
 const wideSafe = (s: Safe): Safe => ({ ...s, top: Math.min(s.top, 100), bottom: s.bottom * 0.62 });
@@ -190,7 +190,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
   const sides = smallNames(live.peak.pillars, spot, small);
 
   // 路线的名字只算一次，用镜头停下来的位置，才不会一直跳
-  const names = useMemo((): LineName[] => {
+  const { names, keep } = useMemo((): { names: LineName[]; keep: number[][] } => {
     const view = shots[settled]!;
     const look = view.close ?? view.city;
     const flat = viewportOf(look, size);
@@ -201,6 +201,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       return [[x - 155 * small, y - 150 * small, x + 155 * small, y + 20], [x - 40 * small, y, x + 40 * small, ground + 44]];
     });
     const middle = flat.project(look.center) as [number, number];
+    const middleOf = (at: readonly [number, number]) => flat.project([...at])[0]!;
     // 断口的字也要避开
     const label = picture.anchors.find((a) => a.key === "break");
     if (label) {
@@ -214,9 +215,41 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         busy.push([x - 4, y - 4, x + 4, y + 4]);
       }
     }
-    return lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, safe(size, settled), busy, middle);
+    const around = safe(size, settled);
+    // 柱子会长高，字跟着柱顶走，所以整根都空出来
+    const columns = live.peak.pillars.flatMap((p) => {
+      const [x, y, metres] = stage.tops.get(p.gate)!;
+      const [at, top] = flat.project([x, y, metres]) as [number, number];
+      const [foot, base] = flat.project([x, y, 0]) as [number, number];
+      const half = p.turnback ? 112 * small : 24 + widthOf(p.name);
+      const column = [Math.min(at, foot) - half, top - (p.turnback ? 145 * small : 40), Math.max(at, foot) + half, base + 12];
+      return p.turnback ? [column, [foot - 130, base, foot + 130, base + 40]] : [column];
+    });
+    busy.push(...columns);
+    const names = lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, around, busy, middle);
+    // 底图的地名要让开的地方。用户自己拖地图时，画面上的位置会变，所以只避开路线的名字。
+    const keep = names.map((n) => [...n.box]);
+    if (stage.tops.size) {
+      keep.push([0, 0, size.width, 64], [0, size.height - around.bottom * 0.75, size.width - around.right + 60, size.height]);
+      if (label) keep.push([middleOf(label.at) - 150 * small, flat.project(label.at)[1]! - 12, middleOf(label.at) + 150 * small, flat.project(label.at)[1]! + 90]);
+      keep.push(...columns);
+    }
+    return { names, keep };
     // 断口的位置每场固定，不用跟着每一格重算
   }, [shots, settled, size, stage, day, routes, safe, small]);
+  useEffect(() => {
+    if (!view) return;
+    const { map } = view;
+    const look = shots[settled]!.close ?? shots[settled]!.city;
+    const flat = viewportOf(look, size);
+    const tell = () => keepOut(map, keep, live.peak.pillars.map((p) => p.name), (x, y) => flat.unproject([x, y]) as [number, number], look.zoom - 0.7);
+    if (map.getSource("busy")) return tell();
+    map.once("style.load", tell);
+    return () => {
+      map.off("style.load", tell);
+    };
+    // 站名每场固定，改人数时不用重来
+  }, [view, keep]);
   /** 这个地方会不会碰到折返站的大数字 */
   const onLabel = (left: number, right: number, top: number, bottom: number) =>
     live.peak.pillars.some((p) => {
@@ -318,10 +351,28 @@ function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x:
   return out;
 }
 
-type Side = "above" | "right" | "left";
+/** 站名写在哪里：离柱顶几格，往哪边排 */
+interface NameSpot {
+  dx: number;
+  dy: number;
+  align: "center" | "left" | "right";
+}
 
-/** 中间小站的名字：先试柱顶，再试右边、左边。都会撞到别的字或柱子，才不显示。 */
-function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number; foot: number }>, scale: number): Map<string, Side> {
+/** 站名在画面上有多宽。跟 style.css 的 .pillar-name 用一样的字。 */
+const widths = new Map<string, number>();
+let pen: CanvasRenderingContext2D | null = null;
+function widthOf(name: string): number {
+  let wide = widths.get(name);
+  if (wide === undefined) {
+    pen ??= document.createElement("canvas").getContext("2d")!;
+    pen.font = '11px "IBM Plex Sans Variable"';
+    widths.set(name, (wide = pen.measureText(name).width + 4));
+  }
+  return wide;
+}
+
+/** 中间小站的名字：先试柱顶，再试旁边（从柱顶往下）、柱顶高一行、柱脚下面。都会撞到别的字或柱子，才不显示。 */
+function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number; foot: number }>, scale: number): Map<string, NameSpot> {
   const mid = spot.get("break");
   const taken: (Box & { of?: string })[] = mid ? [{ left: mid.x - 135 * scale, right: mid.x + 135 * scale, top: mid.top + 24, bottom: mid.top + 110 * scale }] : [];
   for (const p of pillars) {
@@ -334,24 +385,34 @@ function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: n
     }
     // 「TURNBACK」在柱脚的外侧
     if (p.turnback) taken.push(foot < (mid?.x ?? 0) ? { left: foot - 130, right: foot, top: base + 4, bottom: base + 38 } : { left: foot, right: foot + 130, top: base + 4, bottom: base + 38 });
+    // 每根小柱子的正上方只能写自己的名字，不然会认错站
+    if (!p.turnback) taken.push({ left: x - 16 * scale, right: x + 16 * scale, top: top - 34, bottom: top, of: p.gate });
     if (p.turnback) taken.push({ left: x - 105 * scale, right: x + 105 * scale, top: top - 140 * scale, bottom: top });
   }
-  const out = new Map<string, Side>();
+  const out = new Map<string, NameSpot>();
   for (const p of pillars.filter((q) => !q.turnback).sort((a, b) => b.people - a.people)) {
-    const { x, top } = spot.get(p.gate)!;
-    const wide = p.name.length * 5.6 + 4;
-    const beside = 21; // 跟 style.css 的 .pillar-name 一样
-    const all: [Side, Box][] = [
-      ["above", { left: x - wide / 2, right: x + wide / 2, top: top - 26, bottom: top - 9 }],
-      ["right", { left: x + beside, right: x + beside + wide, top: top - 8, bottom: top + 9 }],
-      ["left", { left: x - beside - wide, right: x - beside, top: top - 8, bottom: top + 9 }],
-    ];
+    const { x, top, base, foot } = spot.get(p.gate)!;
+    const wide = widthOf(p.name);
+    const beside = 21;
+    const line = 14; // 跟 style.css 的 .pillar-name 一样高
+    const over = (up: number): NameSpot => ({ dx: 0, dy: -up - line, align: "center" });
     // 手机上放旁边会像是别根柱子的名字，所以只放柱顶
-    const tries = scale < 0.6 ? all.slice(0, 1) : all;
-    const free = tries.find(([, own]) => !taken.some((o) => o.of !== p.gate && own.left < o.right && o.left < own.right && own.top < o.bottom && o.top < own.bottom));
+    const near = scale < 0.6 ? [] : [0, 0.5, 0.9].flatMap((down): NameSpot[] => {
+      const [dx, dy] = [(foot - x) * down, (base - top) * down - line / 2];
+      return [{ dx: dx + beside, dy, align: "left" }, { dx: dx - beside, dy, align: "right" }];
+    });
+    const under: NameSpot[] = scale < 0.6 ? [] : [{ dx: foot - x, dy: base - top + 15, align: "center" }];
+    const boxOf = ({ dx, dy, align }: NameSpot): Box => {
+      const left = x + dx - (align === "center" ? wide / 2 : align === "left" ? 0 : wide);
+      return { left, right: left + wide, top: top + dy - 2, bottom: top + dy + line + 1 };
+    };
+    const free = [over(10), ...near.slice(0, 2), over(24), ...near.slice(2), ...under].find((to) => {
+      const own = boxOf(to);
+      return !taken.some((o) => o.of !== p.gate && own.left < o.right && o.left < own.right && own.top < o.bottom && o.top < own.bottom);
+    });
     if (!free) continue;
-    out.set(p.gate, free[0]);
-    taken.push(free[1]);
+    out.set(p.gate, free);
+    taken.push(boxOf(free));
   }
   return out;
 }
@@ -386,9 +447,12 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin, pl
   );
 }
 
-function PillarLabel({ pillar: { name, turnback }, text: { people, waiting }, side }: { pillar: Pillar; text: PillarText; side?: Side }) {
+function PillarLabel({ pillar: { name, turnback }, text: { people, waiting }, side }: { pillar: Pillar; text: PillarText; side?: NameSpot }) {
   // 中间的小站只写站名，人数在面板的表格里
-  if (!turnback) return <p className={`pillar-name ${side ?? "above"}`}>{name}</p>;
+  if (!turnback) {
+    const { dx, dy, align } = side ?? { dx: 0, dy: 0, align: "center" };
+    return <p className="pillar-name" style={{ left: dx, top: dy, transform: `translateX(${{ center: -50, left: 0, right: -100 }[align]}%)` }}>{name}</p>;
+  }
   const n = (x: number) => Math.round(x).toLocaleString("en-US");
   const onlyWaiting = people === null;
   return (

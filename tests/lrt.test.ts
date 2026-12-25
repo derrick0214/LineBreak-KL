@@ -1,7 +1,9 @@
 import { expect, it } from "vitest";
-import { metresBetween, RoutePath } from "../src/scene/geometry";
+import { metresBetween, parseRoutes, RoutePath, trackStretches } from "../src/scene/geometry";
 import { busBody, busesOn } from "../src/scene/buses";
 import { lrt, type Train } from "../src/scene/lrt";
+import { runMinutes, shuttleRuns } from "../src/scene/trains";
+import { base, read } from "./helpers";
 
 const path = new RoutePath([[101.6, 3.1], [101.62, 3.1], [101.63, 3.11]]);
 const train: Train = { path, from: 200, length: 660, way: 1, away: 0 };
@@ -34,4 +36,18 @@ it("巴士的车头朝着开的方向，回程会掉头", () => {
   expect(go!.facing[0]).toBeCloseTo(1);
   expect(back!.facing[0]).toBeCloseTo(-1);
   expect(busBody(go!, 1).length).toBeGreaterThan(10);
+});
+
+it("每一段都画得出接驳列车，换乘站也不会拿错别条线的月台", async () => {
+  const { net } = base;
+  const stretches = trackStretches(net, parseRoutes(await read("lines.geojson")));
+  for (const [key, [a, b]] of net.tracks) {
+    const line = net.stations.get(a)!.line;
+    const [there, back] = shuttleRuns(net, stretches, [net.gateOf(a), net.gateOf(b)], [line]);
+    expect(runMinutes(there!), key).toBeCloseTo(net.trackMinutes.get(key)!);
+    expect(back!.metres, key).toEqual([...there!.metres].reverse());
+  }
+  // 换乘站 Kwasa Damansara 先列的是 Kajang 线的月台，以前会黑屏
+  expect(shuttleRuns(net, stretches, ["KG04", "PYL03"], ["PYL"])).toHaveLength(2);
+  expect(shuttleRuns(net, stretches, ["KG04", "PYL03"], ["KJ"])).toEqual([]);
 });

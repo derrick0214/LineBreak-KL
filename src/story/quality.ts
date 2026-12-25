@@ -36,10 +36,10 @@ export function qualityOf(net: Network, trips: readonly Trip[]): Map<string, Qua
 export function warningsFor(name: string, q: Quality): string[] {
   const out: string[] = [];
   if (q.inside < ENOUGH) {
-    out.push(`${name} line data is incomplete: only about ${Math.round(q.inside * 100)}% of station pairs on the line have counts. The real number needing a shuttle is higher, so do not use this to decide how many buses to send.`);
+    out.push(`${name} line data is incomplete: only about ${Math.round(q.inside * 100)}% of station pairs have counts. The real need is higher, so do not plan buses from this.`);
   }
   if (!q.crossing) {
-    out.push(`${name} line data has no trips to or from other lines, so only trips within the line are counted. The real number needing a shuttle is higher.`);
+    out.push(`${name} line data has no trips to or from other lines, so only trips within the line are counted. The real need is higher.`);
   }
   return out;
 }

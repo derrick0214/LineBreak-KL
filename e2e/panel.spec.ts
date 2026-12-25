@@ -82,10 +82,10 @@ test("面板可以收起，也可以从别的章节打开", async ({ page }) => 
   await expect(heading(page)).toHaveText(/waiting/);
 });
 
-for (const [width, height] of [[1920, 1080], [1366, 768]] as const) {
+for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const) {
   test(`右栏一屏看得完：${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const slug of ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick/KJ14-KJ15"]) {
+    for (const slug of ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick/KJ14-KJ15", "pick/PYL01-PYL03"]) {
       await page.goto("about:blank");
       await page.goto(`/#${slug}`);
       await page.waitForSelector("[data-ready]");
@@ -109,4 +109,28 @@ test("跟按进站人数派比的百分比，照现在的设定算", async ({ pa
   await page.goto("/#2026-12-08");
   await expect(page.getByText("All three tie with this many buses")).toBeVisible();
   await expect(page.locator(".rivals .tag")).toHaveCount(0);
+  // 写出来的数字差 1 人，就不能说平手
+  await page.goto("/#2026-11-26");
+  await page.getByRole("spinbutton", { name: "Buses now" }).fill("3");
+  await expect(page.getByText("All three are within 1 person with this many buses")).toBeVisible();
+});
+
+test("标题、地图和表格上在等的人数加起来一样", async ({ page }) => {
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-arrived]");
+  const slider = page.getByRole("slider", { name: "Timeline" });
+  await slider.fill("50");
+  await page.getByRole("spinbutton", { name: "Buses now" }).fill("0");
+  const n = (s: string) => Number(s.replace(/\D/g, ""));
+  for (let t = 48; t < 60; t += 0.7) {
+    await slider.fill(t.toFixed(1));
+    const seen = await page.evaluate(() => ({
+      title: document.querySelector("h1")!.innerText,
+      rows: [...document.querySelectorAll<HTMLElement>(".panel section:not(.card) tbody tr")].map((r) => [r.querySelector("th")!.innerText, (r.lastElementChild as HTMLElement).innerText]),
+      map: [...document.querySelectorAll<HTMLElement>(".pillar-label")].map((p) => [p.querySelector<HTMLElement>(".station")!.innerText, p.querySelector("strong")!.firstElementChild!.textContent!]),
+    }));
+    expect(seen.rows.length).toBeGreaterThan(0);
+    expect(seen.rows.reduce((a, r) => a + n(r[1]!), 0), seen.title).toBe(/^[\d,]+ people/.test(seen.title) ? n(seen.title.split(" ")[0]!) : 0);
+    for (const [name, count] of seen.map) expect(n(count!)).toBe(n(seen.rows.find((r) => r[0] === name)![1]!));
+  }
 });

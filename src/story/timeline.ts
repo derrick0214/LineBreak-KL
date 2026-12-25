@@ -192,6 +192,19 @@ export function stepAt(plan: Plan, minute: number): Plan["steps"][number] {
 /** 这一刻有几辆巴士在跑。用不到的不算。 */
 export const busesOut = (plan: Plan, minute: number): number => [...stepAt(plan, minute).buses.values()].reduce((a, b) => a + b, 0);
 
+/** 这一刻每个站几人在等，都是整数，加起来等于总数四舍五入。各自四舍五入的话，加起来会差一两个人。 */
+export function wholeWaiting(plan: Plan, minute: number): Map<string, number> {
+  const exact = [...stepAt(plan, minute).backlog.keys()].map((gate) => ({ gate, n: waitingAt(plan, gate, minute) }));
+  const out = new Map(exact.map(({ gate, n }) => [gate, Math.floor(n)]));
+  let left = Math.round(exact.reduce((a, { n }) => a + n, 0)) - [...out.values()].reduce((a, b) => a + b, 0);
+  // 零头最大的先补上一个人
+  for (const { gate } of exact.sort((a, b) => (b.n % 1) - (a.n % 1))) {
+    if (left-- <= 0) break;
+    out.set(gate, out.get(gate)! + 1);
+  }
+  return out;
+}
+
 /** 这一刻某个站还有几人在等。每一步之间照直线变化。 */
 export function waitingAt(plan: Plan, gate: string, minute: number): number {
   const i = plan.steps.indexOf(stepAt(plan, minute));

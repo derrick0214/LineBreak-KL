@@ -29,6 +29,21 @@ export function runAlong(net: Network, stretches: ReadonlyMap<string, Stretch>, 
   return { path, minutes, metres };
 }
 
+/**
+ * 接驳列车：资料只写两端时，补上中间的站，来回各一条。
+ * 换乘站在几条线上都有月台，所以要先找两端都有月台的那条线。lines：断口经过的线。
+ */
+export function shuttleRuns(net: Network, stretches: ReadonlyMap<string, Stretch>, gates: readonly string[], lines: readonly string[]): Run[] {
+  for (const line of lines) {
+    const ids = [...net.stations.values()].filter((s) => s.line === line).map((s) => s.id);
+    const [i, j] = [gates[0]!, gates.at(-1)!].map((g) => ids.findIndex((id) => net.gateOf(id) === g)) as [number, number];
+    if (i < 0 || j < 0 || i === j) continue;
+    const between = ids.slice(Math.min(i, j), Math.max(i, j) + 1);
+    return [between, [...between].reverse()].map((list) => runAlong(net, stretches, list));
+  }
+  return [];
+}
+
 export const runMinutes = (run: Run): number => run.minutes.at(-1)!;
 
 /** 离第一站几分钟的地方，画一列车。room：在第一站要停在几米外，才不会插进人柱。 */

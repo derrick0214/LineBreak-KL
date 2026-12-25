@@ -11,12 +11,13 @@ import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
 import type { TalkDays } from "./story/talk";
-import { busesOut, clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, stepAt, waitingAt } from "./story/timeline";
+import { busesOut, clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, stepAt, wholeWaiting } from "./story/timeline";
 import { About } from "./ui/About";
 import { Figures } from "./ui/Figures";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
 import { NoticeReader } from "./ui/Reader";
+import { Rescue } from "./ui/Rescue";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Talk } from "./ui/Talk";
 import { replaySafe } from "./ui/safe";
@@ -79,6 +80,11 @@ export function App() {
   const [error, setError] = useState(false);
   const [load] = useState(makeLoader);
   const latest = useRef("");
+  /** 从整个半岛飞进来，只在第一次 */
+  const [arrived, setArrived] = useState(false);
+  const onArrive = useCallback(() => setArrived(true), []);
+  /** 按钮点进故事的，马上开始播；用网址打开的，等讲的人按 */
+  const clicked = useRef(false);
 
   const open = useCallback(
     (slug: string) => {
@@ -104,15 +110,33 @@ export function App() {
 
   if (error) return <p className="failed">The data did not load. Please reload the page.</p>;
   if (!data) return null;
-  const go = (slug: string) => (window.location.hash = slug);
-  if (data.talk) return <Talk net={data.base.net} routes={data.routes} days={data.talk} onLeave={() => go(PICKING.slug)} />;
-  return <Replay {...data} onOpen={go} />;
+  const go = (slug: string) => {
+    clicked.current = slug === TALK_SLUG;
+    window.location.hash = slug;
+  };
+  // 画面出错时不能只剩黑屏；换一场就再试一次
+  return (
+    <Rescue page={data.talk ? TALK_SLUG : data.day.key} onBack={() => go(PICKING.slug)}>
+      {data.talk ? (
+        <Talk net={data.base.net} routes={data.routes} days={data.talk} autoplay={clicked.current} onLeave={() => go(PICKING.slug)} />
+      ) : (
+        <Replay {...data} onOpen={go} landed={arrived} onArrive={onArrive} />
+      )}
+    </Rescue>
+  );
 }
 
 /** 屏幕窄时，面板会盖住画面，所以先收起来 */
 const roomForPanel = () => window.innerWidth >= 900;
 
-function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOpen: (slug: string) => void }) {
+interface ReplayProps extends Loaded {
+  onOpen: (slug: string) => void;
+  /** 这次打开网页，飞进 KL 过了没有 */
+  landed: boolean;
+  onArrive: () => void;
+}
+
+function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive }: ReplayProps) {
   // 用户要求减少动画时，不俯冲，停住时也不流动
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const picking = day.closed.size === 0;
@@ -124,11 +148,11 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
   const { t, playing, play, pause, seek } = player;
   const [ready, setReady] = useState(false);
   /** 第一次打开，从整个半岛飞进来；之后换场只从 KL 俯冲 */
-  const [arrived, setArrived] = useState(still);
+  const arrived = still || landed;
   const dive = ease(useDive(day.key, ready, still || (picking && arrived), arrived ? DIVE_MS : ARRIVE_MS));
   useEffect(() => {
-    if (dive === 1) setArrived(true);
-  }, [dive]);
+    if (dive === 1) onArrive();
+  }, [dive, onArrive]);
   const idle = useIdle(ready && !playing && !still);
 
   const [changed, setChanged] = useState<Readonly<Record<string, Settings>>>({});
@@ -301,7 +325,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       return noticeCaption(status!, story.broken.title);
     case "setdown": {
       const turnbacks = peak.pillars.filter((p) => p.turnback).length;
-      const total = peak.pillars.reduce((n, p) => n + p.people, 0);
+      const total = peak.pillars.reduce((n, p) => n + Math.round(p.people), 0); // 跟柱子上的数字加起来一样
       return [
         <><Clock minute={story.startMin + Math.max(0, frame.minute)} />, whole trains emptied</>,
         `${sandbox ? `${story.broken.title}. ` : ""}Trains turn back at each end of the break, and everyone has to get off.`,
@@ -328,7 +352,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       const now = settings.buses[0]!.count;
       const later = settings.buses.slice(1).reduce((n, b) => n + b.count, 0);
       const none = now + later === 0;
-      const waiting = Math.round(peak.pillars.reduce((n, p) => n + waitingAt(plan, p.gate, frame.busMinute), 0));
+      const waiting = [...wholeWaiting(plan, frame.busMinute).values()].reduce((a, b) => a + b, 0);
       const before = plan.steps.some((x) => x.at < frame.busMinute && [...x.backlog.values()].some((n) => n >= 0.5));
       const short = shortClause(plan, day.trusted, none);
       const sent = `${buses(now)} ${now === 1 ? "goes" : "go"} out`;

@@ -17,15 +17,17 @@ interface Props {
   net: Network;
   routes: ReadonlyMap<string, Route>;
   days: TalkDays;
+  /** 按按钮进来的，准备好就开始播 */
+  autoplay: boolean;
   onLeave: () => void;
 }
 
 /** 录像程序用这个事件指定第几秒，一格一格录 */
 export const SEEK = "linebreak:seek";
 
-export function Talk({ net, routes, days, onLeave }: Props) {
+export function Talk({ net, routes, days, autoplay, onLeave }: Props) {
   const player = usePlayer(durationOf(TALK), 0);
-  const { t, seek } = player;
+  const { t, seek, play } = player;
   const [recording, setRecording] = useState(false);
   const [ready, setReady] = useState(false);
   const settings = useMemo(() => talkSettings(days), [days]);
@@ -37,6 +39,10 @@ export function Talk({ net, routes, days, onLeave }: Props) {
     [day, used, plan],
   );
   const words = useMemo(() => wordsOf(days, settings), [days, settings]);
+
+  useEffect(() => {
+    if (ready && autoplay) play();
+  }, [ready, autoplay, play]);
 
   useEffect(() => {
     const onSeek = (e: Event) => {

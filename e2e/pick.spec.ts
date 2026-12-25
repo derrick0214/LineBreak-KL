@@ -147,3 +147,34 @@ test("改了巴士数量，马上看到巴士开出去；用不到的，写明�
   await expect(caption).toContainText("No buses are on the road right now. The shuttle train can carry everyone.");
   await expect(page.locator(".break-label")).not.toContainText("plus buses");
 });
+
+test("换乘站旁边的几段，点断后不会黑屏", async ({ page }) => {
+  const crashes = await open(page, "pick");
+  await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Putrajaya" });
+  await page.getByRole("button", { name: "Cut this segment" }).click(); // 选单一开始的那一段
+  await expect(page.locator("header")).toContainText("Kwasa Damansara to Kampung Selamat is cut");
+  for (const slug of ["PYL22-PYL23", "PYL23-PYL24", "SP11-SP12", "SP29-SP31"]) {
+    await page.goto(`/#pick/${slug}`);
+    await expect.poll(() => page.locator("[data-ready]").count()).toBe(1);
+    await expect(page.locator("header")).toContainText("is cut");
+    const slider = page.getByRole("slider", { name: "Timeline" });
+    await slider.fill((await slider.getAttribute("max"))!);
+    await expect(heading(page)).toContainText(/waiting at/);
+  }
+  expect(crashes).toEqual([]);
+});
+
+test("画面出错时有说明和按钮，不会只剩黑屏", async ({ page }) => {
+  await page.goto("/#talk");
+  await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
+  await page.evaluate(() => {
+    const real = window.matchMedia;
+    window.matchMedia = () => { throw new Error("故意弄坏"); };
+    Object.assign(window, { repair: () => (window.matchMedia = real) });
+  });
+  await page.getByRole("button", { name: "Exit" }).click();
+  await expect(page.getByRole("alert")).toContainText("This view could not be drawn.");
+  await page.evaluate(() => (window as unknown as { repair: () => void }).repair());
+  await page.getByRole("button", { name: "Back to Cut a segment" }).click();
+  await expect(heading(page)).toHaveText("Cut any segment");
+});

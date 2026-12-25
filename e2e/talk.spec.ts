@@ -51,6 +51,22 @@ test("空白键开始和暂停，左右键跳一段，Esc 离开", async ({ page
   expect(page.url()).toContain("#pick");
 });
 
+test("按按钮进来就自己开始播；离开后直接看到 KL，不再从半岛飞一次", async ({ page }) => {
+  await page.goto("/#pick");
+  await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 20_000 });
+  await page.getByRole("button", { name: "90-second story" }).click();
+  await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
+  await expect.poll(async () => Number(await page.getByRole("slider", { name: "Timeline" }).inputValue())).toBeGreaterThan(0.5);
+  await page.keyboard.press("Space");
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+  // 1280 宽时每一段的名字都写得完整
+  await page.setViewportSize({ width: 1280, height: 720 });
+  expect(await page.locator(".chapters button").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
+  await page.getByRole("button", { name: "Exit" }).click();
+  await expect(heading(page)).toHaveText("Cut any segment");
+  await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 300 });
+});
+
 const file = "offline/LineBreak-KL.html";
 test("离线文件双击就能开，完全不用网络", async ({ browser }) => {
   test.skip(!existsSync(file), "还没做离线版：npm run offline");

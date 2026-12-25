@@ -60,7 +60,7 @@ export function SegmentPicker({ net, routes, warnings, track, done, onPreview, o
         </select>
       </label>
       {!(done && track && lineOf(track) === line) && warnings.get(line)!.map((w) => <p key={w} className="warning">{w}</p>)}
-      <button type="submit" className="cut" disabled={done && current === track}>{done && current === track ? "Already cut" : "Cut this segment"}</button>
+      {!(done && current === track) && <button type="submit" className="cut">Cut this segment</button>}
     </form>
   );
 }

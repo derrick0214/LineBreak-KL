@@ -43,7 +43,7 @@ function Ask<T>({ kind, label, placeholder, onRead, onManual }: AskProps<T>) {
     <div className="ask">
       <label>
         {label}
-        <textarea rows={kind === "notice" ? 5 : 2} value={text} placeholder={placeholder} disabled={busy} onChange={(e) => setText(e.currentTarget.value)} />
+        <textarea rows={kind === "notice" ? 5 : 3} value={text} placeholder={placeholder} disabled={busy} onChange={(e) => setText(e.currentTarget.value)} />
       </label>
       <div className="row">
         {ai.ready && (
@@ -161,7 +161,8 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
   return (
     <form className="check" aria-label="Check" onSubmit={(e) => { e.preventDefault(); if (section) onConfirm(section); }}>
       <Source original={original} unsure={reading?.unsure ?? null} />
-      <Row name="Status now" quote={<Quote original={original} quote={reading?.status_quote ?? null} />}>
+      <p className="note">Kelana Jaya line only, from Gombak to Putra Heights.</p>
+      <Row wide name="Status now" quote={<Quote original={original} quote={reading?.status_quote ?? null} />}>
         <select aria-label="Status now" value={draft.status} onChange={(e) => edit({ status: e.currentTarget.value as NoticeStatus | "" })}>
           <option value="">Unknown</option>
           {Object.entries(STATUS_NAMES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -169,10 +170,10 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
       </Row>
       {draft.status === "split" && (
         <>
-          <Row name="Trains from Gombak turn back at" quote={<Quote original={original} quote={reading?.from_gombak_quote ?? null} />}>
+          <Row wide name="Trains from Gombak turn back at" quote={<Quote original={original} quote={reading?.from_gombak_quote ?? null} />}>
             {stations("Trains from Gombak turn back at", draft.fromGombak, (fromGombak) => edit({ fromGombak }))}
           </Row>
-          <Row name="Trains from Putra Heights turn back at" quote={<Quote original={original} quote={reading?.from_putra_quote ?? null} />}>
+          <Row wide name="Trains from Putra Heights turn back at" quote={<Quote original={original} quote={reading?.from_putra_quote ?? null} />}>
             {stations("Trains from Putra Heights turn back at", draft.fromPutra, (fromPutra) => edit({ fromPutra }))}
           </Row>
           {reading?.bus && <p className="note">The notice says shuttle buses run from {reading.bus.from} to {reading.bus.to}.</p>}
@@ -184,8 +185,9 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
   );
 }
 
-const Row = ({ name, quote, children }: { name: string; quote: ReactNode; children: ReactNode }) => (
-  <div className="field">
+/** wide：名字放上面，选单才有地方写完整 */
+const Row = ({ name, quote, wide, children }: { name: string; quote: ReactNode; wide?: boolean; children: ReactNode }) => (
+  <div className={wide ? "field wide" : "field"}>
     <span>{name}</span>
     <div>{children}</div>
     {quote}

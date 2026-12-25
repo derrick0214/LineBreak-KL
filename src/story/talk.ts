@@ -15,7 +15,7 @@ const ACTS: readonly [Act, string, number][] = [
   ["ask", "One sentence", 10],
   ["buses", "Send buses", 10],
   ["six", "Only 6 buses", 8],
-  ["more", "Call for help", 7],
+  ["more", "Get help", 7],
   ["real", "The real loss", 15],
 ];
 

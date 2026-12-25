@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useState } from "react";
 import type { Pillar } from "../story/moment";
 import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/incident";
-import { clockText, stepAt, waitingAt } from "../story/timeline";
+import { clockText, stepAt, wholeWaiting } from "../story/timeline";
 import { Figures } from "./Figures";
 import { SpeechReader } from "./Reader";
 import { buses as busCount, hours, people, percent, shortText, span } from "./words";
@@ -180,7 +180,10 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
 /** 最多时有几人在等，画成长短。百分比只比最多的那一刻，照现在的设定算，比较差时也照写；最后剩几人写在旁边。 */
 function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
   const longest = Math.max(1, ...rivals.map((r) => r.most));
-  const same = rivals.every((r) => Math.abs(r.most - rivals[0]!.most) < 1 && Math.abs(r.atEnd - rivals[0]!.atEnd) < 1);
+  // 画面上写的数字一样才叫平手；差不到 1 人的是四舍五入，说「差不多」
+  const off = (of: "most" | "atEnd") => Math.max(...rivals.map((r) => Math.abs(r[of] - rivals[0]![of])));
+  const near = off("most") <= 1 && off("atEnd") <= 1;
+  const same = rivals.every((r) => people(r.most) === people(rivals[0]!.most) && people(r.atEnd) === people(rivals[0]!.atEnd));
   const change = rivals[1]!.most >= 1 ? Math.round(100 * (rivals[0]!.most / rivals[1]!.most - 1)) : 0;
   return (
     <section className="card">
@@ -200,7 +203,7 @@ function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
           ))}
         </tbody>
       </table>
-      <p className="note">{longest === 1 ? "Nobody has to wait" : same ? "Simulated. All three tie with this many buses" : "Simulated · lower is better"}</p>
+      <p className="note">{longest === 1 ? "Nobody has to wait" : near ? `Simulated. All three ${same ? "tie" : "are within 1 person"} with this many buses` : "Simulated · lower is better"}</p>
     </section>
   );
 }
@@ -218,6 +221,7 @@ function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
   const step = stepAt(plan, minute);
   const next = plan.steps[plan.steps.indexOf(step) + 1]?.at ?? s.durationMin;
   const here = s.buses.reduce((n, b) => n + (b.arrivesAt <= step.at ? b.count : 0), 0);
+  const waiting = wholeWaiting(plan, minute);
   const spare = here - [...step.buses.values()].reduce((a, b) => a + b, 0);
   return (
     <section>
@@ -229,7 +233,7 @@ function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
             <tr key={p.gate}>
               <th scope="row">{p.name}</th>
               <td>{step.buses.get(p.gate)}</td>
-              <td><Figures>{people(waitingAt(plan, p.gate, minute))}</Figures></td>
+              <td><Figures>{people(waiting.get(p.gate)!)}</Figures></td>
             </tr>
           ))}
         </tbody>

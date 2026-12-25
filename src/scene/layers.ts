@@ -6,7 +6,7 @@ import type { Plan } from "../engine/plan";
 import type { Day, Peak } from "../story/incident";
 import { runTimes } from "../story/moment";
 import type { Status } from "../story/notices";
-import { clamp01, type Frame, pillarAt, SETTLE, stepAt, waitingAt } from "../story/timeline";
+import { clamp01, type Frame, pillarAt, SETTLE, stepAt, waitingAt, wholeWaiting } from "../story/timeline";
 import type { Block } from "./block";
 import { busBody, busesOn, type BusSpot } from "./buses";
 import { columns, type Pile, type Ripple, ripples } from "./columns";
@@ -16,7 +16,7 @@ import { lrt, type Train } from "./lrt";
 import { BREAK, CARRIED, dimmed, FAR, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, vivid, VOID, WAITING } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
 import type { Stage } from "./stage";
-import { type Run, runAlong, shuttleTrains, turningTrains } from "./trains";
+import { type Run, runAlong, shuttleRuns, shuttleTrains, turningTrains } from "./trains";
 
 /** 贴在画面上的字，位置跟着镜头走 */
 export interface Anchor {
@@ -92,7 +92,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
   );
   const cuts = cutSections([...day.closed].map((k) => stretches.get(k)!));
   const sides = turningRuns(net, stretches, day);
-  const shuttles = shuttle ? shuttleRuns(net, stretches, shuttle.gates) : [];
+  const shuttles = shuttle ? shuttleRuns(net, stretches, shuttle.gates, day.lines) : [];
   const trainLength = 660 * scale;
   const colorOf = new Map([...routes.values()].map((r) => [r.path, vivid(r.color)]));
   // 开始前的列车也照一样的间隔，画面才不会空
@@ -154,6 +154,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const waiting: number[] = [];
     const buses: BusSpot[] = [];
     const pillars = new Map<string, PillarText>();
+    const whole = f.dispatch === 0 ? null : wholeWaiting(plan, f.busMinute);
     const [longest] = cuts;
     const anchors: Anchor[] = [
       { key: "city", at: place("KJ15"), metres: 0 },
@@ -172,7 +173,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
         piles.push({ at, carried: state.carried * metresPerPerson, waiting: state.waiting * metresPerPerson });
       } else {
         height = waitingAt(plan, p.gate, f.busMinute);
-        pillars.set(p.gate, { people: null, waiting: height });
+        pillars.set(p.gate, { people: null, waiting: whole!.get(p.gate)! });
         stack.addWaiting(height, waiting);
         piles.push({ at, carried: 0, waiting: height * metresPerPerson });
         const count = stepAt(plan, f.busMinute).buses.get(p.gate)!;
@@ -281,14 +282,6 @@ function turningRuns(net: Network, stretches: ReadonlyMap<string, Stretch>, day:
     }
   }
   return runs;
-}
-
-/** 接驳列车：资料只写两端时，补上中间的站，来回各一条 */
-function shuttleRuns(net: Network, stretches: ReadonlyMap<string, Stretch>, gates: readonly string[]): Run[] {
-  const [start, end] = [net.platformsAt(gates[0]!)[0]!, net.platformsAt(gates.at(-1)!)[0]!];
-  const ids = [...net.stations.values()].filter((s) => s.line === net.stations.get(start)!.line).map((s) => s.id);
-  const between = ids.slice(ids.indexOf(start), ids.indexOf(end) + 1);
-  return [between, [...between].reverse()].map((list) => runAlong(net, stretches, list));
 }
 
 const strokes = (id: string, paths: LngLat[][], color: Rgb, width: number, opacity = 1, round = true) =>

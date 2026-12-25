@@ -93,5 +93,5 @@ await page.evaluate(
 await (await saving).saveAs(OUT);
 await browser.close();
 rmSync(FRAMES, { recursive: true, force: true });
-writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet. Choose \"90-second story\" at the top left and press Space to start.\r\nLineBreak-KL-90s.mp4 is a silent recording of the same story.\r\n");
+writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet. Choose \"90-second story\" at the top and it starts playing. Press Space to pause.\r\nLineBreak-KL-90s.mp4 is a silent recording of the same story.\r\n");
 console.log(`做好了：${OUT}，${(readFileSync(OUT).length / 1e6).toFixed(1)} MB，共 ${Math.round((Date.now() - started) / 1000)} 秒`);

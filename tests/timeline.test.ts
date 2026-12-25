@@ -1,12 +1,27 @@
 import { describe, expect, it } from "vitest";
 import { loadDay } from "../src/story/incident";
 import { runTimes } from "../src/story/moment";
-import { clockText, durationOf, frameAt, pillarAt } from "../src/story/timeline";
+import { clockText, durationOf, frameAt, pillarAt, waitingAt, wholeWaiting } from "../src/story/timeline";
 import { base, IDS, read, sum } from "./helpers";
 
 const days = await Promise.all(IDS.map((id) => loadDay(base, read, id)));
 const A = days[0]!;
 const frame = (t: number) => frameAt(t, A.chapters, A.notices, 120);
+
+it("每个站在等的人都是整数，加起来刚好是总数，而且只差不到 1 人", () => {
+  for (const d of days) {
+    const { plan } = d.dispatch({ ...d.defaults, buses: [{ count: 3, arrivesAt: 0 }] });
+    for (let m = 0; m <= 120; m += 1.7) {
+      const whole = wholeWaiting(plan, m);
+      const exact = [...whole.keys()].map((g) => waitingAt(plan, g, m));
+      expect(sum(whole.values())).toBe(Math.round(sum(exact)));
+      [...whole.values()].forEach((n, i) => {
+        expect(Number.isInteger(n)).toBe(true);
+        expect(Math.abs(n - exact[i]!)).toBeLessThan(1);
+      });
+    }
+  }
+});
 
 describe("时间轴", () => {
   it.each(days.map((d) => [d.id, d] as const))("%s：每一段接着上一段，最后一段是派巴士", (_, d) => {

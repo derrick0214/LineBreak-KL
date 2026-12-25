@@ -1,0 +1,415 @@
+{
+ "kind": "speech",
+ "at": "2026-12-25T00:26:39.858Z",
+ "fingerprint": "1b5c946d3d1fb974663201ba28e3a3ab1856fbc5d5bad617fc81d8f3f6fa5416",
+ "asked": "ilmu-glm-5.3",
+ "answered": [
+  "ilmu-glm-5.3"
+ ],
+ "effort": "max",
+ "ai": 17,
+ "rules": 1,
+ "total": 18,
+ "items": [
+  {
+   "id": "b1",
+   "reading": {
+    "now": 12,
+    "now_quote": "Now only got 12 buses standby",
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 20,
+      "quote": "another 4 on the way, ETA 20 mins."
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": []
+  },
+  {
+   "id": "b2",
+   "reading": {
+    "now": 10,
+    "now_quote": "Sekarang ada 10 bas je",
+    "arriving": [
+     {
+      "buses": 5,
+      "in_min": 25,
+      "quote": "lagi 5 biji sampai dalam 25 minit"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "arriving"
+   ]
+  },
+  {
+   "id": "b3",
+   "reading": {
+    "now": 8,
+    "now_quote": "手上现在只有 8 辆",
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 15,
+      "quote": "多 15 分钟会到 4 辆"
+     },
+     {
+      "buses": 6,
+      "in_min": 30,
+      "quote": "半个钟后再来 6 辆"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "arriving"
+   ]
+  },
+  {
+   "id": "b4",
+   "reading": {
+    "now": 12,
+    "now_quote": "总共 14 辆，不过 2 辆 rosak，目前只有 12 辆可以跑。",
+    "arriving": [],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now"
+   ]
+  },
+  {
+   "id": "b5",
+   "reading": {
+    "now": 13,
+    "now_quote": "We have 16 buses on paper, tapi 3 sangkut jam kat LDP, probably 30 mins late.",
+    "arriving": [
+     {
+      "buses": 3,
+      "in_min": 30,
+      "quote": "3 sangkut jam kat LDP, probably 30 mins late"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": "那3辆卡在LDP的巴士，调度员只说大概迟30分钟（估计值），实际几时到最好再确认。"
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b6",
+   "reading": {
+    "now": 11,
+    "now_quote": "Eh sorry, bukan 15, tinggal 11 bas je kat depot sekarang.",
+    "arriving": [],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now"
+   ]
+  },
+  {
+   "id": "b7",
+   "reading": {
+    "now": 14,
+    "now_quote": "手上现在 14 辆车",
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 20,
+      "quote": "等下 20 分钟补 4 辆"
+     }
+    ],
+    "duration_min": 120,
+    "duration_quote": "断电大概还要修两个钟",
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "duration_min",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b8",
+   "reading": {
+    "now": 10,
+    "now_quote": "目前只有 10 辆 bas",
+    "arriving": [],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": 45,
+    "round_trip_quote": "来回起码要 45 分钟",
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now",
+    "round_trip_min"
+   ]
+  },
+  {
+   "id": "b9",
+   "reading": {
+    "now": 0,
+    "now_quote": "Sekarang kosong bas kat sini",
+    "arriving": [
+     {
+      "buses": 6,
+      "in_min": 20,
+      "quote": "semua OTW dari depot, 6 biji sampai dalam 20 minit"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b10",
+   "reading": {
+    "now": 12,
+    "now_quote": "20 辆车里面，12 辆已经到了",
+    "arriving": [
+     {
+      "buses": 8,
+      "in_min": 35,
+      "quote": "剩下 8 辆要 35 分钟才到"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b11",
+   "reading": {
+    "now": 9,
+    "now_quote": "sekarang ada 9 辆先跑",
+    "arriving": [
+     {
+      "buses": 5,
+      "in_min": 15,
+      "quote": "lagi 5 biji OTW，around 15 mins"
+     }
+    ],
+    "duration_min": 180,
+    "duration_quote": "应该要顶 3 hours",
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "duration_min",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b12",
+   "reading": {
+    "now": 14,
+    "now_quote": "刚才讲的 18 辆要抽 4 辆去另一边，这边实际只剩 14 辆。",
+    "arriving": [],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now"
+   ]
+  },
+  {
+   "id": "b13",
+   "reading": {
+    "now": 8,
+    "now_quote": "8 辆已经 standby",
+    "arriving": [
+     {
+      "buses": 3,
+      "in_min": 15,
+      "quote": "另外 3 辆 suku jam lagi sampai"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "arriving"
+   ]
+  },
+  {
+   "id": "b14",
+   "reading": {
+    "now": 8,
+    "now_quote": "Sekarang ada lapan bas je",
+    "arriving": [
+     {
+      "buses": 4,
+      "in_min": 20,
+      "quote": "empat lagi on the way, maybe dua puluh minit"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b15",
+   "reading": {
+    "now": null,
+    "now_quote": null,
+    "arriving": [],
+    "duration_min": 120,
+    "duration_quote": "维修队讲至少要 2 小时",
+    "round_trip_min": 40,
+    "round_trip_quote": "来回大概要 40 分钟",
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "now",
+    "duration_min",
+    "round_trip_min"
+   ]
+  },
+  {
+   "id": "b16",
+   "reading": {
+    "now": 10,
+    "now_quote": "手里大概 10 到 12 辆 bas，先按保守 10 辆算",
+    "arriving": [
+     {
+      "buses": 5,
+      "in_min": 25,
+      "quote": "另外 5 辆 25 分钟后到"
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "arriving"
+   ]
+  },
+  {
+   "id": "b17",
+   "reading": {
+    "now": 7,
+    "now_quote": "Depot just released 7 buses now",
+    "arriving": [
+     {
+      "buses": 3,
+      "in_min": 10,
+      "quote": "plus 3 more in 10 mins"
+     }
+    ],
+    "duration_min": 90,
+    "duration_quote": "estimate disruption 1.5 hours",
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [],
+   "rules_wrong": [
+    "duration_min",
+    "arriving"
+   ]
+  },
+  {
+   "id": "b18",
+   "reading": {
+    "now": null,
+    "now_quote": null,
+    "arriving": [
+     {
+      "buses": 14,
+      "in_min": 15,
+      "quote": "Tadi kata 10 bas, sekarang tambah lagi 4 biji, semua tengah jalan, 15 minit baru sampai."
+     }
+    ],
+    "duration_min": null,
+    "duration_quote": null,
+    "round_trip_min": null,
+    "round_trip_quote": null,
+    "unsure": null
+   },
+   "ai_wrong": [
+    "now"
+   ],
+   "rules_wrong": [
+    "now",
+    "arriving"
+   ]
+  }
+ ]
+}

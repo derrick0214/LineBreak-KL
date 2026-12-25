@@ -1,11 +1,19 @@
 {
  "note": "Claude 自己出的练习题，补 speech_practice.json 没有的两格：还要修多久、巴士来回几分钟。只能练习，不能当盲测。",
  "items": [
-  { "id": "x1", "text": "手上 8 辆，技术组说还要修一个半小时", "answer": { "now": 8, "arriving": [], "duration_min": 90, "round_trip_min": null } },
-  { "id": "x2", "text": "traffic teruk, satu pusingan bas ambil 50 minit", "answer": { "now": null, "arriving": [], "duration_min": null, "round_trip_min": 50 } },
-  { "id": "x3", "text": "we have 9, one way about 20 min with this jam", "answer": { "now": 9, "arriving": [], "duration_min": null, "round_trip_min": 40 } },
-  { "id": "x4", "text": "5 辆已经到了，10 分钟后来 2 辆，半小时后再来 4 辆", "answer": { "now": 5, "arriving": [{ "buses": 2, "in_min": 10 }, { "buses": 4, "in_min": 30 }], "duration_min": null, "round_trip_min": null } },
-  { "id": "x5", "text": "depot kata ada bas nak hantar, tapi tak tahu berapa", "answer": { "now": null, "arriving": [{ "buses": null, "in_min": null }], "duration_min": null, "round_trip_min": null } },
-  { "id": "x6", "text": "不知道几时修好，先当我只有 6 辆", "answer": { "now": 6, "arriving": [], "duration_min": null, "round_trip_min": null } }
+  {"id": "x1", "text": "手上 8 辆，技术组说还要修一个半小时", "answer": {"now": 8, "arriving": [], "duration_min": 90, "round_trip_min": null}},
+  {"id": "x2", "text": "traffic teruk, satu pusingan bas ambil 50 minit", "answer": {"now": null, "arriving": [], "duration_min": null, "round_trip_min": 50}},
+  {"id": "x3", "text": "we have 9, one way about 20 min with this jam", "answer": {"now": 9, "arriving": [], "duration_min": null, "round_trip_min": 40}},
+  {"id": "x4", "text": "5 辆已经到了，10 分钟后来 2 辆，半小时后再来 4 辆", "answer": {"now": 5, "arriving": [{"buses": 2, "in_min": 10}, {"buses": 4, "in_min": 30}], "duration_min": null, "round_trip_min": null}},
+  {"id": "x5", "text": "depot kata ada bas nak hantar, tapi tak tahu berapa", "answer": {"now": null, "arriving": [{"buses": null, "in_min": null}], "duration_min": null, "round_trip_min": null}},
+  {"id": "x6", "text": "不知道几时修好，先当我只有 6 辆", "answer": {"now": 6, "arriving": [], "duration_min": null, "round_trip_min": null}},
+  {"id": "x7", "text": "total 16, tapi 3 rosak, 5 lagi on the way, sejam baru sampai", "answer": {"now": 8, "arriving": [{"buses": 5, "in_min": 60}], "duration_min": null, "round_trip_min": null}},
+  {"id": "x8", "text": "本来说来 6 辆，现在只来 4 辆，都要三刻钟，手上还有 7 辆", "answer": {"now": 7, "arriving": [{"buses": 4, "in_min": 45}], "duration_min": null, "round_trip_min": null}},
+  {"id": "x9", "text": "boleh guna 10, eh salah, 9 je. train dijangka pulih dalam dua jam", "answer": {"now": 9, "arriving": [], "duration_min": 120, "round_trip_min": null}},
+  {"id": "x10", "text": "巴士去一趟要 25 分钟，回来 20 分钟，修好大概要 45 分钟", "answer": {"now": null, "arriving": [], "duration_min": 45, "round_trip_min": 45}},
+  {"id": "x11", "text": "no more bus lah, all stuck at Federal Highway, don't know when can come", "answer": {"now": 0, "arriving": [{"buses": null, "in_min": null}], "duration_min": null, "round_trip_min": null}},
+  {"id": "x12", "text": "dozen bas standby, separuh kosong boleh jalan terus", "answer": {"now": 6, "arriving": [], "duration_min": null, "round_trip_min": null}},
+  {"id": "x13", "text": "应该有十来辆吧，你先等等我问一下", "answer": {"now": null, "arriving": [], "duration_min": null, "round_trip_min": null}},
+  {"id": "x14", "text": "kita ada 4, Bangsar bagi pinjam 3 lagi dah sampai pun", "answer": {"now": 7, "arriving": [], "duration_min": null, "round_trip_min": null}}
  ]
 }

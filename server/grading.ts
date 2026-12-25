@@ -1,15 +1,12 @@
 /** 考试用：提示词的指纹，和怎样算对。全部栏位都对才算对一题。 */
 import { createHash } from "node:crypto";
-import { z } from "zod";
 import type { NoticeReading } from "../src/reading/notice.ts";
 import type { SpeechReading } from "../src/reading/speech.ts";
-import { EFFORT, type Kind, MODEL, TASKS } from "./prompts.ts";
+import { EFFORT, instructions, type Kind, MODEL } from "./prompts.ts";
 
 /** 提示词、表格、模型、思考深度，改了任何一样，指纹就不同 */
-export function fingerprint(kind: Kind, task: { system: string; schema: z.ZodType } = TASKS[kind]): string {
-  const all = JSON.stringify([MODEL, EFFORT, task.system, z.toJSONSchema(task.schema)]);
-  return createHash("sha256").update(all).digest("hex");
-}
+export const fingerprint = (kind: Kind, words = instructions(kind)): string =>
+  createHash("sha256").update(JSON.stringify([MODEL, EFFORT, words])).digest("hex");
 
 export interface SpeechAnswer {
   now: number | null;

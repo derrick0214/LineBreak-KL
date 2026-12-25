@@ -8,8 +8,10 @@ import { z } from "zod";
 import { STATUSES } from "../src/reading/notice.ts";
 import { KJ_STATIONS } from "../src/reading/stations.ts";
 
-export const MODEL = "claude-opus-5-6";
-export const EFFORT = "medium";
+/** 用户的 ILMU 方案包含的模型。ilmu-v3.1 要另外充值。 */
+export const MODEL = "ilmu-glm-5.3";
+/** 想得最深。练习题上比 medium 准，每句约等 12 秒。 */
+export const EFFORT = "max";
 
 const quote = z.string().nullable().describe("支持这一格的原话，一字不改地抄下来。这一格是 null 时也填 null。");
 
@@ -37,8 +39,8 @@ export const SPEECH_SYSTEM = `你帮 LRT 断线时的营运调度员，把一句
 你只负责听懂，不负责建议或预测。表格会给调度员核对，之后由固定的程序计算。
 
 怎么填：
-- now 是此刻真的能派出去的巴士。坏掉的、借给别人的、被留着待命的、人或车还没到的，都不算在里面。调度员常常先说总数，再说其中有几辆不能用，这时要扣掉；如果另外那些车本来就不在总数里，就不要扣。
-- 之后才会到的车放进 arriving，不同时间到的分开写。
+- now 是此刻真的能派出去的巴士。坏掉的、借给别人的、被留着待命的、人或车还没到的，都不算在里面。调度员常常先说总数，再说其中有几辆不能用，这时要扣掉；如果另外那些车本来就不在总数里，就不要扣。说明了是“总共”“total”“semua”的数字，已经包括后面提到的每一辆，坏的和还没到的都要扣。
+- 之后才会到的车放进 arriving，不同时间到的分开写。知道有车在路上，但不知道几辆或几时到，也要写一格，不知道的填 null。
 - 改口时，以最后说的为准。
 - 时间一律换成分钟。
 - duration_min 是列车还要修多久，round_trip_min 是巴士跑一趟来回多久。两个很容易混淆，看清楚说的是列车还是巴士。只说单程时，来回是两倍。
@@ -89,3 +91,9 @@ export const TASKS = {
   speech: { system: SPEECH_SYSTEM, schema: SpeechSchema, tag: "speech" },
   notice: { system: NOTICE_SYSTEM, schema: NoticeSchema, tag: "notice" },
 } as const;
+
+export const schemaOf = (kind: Kind) => z.toJSONSchema(TASKS[kind].schema);
+
+/** ILMU 不会自动告诉模型要用什么格式，所以写在指示里 */
+export const instructions = (kind: Kind): string =>
+  `${TASKS[kind].system}\n\n只回一个 JSON，不要加其他文字，格式照这个 JSON Schema：\n${JSON.stringify(schemaOf(kind))}`;

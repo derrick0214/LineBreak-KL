@@ -1,7 +1,7 @@
 /**
  * AI 和规则同场考试。
  *
- *   npm run exam practice        练习题，可以考很多次，用来调提示词
+ *   npm run exam practice        练习题，可以考很多次，用来调提示词。后面可以加模型名字
  *   npm run exam freeze speech   冻结提示词。之后改了一个字，盲测就不给考
  *   npm run exam blind speech    盲测，只能考一次，照实记录
  *   npm run exam blind notice    公告盲测；要先有标准答案和原文
@@ -15,6 +15,7 @@ import { hasKey } from "../server/plugin.ts";
 import { EFFORT, type Kind, MODEL } from "../server/prompts.ts";
 import { read } from "../server/read.ts";
 import { STATUSES } from "../src/reading/notice.ts";
+import { reallySaid } from "../src/reading/speech.ts";
 
 const FROZEN = "exam/frozen.json";
 const load = <T>(file: string): T => JSON.parse(readFileSync(file, "utf8")) as T;
@@ -71,7 +72,7 @@ function report<A>(questions: Question<A>[], ai: string[][], byRules: string[][]
   return { ai: right(ai), rules: right(byRules), total: questions.length };
 }
 
-async function practice() {
+async function practice(model = MODEL) {
   type Old = { now: number; later: number; in_min: number | null };
   const items = load<{ items: Question<Old>[] }>("exam/speech_practice.json").items.map((q) => ({
     ...q,
@@ -79,12 +80,18 @@ async function practice() {
   }));
   const extra = load<{ items: Question<SpeechAnswer>[] }>("exam/speech_practice_extra.json").items;
   const questions = [...items, ...extra];
-  const readings = await askAll(questions, (t) => read("speech", t));
+  const readings = await askAll(questions, (t) => read("speech", t, model));
   const byRules = speechByRules(questions.map((q) => q.text));
+  const used = [0, 1].map((i) => readings.reduce((n, r) => n + r.tokens[i]!, 0));
+  console.log(`${model}，送出 ${used[0]}、收回 ${used[1]} token\n`);
   report(questions, readings.map((r, i) => wrongInSpeech(r.reading, questions[i]!.answer)), byRules.map((r, i) => wrongInSpeech(r, questions[i]!.answer)));
   questions.forEach((q, i) => {
     const wrong = wrongInSpeech(readings[i]!.reading, q.answer);
     if (wrong.length) console.log(`\n${q.id} ${q.text}\n  要 ${JSON.stringify(q.answer)}\n  得 ${JSON.stringify(readings[i]!.reading)}`);
+    const { now_quote, duration_quote, round_trip_quote, arriving } = readings[i]!.reading;
+    for (const quote of [now_quote, duration_quote, round_trip_quote, ...arriving.map((b) => b.quote)]) {
+      if (quote !== null && !reallySaid(q.text, quote)) console.log(`\n${q.id} 原话里找不到：${quote}`);
+    }
   });
 }
 
@@ -158,7 +165,7 @@ if (command === "freeze" && isKind(kind)) freeze(kind);
 else if (command === "practice" || (command === "blind" && isKind(kind))) {
   if (!hasKey()) stop("没有 API key。把 .env.example 复制成 .env，填上 key。");
   try {
-    await (command === "practice" ? practice() : blind(kind as Kind));
+    await (command === "practice" ? practice(kind) : blind(kind as Kind));
   } catch (e) {
     stop(`没有考完，所以没有算分：${e instanceof Error ? e.message : String(e)}`);
   }

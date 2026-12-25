@@ -14,8 +14,8 @@ const MOST_LETTERS = 6000;
 
 /** key 只从 .env 或环境变量来 */
 export function hasKey(): boolean {
-  if (!process.env.ANTHROPIC_API_KEY && existsSync(".env")) process.loadEnvFile(".env");
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  if (!process.env.ILMU_API_KEY && existsSync(".env")) process.loadEnvFile(".env");
+  return Boolean(process.env.ILMU_API_KEY);
 }
 
 /** 盲测结果：true 赢过规则，false 没赢，null 还没考 */

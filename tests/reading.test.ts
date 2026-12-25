@@ -2,12 +2,11 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
-import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fingerprint, type SpeechAnswer, wrongInNotice, wrongInSpeech } from "../server/grading";
 import { handle } from "../server/plugin";
-import { NOTICE_SYSTEM, SPEECH_SYSTEM, TASKS } from "../server/prompts";
-import { ReadError } from "../server/read";
+import { instructions, NOTICE_SYSTEM, schemaOf, SPEECH_SYSTEM } from "../server/prompts";
+import { read as ask, ReadError } from "../server/read";
 import { draftOf, EMPTY_SPEECH, reallySaid, applySpeech, type SpeechReading } from "../src/reading/speech";
 import { type NoticeDraft, sectionOfNotice } from "../src/reading/notice";
 import { KJ_STATIONS, platformOf } from "../src/reading/stations";
@@ -82,7 +81,7 @@ describe("考试", () => {
 
   it("提示词改一个字，指纹就不同", () => {
     expect(fingerprint("speech")).toMatch(/^[0-9a-f]{64}$/);
-    expect(fingerprint("speech", { ...TASKS.speech, system: `${SPEECH_SYSTEM} ` })).not.toBe(fingerprint("speech"));
+    expect(fingerprint("speech", `${instructions("speech")} `)).not.toBe(fingerprint("speech"));
     expect(fingerprint("speech")).not.toBe(fingerprint("notice"));
   });
 
@@ -92,20 +91,58 @@ describe("考试", () => {
   });
 
   it("没冻结就不给盲测，也不会留下结果", () => {
-    const run = () => execFileSync("node", ["scripts/exam.ts", "blind", "speech"], { env: { ...process.env, ANTHROPIC_API_KEY: "test" }, stdio: "pipe" });
+    const run = () => execFileSync("node", ["scripts/exam.ts", "blind", "speech"], { env: { ...process.env, ILMU_API_KEY: "test" }, stdio: "pipe" });
     if (!existsSync("exam/frozen.json") && !existsSync("exam/results/speech_blind.json")) {
       expect(run).toThrow(/还没冻结/);
       expect(existsSync("exam/results/speech_blind.json")).toBe(false);
     }
   });
 
-  it("表格能变成官方要的格式", () => {
-    for (const { schema } of Object.values(TASKS)) expect(betaZodOutputFormat(schema)).toMatchObject({ type: "json_schema" });
+});
+
+describe("问 ILMU（假的回答，不花钱）", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (content: string, finish_reason = "stop") =>
+    Response.json({ model: "ilmu-test", choices: [{ finish_reason, message: { content } }], usage: { prompt_tokens: 5, completion_tokens: 7 } });
+  const serve = (...replies: Response[]) => {
+    const f = vi.fn<typeof fetch>(async () => replies.shift()!);
+    vi.stubGlobal("fetch", f);
+    return f;
+  };
+
+  it("送对的格式，也请它不要保存内容", async () => {
+    const f = serve(answer(`\`\`\`json\n${JSON.stringify(reading)}\n\`\`\``));
+    expect(await ask("speech", "只剩 12 辆")).toEqual({ reading, model: "ilmu-test", tokens: [5, 7] });
+    const [url, init] = f.mock.calls[0]!;
+    expect(url).toBe("https://api.ilmu.ai/v1/chat/completions");
+    expect(init!.headers).toMatchObject({ "x-ilmu-no-capture": "true" });
+    const body = JSON.parse(init!.body as string);
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.messages[0].content).toContain(JSON.stringify(schemaOf("speech")));
+    expect(body.messages[1]).toEqual({ role: "user", content: "<speech>\n只剩 12 辆\n</speech>" });
+  });
+
+  it("格式不对就再问一次，还是不对就请人填", async () => {
+    const good = JSON.stringify(reading);
+    expect((await (serve(answer("乱写"), answer(good)), ask("speech", "x"))).reading).toEqual(reading);
+    for (const bad of ["{}", good.replace('"now":9', '"now":"九"')]) {
+      serve(answer(bad), answer(bad));
+      await expect(ask("speech", "x")).rejects.toThrow("读不出来");
+    }
+    serve(answer(good, "length"), answer(good, "length")); // 话没说完
+    await expect(ask("speech", "x")).rejects.toThrow("读不出来");
+  });
+
+  it("出错时说得出原因", async () => {
+    for (const [status, words] of [[401, "key 不对"], [402, "没有余额"], [403, "方案不能用"], [429, "太忙"], [503, "503"]] as const) {
+      serve(new Response("secret detail", { status }));
+      await expect(ask("speech", "x")).rejects.toThrow(words);
+    }
   });
 });
 
 describe("本机服务", () => {
-  beforeEach(() => vi.stubEnv("ANTHROPIC_API_KEY", "test-only"));
+  beforeEach(() => vi.stubEnv("ILMU_API_KEY", "test-only"));
   afterEach(() => vi.unstubAllEnvs());
 
   async function call(body: unknown, { origin = "http://localhost:5173", url = "/api/read", method = "POST" } = {}, reader = vi.fn(async (): Promise<{ reading: unknown }> => ({ reading }))) {

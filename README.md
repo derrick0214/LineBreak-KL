@@ -21,7 +21,7 @@ npm run dev
 
 ## 让 AI 读口语和公告（可以不用）
 
-把 `.env.example` 复制成 `.env`，填上自己的 Claude API key，重开 `npm run dev`。没有 key 也能用，同一张表自己填。
+把 `.env.example` 复制成 `.env`，填上自己的 ILMU API key（console.ilmu.ai），重开 `npm run dev`。没有 key 也能用，同一张表自己填。
 
 ```
 npm run exam practice        # 练习题，AI 和规则同场

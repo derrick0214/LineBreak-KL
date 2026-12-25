@@ -25,9 +25,9 @@ const MINUTES_PER_SECOND = 60 / HOUR_SECONDS;
 /** Buses: fade in for 2 seconds, run the expected time, then hold for 3 seconds */
 const BUSES_IN = 2;
 const BUSES_HOLD = 3;
-/** Notices: the camera flies for 5 seconds, each notice stays for 3, and the ones that disagree stay longer */
+/** Notices: the camera flies for 5 seconds, each notice stays for 3, and the ones that disagree stay a little longer */
 const NOTICE_IN = 5;
-const noticeSeconds = (n: Notice): number => (n.state === "conflict" ? 7 : 3);
+const noticeSeconds = (n: Notice): number => (n.state === "conflict" ? 4 : 3);
 
 /** Seconds for one train's people to land */
 export const LANDING = 1;

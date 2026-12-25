@@ -21,7 +21,7 @@ for (const offline of [false, true]) {
     await expect(heading(page)).toHaveText("10:20, trains turn back at both ends");
     await expect(board.getByText("Time of posting is estimated")).toBeVisible();
 
-    for (const [second, other] of [["29", "10:20"], ["36", "12:34"], ["39", "12:34"]] as const) {
+    for (const [second, other] of [["29", "10:20"], ["33", "12:34"], ["36", "12:34"]] as const) {
       await goTo(page, second);
       await expect(heading(page)).toHaveText(/official accounts disagree$/);
       const claims = board.getByRole("alert");
@@ -30,12 +30,12 @@ for (const offline of [false, true]) {
       await expect(claims).toContainText("We do not know which is right");
       await expect(page.locator(".break-label")).toContainText("Cut, or running?");
     }
-    await goTo(page, "42");
+    await goTo(page, "39");
     await expect(heading(page)).toHaveText("14:12, service restored");
     await expect(board.getByRole("alert")).toHaveCount(0);
 
     // The bus chapter must say that this is an assumption
-    await goTo(page, "60");
+    await goTo(page, "57");
     await expect(page.locator(".break-label")).toContainText("Assumed still cut");
     await expect(page.getByRole("complementary", { name: "Dispatch panel" })).toContainText("If that is true, these buses are not needed");
     expect(crashes).toEqual([]);

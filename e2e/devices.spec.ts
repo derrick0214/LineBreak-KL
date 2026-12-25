@@ -60,7 +60,7 @@ test.describe("without 3D graphics", () => {
     await video.evaluate((v: HTMLVideoElement) => v.play());
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3);
     await page.getByRole("button", { name: "Pause" }).click();
-    await page.getByRole("slider", { name: "Timeline" }).fill("73");
+    await page.getByRole("slider", { name: "Timeline" }).fill("70");
     await expect(page.locator(".flat tbody tr", { hasText: "Taman Jaya" })).toContainText("2,593");
     const panel = page.getByRole("complementary", { name: "Dispatch panel" });
     await expect(panel).toContainText("16 to 46 buses short");

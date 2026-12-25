@@ -115,7 +115,7 @@ async function pack() {
 </html>
 `;
   writeFileSync(FILE, html);
-  copyFileSync("public/demo.mp4", `${OUT}/LineBreak-KL-demo.mp4`); // The page looks for it in its own folder
+  copyFileSync("public/demo-sharp.mp4", `${OUT}/LineBreak-KL-demo.mp4`); // The page looks for it in its own folder
   writeFileSync(`${OUT}/README.txt`, "Double-click LineBreak-KL.html. It needs no internet.\r\nKeep LineBreak-KL-demo.mp4 in the same folder: it is the video behind \"Watch demo\".\r\n");
   console.log(`Done: ${FILE}, ${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB, ${Object.keys(tiles).length} tiles`);
 }

@@ -3,8 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import { PACKED } from "../scene/pack";
 import text from "./demo-text.json";
 
+/** VP9 keeps the fine streets sharp. H.264 at a similar size blurs them, so it is only for devices that cannot play VP9 */
+const SHARP = 'video/mp4; codecs="vp09.00.40.08, mp4a.40.2"';
+
 /** The offline file finds the video next to itself in the same folder */
-export const DEMO_VIDEO = PACKED ? "LineBreak-KL-demo.mp4" : "/demo.mp4";
+export const DemoFiles = () =>
+  PACKED ? <source src="LineBreak-KL-demo.mp4" /> : (
+    <>
+      <source src="/demo-sharp.mp4" type={SHARP} />
+      <source src="/demo.mp4" type="video/mp4" />
+    </>
+  );
 
 type Language = keyof typeof text.subtitles;
 const LANGUAGES = Object.keys(text.subtitles) as Language[];
@@ -52,7 +61,7 @@ export function Demo({ onClose }: { onClose: () => void }) {
       onClick={(e) => e.target === e.currentTarget && dialog.current!.close()}
       onKeyDown={(e) => e.stopPropagation()} // Space belongs to the video now, not to the map behind it
     >
-      <video ref={video} src={DEMO_VIDEO} controls playsInline preload="metadata" aria-label="Demo video" />
+      <video ref={video} controls playsInline preload="metadata" aria-label="Demo video"><DemoFiles /></video>
       <div className="demo-bar">
         <div role="group" aria-label="Chapters">
           {(text.chapters as [string, number][]).map(([name, second]) => <button key={name} type="button" onClick={() => jump(second)}>{name}</button>)}

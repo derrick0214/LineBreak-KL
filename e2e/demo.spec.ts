@@ -17,6 +17,7 @@ test("Watch demo plays the video, jumps to a chapter, and shows subtitles in thr
   await expect.poll(async () => (await state(page)).time).toBeGreaterThan(0.3);
   expect((await state(page)).length).toBeCloseTo(200, 0);
   expect((await state(page)).showing).toEqual(["en"]);
+  expect(await demo(page).locator("video").evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("demo-sharp.mp4");
 
   await demo(page).getByRole("button", { name: "All of KL" }).click();
   await expect.poll(async () => (await state(page)).time).toBeGreaterThan(140);

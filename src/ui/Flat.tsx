@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Plan } from "../engine/plan";
 import type { Pillar } from "../story/moment";
 import { wholeWaiting } from "../story/timeline";
-import { DEMO_VIDEO } from "./Demo";
+import { DemoFiles } from "./Demo";
 import { Figures } from "./Figures";
 import { people } from "./words";
 
@@ -19,7 +19,7 @@ export function canDraw(): boolean {
 }
 
 const Film = () => (
-  <video className="story-video" src={DEMO_VIDEO} controls playsInline preload="metadata" aria-label="Demo video" />
+  <video className="story-video" controls playsInline preload="metadata" aria-label="Demo video"><DemoFiles /></video>
 );
 
 const Why = ({ children }: { children: ReactNode }) => <p className="why" role="status">This device cannot draw the 3D map. {children}</p>;

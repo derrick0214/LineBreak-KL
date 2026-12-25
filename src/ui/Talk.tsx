@@ -9,6 +9,7 @@ import { EXAM, HEARD, SAID, SAID_IN_ENGLISH, TALK, talkAt, type TalkDays, type T
 import { clockText, durationOf } from "../story/timeline";
 import { Figures } from "./Figures";
 import { talkSafe } from "./safe";
+import { type Theme, ThemeButton } from "./Theme";
 import { Timeline } from "./Timeline";
 import { usePlayer } from "./usePlayer";
 import { people, span } from "./words";
@@ -17,6 +18,7 @@ interface Props {
   net: Network;
   routes: ReadonlyMap<string, Route>;
   days: TalkDays;
+  theme: Theme;
   /** 按按钮进来的，准备好就开始播 */
   autoplay: boolean;
   onLeave: () => void;
@@ -25,7 +27,7 @@ interface Props {
 /** 录像程序用这个事件指定第几秒，一格一格录 */
 export const SEEK = "linebreak:seek";
 
-export function Talk({ net, routes, days, autoplay, onLeave }: Props) {
+export function Talk({ net, routes, days, theme, autoplay, onLeave }: Props) {
   const player = usePlayer(durationOf(TALK), 0);
   const { t, seek, play } = player;
   const [recording, setRecording] = useState(false);
@@ -65,7 +67,7 @@ export function Talk({ net, routes, days, autoplay, onLeave }: Props) {
 
   return (
     <main className={`talk act-${act}`} data-ready={ready || undefined} data-recording={recording || undefined}>
-      <Scene net={net} routes={routes} day={day} live={live} frame={frame} safe={talkSafe} room={now.room} picking={null} onReady={() => setReady(true)} />
+      <Scene net={net} routes={routes} day={day} live={live} frame={frame} tone={theme.tone} safe={talkSafe} room={now.room} picking={null} onReady={() => setReady(true)} />
       <div className="shade" />
       {act === "ask" && <Heard since={now.since} left={TALK[index]!.end - TALK[index]!.start - now.since} />}
       <div className="story">{words(now)}</div>
@@ -76,6 +78,7 @@ export function Talk({ net, routes, days, autoplay, onLeave }: Props) {
       <div className="black" style={{ opacity: now.black }} />
       <div className="talk-controls">
         <Timeline player={player} chapters={TALK} index={index} />
+        <ThemeButton {...theme} />
         <button type="button" onClick={onLeave}>Exit</button>
       </div>
     </main>

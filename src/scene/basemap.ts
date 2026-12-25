@@ -1,11 +1,11 @@
 /**
- * 夜里的马来西亚半岛：海、主要道路、建筑，还有小小的地名。镜头平常只看 KL。
- * 底图来自 OpenFreeMap。下载不到时只剩深色背景，路线和人柱照样显示。
+ * 马来西亚半岛：海、主要道路、建筑，还有小小的地名。镜头平常只看 KL。
+ * 底图来自 OpenFreeMap。下载不到时只剩底色，路线和人柱照样显示。
  */
 import type { GeoJSONSource, Map as MapView, StyleSpecification } from "maplibre-gl";
 import type { LngLat } from "./geometry";
 import { PACKED } from "./pack";
-import { NIGHT } from "./palette";
+import type { Tone } from "./palette";
 
 const roads = (classes: string[]) => ["in", ["get", "class"], ["literal", classes]] as never;
 
@@ -24,7 +24,6 @@ const PENINSULA = {
 
 /** 字用网页自己的字体画，所以没有网络也写得出来 */
 const lettering = { "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]] as never, "text-font": ["IBM Plex Sans Variable"], "text-max-width": 8 };
-const ink = { "text-halo-color": NIGHT.ground, "text-halo-width": 1.2 } as const;
 
 /** 离车站几米以内算路网附近 */
 const NEARBY = 3500;
@@ -57,92 +56,104 @@ export function keepOut(map: MapView, stations: readonly LngLat[], tracks: reado
   }
 }
 
-export const basemap: StyleSpecification = {
-  version: 8,
-  sources: {
-    city: {
-      type: "vector",
-      ...(PACKED ? { tiles: ["pack://{z}/{x}/{y}"], maxzoom: 14 } : { url: "https://tiles.openfreemap.org/planet" }),
-      attribution: "© OpenStreetMap contributors, OpenFreeMap",
-    },
-    // 我们自己的字和柱子在哪里，见 keepOut
-    busy: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
-  },
-  light: { anchor: "map", position: [1.2, 250, 50], color: "#a9c1dc", intensity: 0.35 },
-  layers: [
-    { id: "ground", type: "background", paint: { "background-color": ["interpolate", ["linear"], ["zoom"], 7, NIGHT.groundFar, 10, NIGHT.ground] } },
-    { id: "water", type: "fill", source: "city", "source-layer": "water", paint: { "fill-color": NIGHT.water } },
-    {
-      id: "streets",
-      type: "line",
-      source: "city",
-      "source-layer": "transportation",
-      minzoom: 11.5,
-      filter: roads(["tertiary", "secondary", "minor"]),
-      paint: { "line-color": NIGHT.street, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 15, 1.6] },
-    },
-    {
-      id: "highways",
-      type: "line",
-      source: "city",
-      "source-layer": "transportation",
-      filter: roads(["motorway", "trunk", "primary"]),
-      paint: { "line-color": NIGHT.highway, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 15, 4] },
-    },
-    {
-      id: "buildings",
-      type: "fill-extrusion",
-      source: "city",
-      "source-layer": "building",
-      minzoom: 13,
-      paint: {
-        "fill-extrusion-color": NIGHT.building,
-        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
-        "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-        "fill-extrusion-opacity": 0.9,
+export function basemap(tone: Tone): StyleSpecification {
+  const ink = { "text-halo-color": tone.ground, "text-halo-width": 1.2 } as const;
+  return {
+    version: 8,
+    sources: {
+      city: {
+        type: "vector",
+        ...(PACKED ? { tiles: ["pack://{z}/{x}/{y}"], maxzoom: 14 } : { url: "https://tiles.openfreemap.org/planet" }),
+        attribution: "© OpenStreetMap contributors, OpenFreeMap",
       },
+      // 我们自己的字和柱子在哪里，见 keepOut
+      busy: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     },
-    {
-      id: "borders",
-      type: "line",
-      source: "city",
-      "source-layer": "boundary",
-      maxzoom: 10,
-      filter: ["all", ["<=", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]] as never,
-      paint: { "line-color": NIGHT.border, "line-opacity": ["interpolate", ["linear"], ["zoom"], 7, 0.55, 10, 0], "line-width": 0.8 },
-    },
-    {
-      id: "towns",
-      type: "symbol",
-      source: "city",
-      "source-layer": "place",
-      maxzoom: 10.5,
-      filter: ["all", place("city"), ["within", PENINSULA]] as never,
-      layout: {
-        ...lettering,
-        "text-size": ["match", ["get", "name:latin"], "Kuala Lumpur", 17, 12] as never,
-        "symbol-sort-key": ["match", ["get", "name:latin"], "Kuala Lumpur", -1, ["get", "rank"]] as never,
-        "text-padding": 6,
-        // KL 的字写在轨道上面，不要压在一起
-        "text-offset": ["match", ["get", "name:latin"], "Kuala Lumpur", ["literal", [0, -1.7]], ["literal", [0, 0]]] as never,
+    light: { anchor: "map", position: [1.2, 250, 50], color: tone.sun, intensity: 0.35 },
+    layers: [
+      { id: "ground", type: "background", paint: { "background-color": ["interpolate", ["linear"], ["zoom"], 7, tone.groundFar, 10, tone.ground] } },
+      { id: "water", type: "fill", source: "city", "source-layer": "water", paint: { "fill-color": tone.water } },
+      {
+        id: "streets",
+        type: "line",
+        source: "city",
+        "source-layer": "transportation",
+        minzoom: 11.5,
+        filter: roads(["tertiary", "secondary", "minor"]),
+        paint: { "line-color": tone.street, "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.4, 15, 1.6] },
       },
-      paint: { ...ink, "text-color": ["match", ["get", "name:latin"], "Kuala Lumpur", "#edf1f5", "#a9b9cb"] as never },
-    },
-    // 地区：Setapak、Bukit Bintang、Kuchai Lama……拉近了才写更小的花园和住宅区
-    ...([
-      ["areas", 10.5, AREAS, 11, 14, ["interpolate", ["linear"], ["zoom"], 10.5, 0.55, 12.5, 1]],
-      ["quarters", 13.4, QUARTERS, 10, 22, 0.72],
-    ] as const).map(([id, minzoom, classes, size, padding, opacity]) => ({
-      id,
-      type: "symbol" as const,
-      source: "city",
-      "source-layer": "place",
-      minzoom,
-      filter: place(...classes) as never,
-      layout: { ...lettering, "text-variable-anchor": SIDES, "text-radial-offset": 0.7, "text-size": size, "text-padding": padding, "symbol-sort-key": ["get", "rank"] as never },
-      paint: { ...ink, "text-color": "#d3dfec", "text-opacity": opacity as never },
-    })),
-    // 看不见的小方块，排在最上面，所以先占位；底图的地名就会让开
-    { id: "busy", type: "symbol", source: "busy", layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-padding": 0 } },
-  ],
-};
+      {
+        id: "highways",
+        type: "line",
+        source: "city",
+        "source-layer": "transportation",
+        filter: roads(["motorway", "trunk", "primary"]),
+        paint: { "line-color": tone.highway, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 15, 4] },
+      },
+      {
+        id: "buildings",
+        type: "fill-extrusion",
+        source: "city",
+        "source-layer": "building",
+        minzoom: 13,
+        paint: {
+          "fill-extrusion-color": tone.building,
+          "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
+          "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+          "fill-extrusion-opacity": 0.9,
+        },
+      },
+      {
+        id: "borders",
+        type: "line",
+        source: "city",
+        "source-layer": "boundary",
+        maxzoom: 10,
+        filter: ["all", ["<=", ["get", "admin_level"], 4], ["!=", ["get", "maritime"], 1]] as never,
+        paint: { "line-color": tone.border, "line-opacity": ["interpolate", ["linear"], ["zoom"], 7, 0.55, 10, 0], "line-width": 0.8 },
+      },
+      {
+        id: "towns",
+        type: "symbol",
+        source: "city",
+        "source-layer": "place",
+        maxzoom: 10.5,
+        filter: ["all", place("city"), ["within", PENINSULA]] as never,
+        layout: {
+          ...lettering,
+          "text-size": ["match", ["get", "name:latin"], "Kuala Lumpur", 17, 12] as never,
+          "symbol-sort-key": ["match", ["get", "name:latin"], "Kuala Lumpur", -1, ["get", "rank"]] as never,
+          "text-padding": 6,
+          // KL 的字写在轨道上面，不要压在一起
+          "text-offset": ["match", ["get", "name:latin"], "Kuala Lumpur", ["literal", [0, -1.7]], ["literal", [0, 0]]] as never,
+        },
+        paint: { ...ink, "text-color": ["match", ["get", "name:latin"], "Kuala Lumpur", tone.capital, tone.town] as never },
+      },
+      // 地区：Setapak、Bukit Bintang、Kuchai Lama……拉近了才写更小的花园和住宅区
+      ...([
+        ["areas", 10.5, AREAS, 11, 14, ["interpolate", ["linear"], ["zoom"], 10.5, 0.55, 12.5, 1]],
+        ["quarters", 13.4, QUARTERS, 10, 22, 0.72],
+      ] as const).map(([id, minzoom, classes, size, padding, opacity]) => ({
+        id,
+        type: "symbol" as const,
+        source: "city",
+        "source-layer": "place",
+        minzoom,
+        filter: place(...classes) as never,
+        layout: { ...lettering, "text-variable-anchor": SIDES, "text-radial-offset": 0.7, "text-size": size, "text-padding": padding, "symbol-sort-key": ["get", "rank"] as never },
+        paint: { ...ink, "text-color": tone.area, "text-opacity": opacity as never },
+      })),
+      // 看不见的小方块，排在最上面，所以先占位；底图的地名就会让开
+      { id: "busy", type: "symbol", source: "busy", layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-padding": 0 } },
+    ],
+  };
+}
+
+/** 白天和夜晚切换：只换颜色，镜头、地名和占位都不动 */
+export function repaint(map: MapView, tone: Tone) {
+  const { layers, light } = basemap(tone);
+  for (const { id, ...layer } of layers) {
+    for (const [name, value] of Object.entries("paint" in layer ? layer.paint! : {})) map.setPaintProperty(id, name as never, value as never);
+  }
+  map.setLight(light!);
+}

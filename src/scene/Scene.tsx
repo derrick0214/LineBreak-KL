@@ -6,14 +6,14 @@ import type { Network } from "../engine/network";
 import type { Day } from "../story/incident";
 import type { Pillar } from "../story/moment";
 import { busesOut, type Frame } from "../story/timeline";
-import { basemap, keepOut } from "./basemap";
+import { basemap, keepOut, repaint } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
 import { buildScene, type Live, type PillarText } from "./layers";
 import { type LineName, lineNames } from "./names";
 import { openPack, PACKED } from "./pack";
-import { lit } from "./palette";
+import { lit, type Tone } from "./palette";
 import { nearestTrack, segmentsOf } from "./pick";
 import { type Stage, stageOf } from "./stage";
 
@@ -37,6 +37,8 @@ interface Props {
   day: Day;
   live: Live;
   frame: Frame;
+  /** 白天或夜晚的颜色 */
+  tone: Tone;
   /** 文字和面板占掉哪里。open：右边有没有东西 */
   safe: (size: Size, open: 0 | 1) => Safe;
   /** 右边的东西开到几成：0 至 1 */
@@ -46,12 +48,12 @@ interface Props {
   onReady: () => void;
 }
 
-export function Scene({ net, routes, day, live, frame, safe, room, picking, onReady }: Props) {
+export function Scene({ net, routes, day, live, frame, tone, safe, room, picking, onReady }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [view, setView] = useState<{ map: MapView; overlay: MapboxOverlay }>();
   const stage = useMemo(() => (day.closed.size ? stageOf(net, routes, day) : NO_STAGE), [net, routes, day]);
-  const draw = useMemo(() => buildScene(net, routes, day, stage), [net, routes, day, stage]);
+  const draw = useMemo(() => buildScene(net, routes, day, stage, tone), [net, routes, day, stage, tone]);
   const picture = useMemo(() => draw(frame, live), [draw, frame, live]);
 
   // 点选时镜头由用户拖动；点断后从那里飞过去
@@ -74,11 +76,12 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
   const planned = picking ? kl : between(kl, { ...close, zoom: close.zoom - 0.9 * frame.reroute }, frame.fly);
   const camera = (picking && dragged) || planned;
   const firstCamera = useRef(camera);
+  const painted = useRef(tone);
 
   useEffect(() => {
     const map = new MapView({
       container: box.current!,
-      style: basemap,
+      style: basemap(painted.current),
       ...firstCamera.current,
       interactive: false, // 镜头由时间轴决定
       attributionControl: false, // 来源写在页脚
@@ -108,6 +111,20 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       view.map.off("idle", onReady);
     };
   }, [view, onReady]);
+
+  useEffect(() => {
+    if (!view || painted.current === tone) return;
+    const { map } = view;
+    const paint = () => {
+      painted.current = tone;
+      repaint(map, tone);
+    };
+    if (map.getSource("busy")) return paint();
+    map.once("style.load", paint);
+    return () => {
+      map.off("style.load", paint);
+    };
+  }, [view, tone]);
 
   const pickMode = picking !== null;
   const handlers = useRef(picking);
@@ -277,7 +294,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         const [x, y] = screen.project(at);
         return (
           <div key={line} className="anchor" style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? 1 - frame.far : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
-            <p className="line-name"><i style={{ background: `rgb(${lit(color).join()})` }} />{name}</p>
+            <p className="line-name"><i style={{ background: `rgb(${lit(color, tone).join()})` }} />{name}</p>
           </div>
         );
       })}

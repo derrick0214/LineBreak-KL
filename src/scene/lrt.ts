@@ -4,7 +4,7 @@
  */
 import { type Block, heading, onVehicle } from "./block";
 import type { LngLat, RoutePath } from "./geometry";
-import type { Rgb } from "./palette";
+import { NIGHT, type Rgb, type Tone } from "./palette";
 
 /** 列车在路线上哪里 */
 export interface Train {
@@ -26,23 +26,18 @@ const GAP = 0.05;
 /** 每节车厢三段亮着的车窗，中间是车门 */
 const WINDOWS = [-0.52, 0, 0.52];
 
-const BODY: Rgb = [222, 230, 240];
-const FRAME: Rgb = [58, 70, 88];
-const GLASS: Rgb = [30, 42, 60];
-const LIT: Rgb = [255, 221, 150];
-const ROOF: Rgb = [176, 190, 208];
-
 /** 从下往上：高度占车高几成、颜色。stripe 是那条线的颜色 */
-const layersOf = (stripe: Rgb): { from: number; to: number; color: Rgb; inset: number }[] => [
-  { from: 0, to: 0.14, color: FRAME, inset: 0.12 },
-  { from: 0.14, to: 0.36, color: BODY, inset: 0 },
+const layersOf = (stripe: Rgb, { body, frame, glass, roof }: Tone["train"]): { from: number; to: number; color: Rgb; inset: number }[] => [
+  { from: 0, to: 0.14, color: frame, inset: 0.12 },
+  { from: 0.14, to: 0.36, color: body, inset: 0 },
   { from: 0.36, to: 0.47, color: stripe, inset: 0 },
-  { from: 0.47, to: 0.76, color: GLASS, inset: 0.04 },
-  { from: 0.76, to: 0.9, color: BODY, inset: 0 },
-  { from: 0.9, to: 1, color: ROOF, inset: 0.2 },
+  { from: 0.47, to: 0.76, color: glass, inset: 0.04 },
+  { from: 0.76, to: 0.9, color: body, inset: 0 },
+  { from: 0.9, to: 1, color: roof, inset: 0.2 },
 ];
 
-export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale: number): Block[] {
+export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale: number, tone: Tone = NIGHT): Block[] {
+  const { body, frame, glass, window, roof } = tone.train;
   const width = 60 * scale;
   /** 靠自己方向的左边走 */
   const aside = way * 36 * scale;
@@ -66,20 +61,20 @@ export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale
       ];
     };
     if (plain) {
-      blocks.push({ outline: outline(0, 0.2, 0), height: 0.5 * tall, color: BODY }, { outline: outline(0.03, 0.4, 0.5 * tall), height: 0.25 * tall, color: LIT }, { outline: outline(0.04, 0.8, 0.75 * tall), height: 0.25 * tall, color: ROOF });
+      blocks.push({ outline: outline(0, 0.2, 0), height: 0.5 * tall, color: body }, { outline: outline(0.03, 0.4, 0.5 * tall), height: 0.25 * tall, color: window }, { outline: outline(0.04, 0.8, 0.75 * tall), height: 0.25 * tall, color: roof });
       continue;
     }
-    for (const l of layersOf(stripe)) blocks.push({ outline: outline(l.inset, l.from, l.from * tall), height: (l.to - l.from) * tall, color: l.color });
+    for (const l of layersOf(stripe, tone.train)) blocks.push({ outline: outline(l.inset, l.from, l.from * tall), height: (l.to - l.from) * tall, color: l.color });
     for (const x of WINDOWS) {
       const half = 0.19;
-      blocks.push({ outline: [at(x - half, -0.99, 0.5 * tall), at(x + half, -0.99, 0.5 * tall), at(x + half, 0.99, 0.5 * tall), at(x - half, 0.99, 0.5 * tall)], height: 0.23 * tall, color: LIT });
+      blocks.push({ outline: [at(x - half, -0.99, 0.5 * tall), at(x + half, -0.99, 0.5 * tall), at(x + half, 0.99, 0.5 * tall), at(x - half, 0.99, 0.5 * tall)], height: 0.23 * tall, color: window });
     }
     // 车头的挡风玻璃，和车顶的冷气
     for (const [is, way] of [[front, 1], [back, -1]] as const) {
-      if (is) blocks.push({ outline: [at(way * 0.7, -0.99, 0.46 * tall), at(way * 0.93, -0.6, 0.46 * tall), at(way * 0.93, 0.6, 0.46 * tall), at(way * 0.7, 0.99, 0.46 * tall)], height: 0.31 * tall, color: GLASS });
+      if (is) blocks.push({ outline: [at(way * 0.7, -0.99, 0.46 * tall), at(way * 0.93, -0.6, 0.46 * tall), at(way * 0.93, 0.6, 0.46 * tall), at(way * 0.7, 0.99, 0.46 * tall)], height: 0.31 * tall, color: glass });
     }
     for (const x of [-0.4, 0.4]) {
-      blocks.push({ outline: [at(x - 0.16, -0.42, tall), at(x + 0.16, -0.42, tall), at(x + 0.16, 0.42, tall), at(x - 0.16, 0.42, tall)], height: 0.09 * tall, color: FRAME });
+      blocks.push({ outline: [at(x - 0.16, -0.42, tall), at(x + 0.16, -0.42, tall), at(x + 0.16, 0.42, tall), at(x - 0.16, 0.42, tall)], height: 0.09 * tall, color: frame });
     }
   }
   return blocks;

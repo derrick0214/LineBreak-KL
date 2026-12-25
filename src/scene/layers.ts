@@ -13,7 +13,7 @@ import { columns, type Pile, type Ripple, ripples } from "./columns";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
 import { lrt, type Train } from "./lrt";
-import { BREAK, CARRIED, dimmed, FAR, lit, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, vivid, VOID, WAITING } from "./palette";
+import { dimmed, lit, NIGHT, type Rgb, type Tone, vivid } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
 import type { Stage } from "./stage";
 import { type Run, runAlong, shuttleRuns, shuttleTrains, turningTrains } from "./trains";
@@ -53,7 +53,7 @@ export interface Live {
 /** 列车到站后，涟漪几分钟散完 */
 const RIPPLE_MIN = 3.6;
 
-export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Day, stage: Stage): (f: Frame, live: Live) => Picture {
+export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day: Day, stage: Stage, tone: Tone = NIGHT): (f: Frame, live: Live) => Picture {
   const { story, shuttle } = day;
   const { scale, metresPerPerson } = stage;
   const radius = 118 * scale;
@@ -110,7 +110,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       data,
       opacity,
       getPath: (r) => r.path.points as LngLat[],
-      getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : picking ? lit(r.color) : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42)),
+      getColor: (r) => (day.missingLines.includes(r.line) ? tone.unknown : picking ? lit(r.color, tone) : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42, tone)),
       getWidth: (r) => (picking ? 5 : day.lines.includes(r.line) ? 4.5 : 3),
       widthScale: thin,
       widthUnits: "pixels",
@@ -126,7 +126,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     getPosition: (s) => [s.lon, s.lat],
     getRadius: 1.8,
     radiusUnits: "pixels",
-    getFillColor: [112, 134, 160],
+    getFillColor: tone.station,
   });
   const sectionOf = ([a, b]: readonly [string, string]): Stretch => {
     const route = routes.get(day.lines[0]!)!;
@@ -190,9 +190,9 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const layers: Layer[] = [
       lines("far", farLines, picking ? 0.5 : 1 - 0.55 * back, 1 - 0.7 * f.far),
       lines("own", ownLines, 1, 1 - 0.7 * f.far),
-      strokes("slow", slow, SLOW, 9, 0.85),
-      strokes("break-edge", black, BREAK, 22, near, !status?.claims),
-      strokes("break", black, VOID, 17, near, !status?.claims),
+      strokes("slow", slow, tone.slow, 9, 0.85),
+      strokes("break-edge", black, tone.break, 22, near, !status?.claims),
+      strokes("break", black, tone.void, 17, near, !status?.claims),
       stations("far", false, (1 - 0.6 * back) * (1 - f.far)),
       stations("own", true, 1 - f.far),
     ];
@@ -206,37 +206,37 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     const riders = (id: string, { own, far }: typeof usual, many: number, shown: number) => {
       const away = far.at(ride, many);
       // 两种颜色叠着淡入淡出，光点本身没有变
-      if (back > 0) layers.push(cloud(`riding-${id}-far`, away, FAR, 0.3 * back * shown, dot, "pixels"));
-      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, RIDING, (picking ? 0.4 : 0.78) * (1 - back) * shown, dot, "pixels"));
-      layers.push(cloud(`riding-${id}-own`, own.at(ride, many), RIDING, 0.78 * shown, dot, "pixels"));
+      if (back > 0) layers.push(cloud(`riding-${id}-far`, away, tone.far, 0.3 * back * shown, dot, "pixels"));
+      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, tone.riding, (picking ? (tone.name === "day" ? 0.22 : 0.4) : 0.78) * (1 - back) * shown, dot, "pixels"));
+      layers.push(cloud(`riding-${id}-own`, own.at(ride, many), tone.riding, 0.78 * shown, dot, "pixels"));
     };
     if (broken < 1) riders("usual", usual, 1, 1 - broken);
     if (broken > 0) riders("after", after, busy, broken * dim);
-    if (broken > 0) layers.push(cloud("rerouted", rerouted.at(ride, busy), REROUTED, broken * (0.38 + 0.62 * f.reroute), 1.5 + f.reroute, "pixels"));
+    if (broken > 0) layers.push(cloud("rerouted", rerouted.at(ride, busy), tone.rerouted, broken * (0.38 + 0.62 * f.reroute), 1.5 + f.reroute, "pixels"));
     const trains = (id: string, list: Train[], stripe: (t: Train) => Rgb, shown: number) =>
-      layers.push(carriages(id, list.flatMap((t) => lrt(t, stripe(t), scale)), shown));
+      layers.push(carriages(id, list.flatMap((t) => lrt(t, stripe(t), scale, tone)), shown));
     // 派巴士的时候，列车还是一直在两端掉头
     const turns = Math.max(f.trains, f.dispatch);
     if (turns > 0) {
       const now = (f.dispatch > 0 ? f.busMinute : f.minute) + f.idle;
       const rings: Ripple[] = times.filter((t) => t <= now && now - t < RIPPLE_MIN).flatMap((t) => turning.map((at) => ({ at, age: (now - t) / RIPPLE_MIN })));
-      layers.push(ripples(rings, radius * 1.2, turns));
+      layers.push(ripples(rings, radius * 1.2, turns, tone));
       trains("trains", sides.flatMap((run) => turningTrains(run, now, times, trainLength, radius)), (t) => colorOf.get(t.path)!, turns);
     }
     if (shuttle && trainEveryMin !== null && (f.trains > 0 || f.dispatch > 0)) {
       const now = (f.dispatch > 0 ? f.busMinute : f.minute) + f.idle;
       const moving = shuttles.flatMap((run) => shuttleTrains(run, now, trainEveryMin, trainLength));
-      trains("shuttles", moving, () => CARRIED, Math.max(f.trains, f.dispatch));
+      trains("shuttles", moving, () => tone.carried, Math.max(f.trains, f.dispatch));
     }
     const pile = f.dispatch > 0 ? 1 : f.replay * (1 - 0.6 * f.reroute);
     layers.push(
-      carriages("buses", buses.flatMap((b) => busBody(b, scale)), f.dispatch),
-      ...columns(piles, radius, pile),
-      cloud("carried", Float32Array.from(carried), CARRIED, 0.42 * pile, 0.72 * grain, "meters"),
-      cloud("waiting", Float32Array.from(waiting), WAITING, pile, grain, "meters"),
+      carriages("buses", buses.flatMap((b) => busBody(b, scale, tone)), f.dispatch),
+      ...columns(piles, radius, pile, tone),
+      cloud("carried", Float32Array.from(carried), tone.carried, 0.42 * pile, 0.72 * grain, "meters"),
+      cloud("waiting", Float32Array.from(waiting), tone.waiting, pile, grain, "meters"),
     );
     if (picking) {
-      layers.push(strokes("pointed", pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [], TRAIN, 9));
+      layers.push(strokes("pointed", pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [], tone.mark, 9));
     }
     return { layers, anchors, pillars };
   };

@@ -21,6 +21,7 @@ import { Rescue } from "./ui/Rescue";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Talk } from "./ui/Talk";
 import { replaySafe } from "./ui/safe";
+import { type Theme, ThemeButton, useTheme } from "./ui/Theme";
 import { Timeline } from "./ui/Timeline";
 import { ARRIVE_MS, DIVE_MS, useDive, useIdle } from "./ui/useMotion";
 import { usePlayer } from "./ui/usePlayer";
@@ -78,6 +79,7 @@ function makeLoader() {
 export function App() {
   const [data, setData] = useState<Loaded>();
   const [error, setError] = useState(false);
+  const theme = useTheme();
   const [load] = useState(makeLoader);
   const latest = useRef("");
   /** 从整个半岛飞进来，只在第一次 */
@@ -118,9 +120,9 @@ export function App() {
   return (
     <Rescue page={data.talk ? TALK_SLUG : data.day.key} onBack={() => go(PICKING.slug)}>
       {data.talk ? (
-        <Talk net={data.base.net} routes={data.routes} days={data.talk} autoplay={clicked.current} onLeave={() => go(PICKING.slug)} />
+        <Talk net={data.base.net} routes={data.routes} days={data.talk} theme={theme} autoplay={clicked.current} onLeave={() => go(PICKING.slug)} />
       ) : (
-        <Replay {...data} onOpen={go} landed={arrived} onArrive={onArrive} />
+        <Replay {...data} theme={theme} onOpen={go} landed={arrived} onArrive={onArrive} />
       )}
     </Rescue>
   );
@@ -130,13 +132,14 @@ export function App() {
 const roomForPanel = () => window.innerWidth >= 900;
 
 interface ReplayProps extends Loaded {
+  theme: Theme;
   onOpen: (slug: string) => void;
   /** 这次打开网页，飞进 KL 过了没有 */
   landed: boolean;
   onArrive: () => void;
 }
 
-function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive }: ReplayProps) {
+function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, onArrive }: ReplayProps) {
   // 用户要求减少动画时，不俯冲，停住时也不流动
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const picking = day.closed.size === 0;
@@ -229,12 +232,14 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive 
         day={day}
         live={live}
         frame={frame}
+        tone={theme.tone}
         safe={replaySafe}
         room={room}
         picking={picking ? { name: pointed && segmentName(net, pointed), onPoint: setHover, onPick: cut } : null}
         onReady={onReady}
       />
       <nav className="days" aria-label="Choose a disruption">
+        <span className="brand">LineBreak KL</span>
         {[PICKING, ...IDS.map((id) => STORIES[id])].map(({ slug, date }) => (
           <Fragment key={slug}>
           <button type="button" aria-current={(sandbox ? PICKING.slug : day.story.slug) === slug ? "true" : undefined} onClick={() => onOpen(slug)}>
@@ -246,7 +251,8 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive 
         <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>
           <svg viewBox="0 0 11 12" aria-hidden="true"><path d="M0 0l11 6-11 6z" /></svg>90-second story
         </button>
-        <span className="simulated">Simulation, not live</span>
+        <span className="simulated">Simulation<span className="more">, not live</span></span>
+        <ThemeButton {...theme} />
       </nav>
       <div className="words">
         <Caption frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />

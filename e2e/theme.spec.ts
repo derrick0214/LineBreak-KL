@@ -1,0 +1,69 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const theme = (page: Page) => page.locator("html").getAttribute("data-theme");
+const toDay = (page: Page) => page.getByRole("button", { name: "Switch to day colours" });
+
+/** 地图左边空的地方有多亮，0 至 255 */
+async function brightness(page: Page) {
+  const shot = (await page.screenshot({ clip: { x: 6, y: 300, width: 40, height: 200 } })).toString("base64");
+  return page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const pen = new OffscreenCanvas(image.width, image.height).getContext("2d")!;
+    pen.drawImage(image, 0, 0);
+    const all = pen.getImageData(0, 0, image.width, image.height).data;
+    return all.reduce((n, v) => n + v, 0) / all.length;
+  }, shot);
+}
+
+test("打开是夜晚；切到白天，地图也变亮，而且记得住", async ({ page }) => {
+  const crashes: string[] = [];
+  page.on("pageerror", (e) => crashes.push(e.message));
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-arrived]");
+  await expect(page.getByText("LineBreak KL")).toBeVisible();
+  expect(await theme(page)).toBe("night");
+  expect(await brightness(page)).toBeLessThan(110);
+  await toDay(page).click();
+  expect(await theme(page)).toBe("day");
+  await expect.poll(() => brightness(page)).toBeGreaterThan(200);
+  // 换一场、重新打开、进故事，都还是白天
+  await page.getByRole("button", { name: "8 Dec" }).click();
+  await expect.poll(() => brightness(page)).toBeGreaterThan(200);
+  await page.reload();
+  await page.waitForSelector("[data-arrived]");
+  await expect.poll(() => brightness(page)).toBeGreaterThan(200);
+  await page.getByRole("button", { name: "90-second story" }).click();
+  await page.waitForSelector(".talk[data-ready]");
+  await page.getByRole("button", { name: "Switch to night colours" }).click();
+  await expect.poll(() => brightness(page)).toBeLessThan(110);
+  expect(crashes).toEqual([]);
+});
+
+test("播放到一半切换，不会停下来，也不会跳回开头", async ({ page }) => {
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-arrived]");
+  const slider = page.getByRole("slider", { name: "Timeline" });
+  await slider.fill("50");
+  await page.getByRole("button", { name: "Play" }).click();
+  await toDay(page).click();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(50.5);
+});
+
+for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [1024, 768], [390, 844]] as const) {
+  test(`最上面一排放得下，切换按钮按得到：${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const slug of ["pick", "2026-11-26"]) {
+      await page.goto("about:blank"); // 只换网址后半段的话，旧面板还在换，会量错
+      await page.goto(`/#${slug}`);
+      await page.waitForSelector("[data-arrived]");
+      const panel = page.locator(".panel");
+      const edge = (await panel.count()) ? (await panel.boundingBox())!.x : width;
+      for (const part of await page.locator(".days > :visible").all()) {
+        const box = (await part.boundingBox())!;
+        expect(box.x + box.width, `${slug}: ${await part.innerText()}`).toBeLessThanOrEqual(edge);
+      }
+      await page.locator(".theme").click({ trial: true });
+    }
+  });
+}

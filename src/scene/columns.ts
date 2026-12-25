@@ -2,7 +2,7 @@
 import type { Layer } from "@deck.gl/core";
 import { ColumnLayer, ScatterplotLayer } from "@deck.gl/layers";
 import type { LngLat } from "./geometry";
-import { CARRIED, type Rgb, TRAIN, WAITING } from "./palette";
+import type { Rgb, Tone } from "./palette";
 
 /** 一根柱子：下面是接驳列车载走的，上面是还在等的（几米高） */
 export interface Pile {
@@ -31,16 +31,16 @@ const SLICES = 9;
 /** 看得透，也不挡住里面的光点 */
 const SEE_THROUGH = { depthWriteEnabled: false };
 
-export function columns(piles: readonly Pile[], radius: number, opacity: number): Layer[] {
+export function columns(piles: readonly Pile[], radius: number, opacity: number, tone: Tone): Layer[] {
   const standing = piles.filter((p) => p.carried + p.waiting > 0.5);
   const parts: Part[] = standing.flatMap((p) => [
-    { at: p.at, base: 0, height: p.carried, color: CARRIED, alpha: 22 },
+    { at: p.at, base: 0, height: p.carried, color: tone.carried, alpha: 22 },
     // 切成几截，越上面越亮，像一道往上的光
-    ...Array.from({ length: SLICES }, (_, i) => ({ at: p.at, base: p.carried + (p.waiting * i) / SLICES, height: p.waiting / SLICES, color: WAITING, alpha: 22 + 95 * ((i + 1) / SLICES) ** 1.6 })),
+    ...Array.from({ length: SLICES }, (_, i) => ({ at: p.at, base: p.carried + (p.waiting * i) / SLICES, height: p.waiting / SLICES, color: tone.waiting, alpha: 22 + 95 * ((i + 1) / SLICES) ** 1.6 })),
   ]);
   const ends = standing.flatMap((p) => [
-    { at: p.at, z: p.carried, color: CARRIED, alpha: p.carried > 0.5 && p.waiting > 0.5 ? 150 : 0 },
-    { at: p.at, z: p.carried + p.waiting, color: WAITING, alpha: p.waiting > 0.5 ? 255 : 0 },
+    { at: p.at, z: p.carried, color: tone.carried, alpha: p.carried > 0.5 && p.waiting > 0.5 ? 150 : 0 },
+    { at: p.at, z: p.carried + p.waiting, color: tone.waiting, alpha: p.waiting > 0.5 ? 255 : 0 },
   ]);
   const flat = { stroked: false, radiusUnits: "meters" as const, parameters: SEE_THROUGH, opacity };
   const lit = standing.filter((p) => p.waiting > 0.5);
@@ -48,7 +48,7 @@ export function columns(piles: readonly Pile[], radius: number, opacity: number)
     // 地上的光：几层很淡的圆叠起来，边缘才是软的
     ...GLOW.map(([size, alpha], i) =>
       new ScatterplotLayer<Pile>({
-        ...flat, id: `pile-glow-${i}`, data: lit, getPosition: (p) => p.at, getRadius: radius * size, getFillColor: [...WAITING, alpha], updateTriggers: { getRadius: radius },
+        ...flat, id: `pile-glow-${i}`, data: lit, getPosition: (p) => p.at, getRadius: radius * size, getFillColor: [...tone.waiting, alpha], updateTriggers: { getRadius: radius },
       }),
     ),
     new ColumnLayer<Part>({
@@ -64,14 +64,14 @@ export function columns(piles: readonly Pile[], radius: number, opacity: number)
       updateTriggers: { getRadius: radius },
     }),
     new ScatterplotLayer<Pile>({
-      ...flat, id: "pile-top", data: lit, getPosition: (p) => [...p.at, p.carried + p.waiting], getRadius: radius * 1.1, getFillColor: (p) => [255, 214, 140, 45 + 105 * Math.min(1, (p.carried + p.waiting) / (3 * radius))], updateTriggers: { getRadius: radius },
+      ...flat, id: "pile-top", data: lit, getPosition: (p) => [...p.at, p.carried + p.waiting], getRadius: radius * 1.1, getFillColor: (p) => [...tone.crown, 45 + 105 * Math.min(1, (p.carried + p.waiting) / (3 * radius))], updateTriggers: { getRadius: radius },
     }),
   ];
 }
 
-export const ripples = (list: readonly Ripple[], radius: number, opacity: number): Layer =>
+export const ripples = (list: readonly Ripple[], radius: number, opacity: number, tone: Tone): Layer =>
   new ScatterplotLayer<Ripple>({
     id: "ripples", data: list as Ripple[], getPosition: (r) => r.at, getRadius: (r) => radius * (1 + 3.4 * r.age),
-    getLineColor: (r) => [...TRAIN, 200 * (1 - r.age) ** 2], getLineWidth: 2.5, lineWidthUnits: "pixels", filled: false, stroked: true, opacity,
+    getLineColor: (r) => [...tone.mark, 200 * (1 - r.age) ** 2], getLineWidth: 2.5, lineWidthUnits: "pixels", filled: false, stroked: true, opacity,
     parameters: SEE_THROUGH,
   });

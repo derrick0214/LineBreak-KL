@@ -2,10 +2,6 @@
 
 **Website: https://linebreak-kl-579619937477.asia-southeast1.run.app**
 
-**Demo video (1080p, 3:20): https://linebreak-kl-579619937477.asia-southeast1.run.app/demo-sharp.mp4**
-
-[![Watch the demo video: 6 buses, 5,338 people](docs/demo-cover.jpg)](https://linebreak-kl-579619937477.asia-southeast1.run.app/demo-sharp.mp4)
-
 For subtitles in English, Chinese or Malay, open the website and press "Watch demo".
 
 ## What is LineBreak KL?

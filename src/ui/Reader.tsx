@@ -1,5 +1,5 @@
 /** 贴文字 -> AI 填表 -> 人核对 -> 确认。没有 AI 时，同一张表自己填。 */
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { draftOfNotice, EMPTY_NOTICE, type NoticeDraft, type NoticeReading, type NoticeStatus, sectionOfNotice } from "../reading/notice";
 import { applySpeech, draftOf, EMPTY_SPEECH, reallySaid, type SpeechDraft, type SpeechReading } from "../reading/speech";
 import { KJ_STATIONS, type KjStation } from "../reading/stations";
@@ -19,11 +19,20 @@ function Ask<T>({ kind, label, placeholder, onRead, onManual }: AskProps<T>) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // 等的时候改成自己填，AI 晚到的答案就不要了
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const ask = async () => {
     setBusy(true);
     setError(undefined);
     try {
-      onRead(await askAi<T>(kind, text), text);
+      const reading = await askAi<T>(kind, text);
+      if (!gone.current) onRead(reading, text);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -42,8 +51,9 @@ function Ask<T>({ kind, label, placeholder, onRead, onManual }: AskProps<T>) {
             {busy ? "正在读" : "让 AI 填表"}
           </button>
         )}
-        <button type="button" className="text" disabled={busy} onClick={onManual}>自己填表</button>
+        <button type="button" className="text" onClick={onManual}>自己填表</button>
       </div>
+      {busy && <p className="note" role="status">通常几秒，偶尔超过一分钟。急的话可以自己填。</p>}
       {error && <p className="warning" role="alert">{error}</p>}
       {ai.ready === false && <p className="note">现在没有 AI，自己填也一样能算。</p>}
       {ai.ready && !ai.examined && <p className="note">AI 还没通过盲测，每一格都要核对。</p>}

@@ -10,7 +10,7 @@ import { KJ_STATIONS } from "../src/reading/stations.ts";
 
 /** 用户的 ILMU 方案包含的模型。ilmu-v3.1 要另外充值。 */
 export const MODEL = "ilmu-glm-5.3";
-/** 想得最深。练习题上比 medium 准，每句约等 12 秒。 */
+/** 想得最深。练习题上比 medium 准，平常约 4 秒，偶尔超过一分钟。 */
 export const EFFORT = "max";
 
 const quote = z.string().nullable().describe("支持这一格的原话，一字不改地抄下来。这一格是 null 时也填 null。");

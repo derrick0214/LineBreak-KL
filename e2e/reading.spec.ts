@@ -91,3 +91,25 @@ test("公告说只是慢，就没有断口可以点", async ({ page }) => {
   await expect(form(page).getByText("不用派接驳巴士")).toBeVisible();
   await expect(form(page).getByRole("button", { name: "确认，点断这一段" })).toBeDisabled();
 });
+
+test("AI 还没回答时可以改成自己填，晚到的答案不会盖掉", async ({ page }) => {
+  await fakeAi(page, {});
+  let release = () => {};
+  const waiting = new Promise<void>((done) => (release = done));
+  await page.route("**/api/read", async (r) => {
+    await waiting;
+    await r.fulfill({ json: { reading: { now: 99, now_quote: null, arriving: [], duration_min: null, duration_quote: null, round_trip_min: null, round_trip_quote: null, unsure: null } } });
+  });
+  await open(page, "pick/KJ14-KJ15");
+  await panel(page).getByRole("button", { name: "用一句话填" }).click();
+  await panel(page).getByLabel("调度员说了什么").fill("只剩 5 辆");
+  await panel(page).getByRole("button", { name: "让 AI 填表" }).click();
+  await expect(panel(page).getByText("急的话可以自己填")).toBeVisible();
+  await panel(page).getByRole("button", { name: "自己填表" }).click();
+  await form(page).getByLabel("现在几辆").fill("5");
+  const late = page.waitForResponse("**/api/read");
+  release();
+  await late;
+  await page.waitForTimeout(200);
+  await expect(form(page).getByLabel("现在几辆")).toHaveValue("5");
+});

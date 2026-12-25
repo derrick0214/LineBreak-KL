@@ -92,8 +92,21 @@ test("the example shows a saved answer at once, says so, and asks no AI", async 
   await expect(form(page).getByText("Saved answer. The AI read this on 25 December 2026. We wrote the example, it is not an official notice.")).toBeVisible();
   await expect(form(page).getByLabel("Trains from Gombak turn back at")).toHaveValue("Lembah Subang");
   await expect(form(page).getByLabel("Trains from Putra Heights turn back at")).toHaveValue("Subang Jaya");
+  await expect(page.getByRole("combobox", { name: "Line", exact: true })).toHaveCount(0); // While checking, no other line can be cut by mistake
   await form(page).getByRole("button", { name: "Confirm and cut" }).click();
   await expect(page.locator("header")).toContainText("Lembah Subang to Subang Jaya is cut");
+  // The menu shows the section that is really cut, and has no button until another one is chosen
+  const [line, segment] = ["Line", "Segment"].map((name) => page.getByRole("combobox", { name, exact: true }).locator("option:checked"));
+  await expect(line!).toHaveText("Kelana Jaya");
+  await expect(segment!).toHaveText("Lembah Subang to Subang Jaya");
+  await expect(page.getByRole("button", { name: "Cut the line" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Segment", exact: true }).selectOption({ label: "Pasar Seni to KL Sentral" });
+  await page.getByRole("button", { name: "Cut the line" }).click();
+  await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
+  await page.goBack();
+  await expect(segment!).toHaveText("Lembah Subang to Subang Jaya");
+  await page.getByRole("button", { name: "Cut a line" }).click(); // Coming back, the menu is there again
+  await expect(line!).toHaveText("Choose a line");
 });
 
 test("if the notice only says trains are slow, there is no break to cut", async ({ page }) => {

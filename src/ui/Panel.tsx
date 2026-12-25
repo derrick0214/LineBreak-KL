@@ -1,6 +1,6 @@
 import { type ReactNode, useId, useMemo, useState } from "react";
 import type { Pillar } from "../story/moment";
-import { type Day, type Dispatch, REAL_TRIPS, type Settings } from "../story/incident";
+import { type Day, type Dispatch, REAL_TRIPS, type Rival, type Settings } from "../story/incident";
 import { clockText, stepAt, wholeWaiting } from "../story/timeline";
 import { Figures } from "./Figures";
 import { SpeechReader } from "./Reader";
@@ -168,7 +168,7 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
         <h3>How to read the plan</h3>
         <p className="note">
           Buses needed is a range. Low: buses run full both ways. High: full one way only.
-          {" "}People waiting is simulated. With more buses means sent at the start. If people are left when the time is up, the slowest station is counted on at the same pace with nobody new arriving. The other two methods are only for comparison, and are left out when they give the same result. We do not claim controllers work that way, or that ours always wins. Ours carries as many people as it can, and shares the wait between stations.
+          {" "}People waiting is simulated. With more buses means sent at the start. A station counts as cleared once nobody waits there. This is only counted up to the repair, because trains run again after it. The other two methods are only for comparison, and are left out when they give the same result. We do not claim controllers work that way, or that ours always wins. Ours carries as many people as it can, and shares the wait between stations.
           {sandbox ? " The number of buses is an example. Change it to what you really have." : ` Buses that day: ${day.busNote}.`}
         </p>
       </section>
@@ -183,20 +183,17 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   );
 }
 
-/** How many more buses to try when every method gives the same result */
+/** How many more buses to try */
 const MORE = [10, 20, 30];
 
 /**
- * The most people waiting, drawn as bars. Usually compares three ways of sending the buses. The percentage compares the peak only,
- * with the current settings, and is shown even when ours is worse.
- * If all three give the same result, comparing them says nothing, so show what more buses would do instead.
+ * The most people waiting, drawn as bars, now and with more buses. This is always shown: how much help to ask for matters most.
+ * How else the same buses could be sent only matters when it makes a difference, so it folds out below.
  */
 function Waiting({ rivals, day, settings, end }: { rivals: Dispatch["rivals"]; day: Day; settings: Settings; end: string }) {
-  const [ours, entries] = rivals as [Dispatch["rivals"][number], Dispatch["rivals"][number]];
-  // Within 1 person is only rounding
-  const same = rivals.every((r) => Math.abs(r.most - ours.most) <= 1 && Math.abs(r.atEnd - ours.atEnd) <= 1);
+  const [ours, ...others] = rivals as [Rival, ...Rival[]];
   const owned = settings.buses.reduce((n, b) => n + b.count, 0);
-  const more = useMemo(() => (same ? MORE.map((extra) => ({ name: `${extra} more`, ...day.withMore(settings, extra) })) : []), [same, day, settings]);
+  const more = useMemo(() => MORE.map((extra) => ({ name: `${extra} more`, ...day.withMore(settings, extra) })), [day, settings]);
   if (ours.most < 1) {
     return (
       <section className="card">
@@ -205,41 +202,49 @@ function Waiting({ rivals, day, settings, end }: { rivals: Dispatch["rivals"]; d
       </section>
     );
   }
-  const rows = same ? [{ ...ours, name: `${busCount(owned)} on hand` }, ...more] : rivals;
-  const longest = Math.max(1, ...rows.map((r) => r.most));
-  const change = !same && entries.most >= 1 ? Math.round(100 * (ours.most / entries.most - 1)) : 0;
+  // Only up to the repair: after that trains run again, so nobody waits for buses any more
+  const cleared = (r: Rival) => (r.slowest <= settings.durationMin ? duration(r.slowest) : null);
+  // Within 1 person is only rounding
+  const same = others.every((r) => Math.abs(r.most - ours.most) <= 1 && Math.abs(r.atEnd - ours.atEnd) <= 1 && cleared(r) === cleared(ours));
   return (
     <section className="card">
-      <table className={same ? "rivals more" : "rivals"}>
-        <thead><tr><th><h3>{same ? "Waiting, with more buses" : "People waiting"}</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={r.name} className={i === 0 ? "ours" : undefined}>
-              <th scope="row">
-                {r.name}
-                {i === 0 && change !== 0 && <span className={change < 0 ? "tag" : "tag worse"}>{change < 0 ? "−" : "+"}{Math.abs(change)}% vs entries</span>}
-                <i style={{ width: `${(100 * r.most) / longest}%` }} />
-              </th>
-              <td><Figures>{people(r.most)}</Figures></td>
-              <td className="left"><Figures>{people(r.atEnd)}</Figures></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Slowest rivals={rivals} />
+      <Bars title="Waiting (simulated)" end={end} rows={[{ ...ours, name: `${busCount(owned)} on hand` }, ...more]} />
+      {/* The same number of people can wait while one station is left behind, so say how long the slowest one takes */}
+      <p className="note slowest">
+        {cleared(ours) ? <>Slowest station cleared after <strong>{cleared(ours)}</strong></> : <><strong>Not all cleared</strong> before the repair at {end}</>}
+      </p>
+      {same ? <p className="note slowest">The same with all three ways to send them</p> : (
+        <details>
+          <summary>Compare other ways to send them</summary>
+          <Bars title="Same buses" end={end} rows={rivals} against={others[0]!} />
+          <p className="note slowest">{rivals.some(cleared) ? `Slowest station: ${rivals.map((r, i) => `${["ours", "entries", "even split"][i]} ${cleared(r) ?? "not in time"}`).join(", ")}` : "None of the three clears every station in time"}</p>
+        </details>
+      )}
     </section>
   );
 }
 
-/** The same number of people can wait while one station is left behind for hours, so say how long the slowest one takes */
-function Slowest({ rivals }: { rivals: Dispatch["rivals"] }) {
-  const [ours, entries, even] = rivals.map((r) => duration(r.slowest));
+/** against: adds a percentage for the peak only, with the current settings. It is shown even when ours is worse */
+function Bars({ title, end, rows, against }: { title: string; end: string; rows: readonly Omit<Rival, "slowest">[]; against?: Rival }) {
+  const longest = Math.max(1, ...rows.map((r) => r.most));
+  const change = against && against.most >= 1 ? Math.round(100 * (rows[0]!.most / against.most - 1)) : 0;
   return (
-    <p className="note slowest">
-      Slowest station {ours === "never" ? <strong>never cleared</strong> : <>cleared after <strong>{ours}</strong></>}
-      <br />
-      {ours === entries && ours === even ? "Simulated. No difference between the methods" : `Simulated. Entries ${entries}, even split ${even}`}
-    </p>
+    <table className="rivals">
+      <thead><tr><th><h3>{title}</h3></th><th>Peak</th><th>At {end}</th></tr></thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={r.name} className={i === 0 ? "ours" : undefined}>
+            <th scope="row">
+              {r.name}
+              {i === 0 && change !== 0 && <span className={change < 0 ? "tag" : "tag worse"}>{change < 0 ? "−" : "+"}{Math.abs(change)}% vs entries</span>}
+              <i style={{ width: `${(100 * r.most) / longest}%` }} />
+            </th>
+            <td><Figures>{people(r.most)}</Figures></td>
+            <td className="left"><Figures>{people(r.atEnd)}</Figures></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -273,7 +278,7 @@ function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
           ))}
         </tbody>
       </table>
-      {spare > 0 && <p className="note">{busCount(spare)} not used now. Everyone can be carried without {spare === 1 ? "it" : "them"}.</p>}
+      {spare > 0 && <p className="note">{busCount(spare)} not used now, nobody needs {spare === 1 ? "it" : "them"}</p>}
     </section>
   );
 }

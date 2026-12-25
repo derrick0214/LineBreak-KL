@@ -101,7 +101,7 @@ export interface Day {
   example: number | null;
   peak: (s: Settings) => Peak;
   dispatch: (s: Settings) => Dispatch;
-  /** The same with more buses from the start, for when every way of sending them gives the same result */
+  /** The same with more buses from the start */
   withMore: (s: Settings, extra: number) => Omit<Rival, "name">;
 }
 

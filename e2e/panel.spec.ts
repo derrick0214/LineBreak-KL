@@ -102,26 +102,32 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const)
   });
 }
 
+test("what 10, 20 and 30 more buses would do is always shown", async ({ page }) => {
+  const table = page.locator(".card > .rivals");
+  const rows = table.locator("tbody tr");
+  await page.goto("/#2026-12-08");
+  await page.waitForSelector("[data-ready]");
+  await holdAt(page, "60");
+  await expect(rows.locator("th")).toHaveText(["6 buses on hand", "10 more", "20 more", "30 more"]);
+  await expect(rows.last().locator("td").last()).toHaveText("864"); // docs/FINDINGS.md: 36 buses still leave 864 people
+  await expect(page.getByText("The same with all three ways to send them")).toBeVisible();
+  // Also when the ways to send them differ
+  await panel(page).getByRole("spinbutton", { name: "Buses now" }).fill("18");
+  await expect(rows.locator("th")).toHaveText(["18 buses on hand", "10 more", "20 more", "30 more"]);
+  await openDay(page, "26 Nov");
+  await holdAt(page, PEAK);
+  await expect(rows.locator("th")).toHaveText(["6 buses on hand", "10 more", "20 more", "30 more"]);
+});
+
 test("the percentage against dispatching by entries follows the current settings", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-ready]");
   await holdAt(page, PEAK);
-  const [ours, entries] = await page.locator(".rivals tbody td:nth-child(2)").allInnerTexts();
+  await expect(page.getByText("By station entries")).toBeHidden(); // folded away, the reinforcements matter more
+  await page.getByText("Compare other ways to send them").click();
+  const [ours, entries] = await page.locator("details .rivals tbody td:nth-child(2)").allInnerTexts();
   const n = (s: string) => Number(s.replace(/\D/g, ""));
   await expect(page.locator(".rivals .tag")).toHaveText(`−${Math.round(100 * (1 - n(ours!) / n(entries!)))}% vs entries`);
-  // When all three methods give the same result, show what more buses would do instead
-  await openDay(page, "8 Dec");
-  await holdAt(page, "60");
-  const rows = page.locator(".rivals tbody tr");
-  await expect(rows.locator("th")).toHaveText(["6 buses on hand", "10 more", "20 more", "30 more"]);
-  await expect(page.getByText("By station entries")).toHaveCount(0);
-  await expect(page.locator(".rivals .tag")).toHaveCount(0);
-  await expect(rows.last().locator("td").last()).toHaveText("864"); // docs/FINDINGS.md: 36 buses still leave 864 people
-  await openDay(page, "26 Nov");
-  await holdAt(page, PEAK);
-  await expect(page.getByText("By station entries")).toBeVisible(); // here they differ, so compare them
-  await page.getByRole("spinbutton", { name: "Buses now" }).fill("3");
-  await expect(rows.first().locator("th")).toHaveText("3 buses on hand");
 });
 
 test("Close stays visible in the explanation, and it folds away when the day changes", async ({ page }) => {
@@ -207,16 +213,17 @@ test("the shuttle train of your own cut is marked as assumed and can be turned o
   await expect(panel(page).getByText("Assumed", { exact: true })).toHaveCount(0);
 });
 
-test("the panel says how long the slowest station takes, also when all methods are the same", async ({ page }) => {
-  const line = panel(page).getByText("Slowest station");
-  await page.goto("/#2026-12-08");
-  await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
-  await holdAt(page, "68");
-  await expect(line).toContainText(/cleared after 55\sh/);
-  await expect(line).toContainText("No difference between the methods");
-  await panel(page).getByRole("spinbutton", { name: "Buses now" }).fill("18");
-  await expect(line).toContainText(/cleared after 7\sh\s50\smin/);
-  await expect(line).toContainText(/Entries 14\sh, even split 18\sh/);
-  await panel(page).getByRole("spinbutton", { name: "Buses now" }).fill("0"); // No train and no bus: nobody ever leaves
-  await expect(line).toContainText("never cleared");
+test("the slowest station is only counted up to the repair, never for days", async ({ page }) => {
+  await openAt(page, "60");
+  const card = page.locator(".card", { has: page.locator(".rivals") });
+  await expect(card).toContainText(/Slowest station cleared after 1\sh\s10\smin/);
+  await page.getByText("Compare other ways to send them").click();
+  await expect(card).toContainText(/ours 1\sh\s10\smin, entries 1\sh\s20\smin, even split 1\sh\s10\smin/);
+  await openDay(page, "8 Dec"); // Repaired after 3 hours, so nobody waits the 55 hours that 6 buses would take
+  await holdAt(page, "60");
+  for (const count of ["0", "6", "18"]) {
+    await panel(page).getByRole("spinbutton", { name: "Buses now" }).fill(count);
+    await expect(card).toContainText("Not all cleared before the repair at 13:20");
+    await expect(card).not.toContainText(/\d\sh/);
+  }
 });

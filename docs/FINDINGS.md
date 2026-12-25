@@ -66,13 +66,15 @@ The round trip matters a lot. With the same 18 buses our method leaves 455 peopl
 | 24 | 14 | 11 | 5 |
 | 36 | 9 | 8 | 3.5 |
 
+**Do not say anyone waits 55 hours.** The line is repaired after 3 hours and trains take people again. These hours only compare the methods. The page counts up to the repair and then says "Not all cleared before the repair".
+
 With 6 buses there is no difference, and the page says so. In 615 settings each for 26 November and 8 December ours was slower than another method twice, both on 26 November.
 
 People per bus alone, without first asking where the bus can be filled, was tried and dropped: it sometimes sends a bus for the last few people of a station, and then more people wait in total.
 
 **Known limit: buses change station every 10 minutes.** The simulation may move every bus at every step, but a round trip takes 45 to 70 minutes, so in reality it could not. Measured once with a separate script that is not in `reference/`, holding every bus until its round trip is over: with the numbers the page opens with, nothing changes for any of the four days. In 576 settings the peak was higher in 26 (at most 127 people) and the end in 23 (at most 221). With 36 buses on 8 December 911 people are left instead of 864. Emptying the last station can take up to 110 minutes longer. So real results would be slightly worse than shown, never better. The drive between two stations is not counted. This has not been changed.
 
-**The percentage on the panel** (such as "−26% vs entries") only compares the moment with the most people waiting. It is simulated and worked out from the current settings. It is hidden on a tie and shown with a + when ours is worse. The people left at the end must always be shown beside it. Say "with these settings", never "our method is 26% better".
+**The percentage on the panel** (such as "−26% vs entries") only compares the moment with the most people waiting. It is simulated and worked out from the current settings. It is under "Compare other ways to send them", because how many more buses to ask for matters more. It is hidden on a tie and shown with a + when ours is worse. The people left at the end must always be shown beside it. Say "with these settings", never "our method is 26% better".
 
 ## 5. How many are missing depends on trains and direction (simulated)
 

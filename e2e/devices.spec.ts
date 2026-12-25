@@ -68,7 +68,8 @@ test.describe("without 3D graphics", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Nobody (left )?waiting/);
 
     await page.goto("/#pick"); // cutting works from the list
-    await page.getByRole("button", { name: "Cut this segment" }).click();
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Ampang" });
+    await page.getByRole("button", { name: "Cut the line" }).click();
     await expect(page.locator("header")).toContainText("is cut");
     await page.getByRole("button", { name: "90-second story" }).click();
     await expect(page.locator(".flat-story video")).toBeVisible();

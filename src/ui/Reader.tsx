@@ -142,8 +142,13 @@ export function SpeechReader({ settings, cycleLimit, onConfirm }: SpeechProps) {
 
 const STATUS_NAMES: Record<NoticeStatus, string> = { split: "Trains turn back at both ends", slow: "Slow, but still running through", restored: "Restored", info: "Something else" };
 
-export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, string]) => void }) {
+export function NoticeReader({ onOpen, onConfirm }: { onOpen: (open: boolean) => void; onConfirm: (section: [string, string]) => void }) {
   const [form, setForm] = useState<{ draft: NoticeDraft; reading: NoticeReading | null; original: string | null; saved?: boolean } | null>(null);
+  const open = form !== null;
+  useEffect(() => {
+    onOpen(open);
+    return () => onOpen(false);
+  }, [open, onOpen]);
   if (!form) {
     return (
       <Ask<NoticeReading>

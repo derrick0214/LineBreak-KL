@@ -433,8 +433,8 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .panel .cut { height: 34px; }
   .panel tbody td, .panel tbody th { padding: 0; line-height: 1.35; }
   .assumed { margin-top: 4px; }
-  .panel .rivals.more th, .panel .rivals.more td { line-height: 1.2; }
-  .panel .rivals.more i { height: 3px; margin-top: 0; }
+  .panel .rivals th, .panel .rivals td { line-height: 1.2; }
+  .panel .rivals i { height: 3px; margin-top: 0; }
   .check { margin-top: 8px; padding: 9px 12px; }
   .original { max-height: 4.3em; }
   .field.wide { padding: 3px 0; }
@@ -562,7 +562,11 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 .slowest strong { color: var(--text); font-weight: 600; }
+.card summary { width: fit-content; margin-top: 2px; color: var(--bus); font-size: 14px; cursor: pointer; }
+.card details[open] summary { margin-bottom: 6px; }
 @media (max-height: 740px) and (min-width: 900px) {
   .panel .warning { margin-top: 4px; font-size: 13px; line-height: 1.32; }
+  .panel section, .panel .card { margin-top: 6px; }
   .slowest { line-height: 1.28; }
+  .card summary { margin-top: 0; line-height: 1.28; }
 }

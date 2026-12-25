@@ -82,7 +82,7 @@ test("change the segment in the list, turn off the shuttle train, go back", asyn
   await expect(panel(page)).toContainText("No shuttle train, buses only");
   await panel(page).getByRole("tab", { name: "Dispatch plan" }).click();
   await page.getByRole("combobox", { name: "Segment", exact: true }).selectOption({ label: "KL Sentral to Bank Rakyat Bangsar" });
-  await page.getByRole("button", { name: "Cut this segment" }).click();
+  await page.getByRole("button", { name: "Cut the line" }).click();
   await expect(page.locator("header")).toContainText("KL Sentral to Bank Rakyat Bangsar is cut");
   await page.goBack();
   await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
@@ -169,14 +169,14 @@ test("moving over tracks only lights them up on the map and leaves the list alon
   await page.mouse.move(1700, 210);
   await expect(page.locator(".pointed .which")).toHaveText("Pandan Indah to Cempaka"); // Leaving the map brings back the one chosen in the list
   await expect(segment!.locator("option:checked")).toHaveText("Pandan Indah to Cempaka");
-  await page.getByRole("button", { name: "Cut this segment" }).click();
+  await page.getByRole("button", { name: "Cut the line" }).click();
   await expect(page.locator("header")).toContainText("Pandan Indah to Cempaka is cut");
 });
 
 test("cutting the segments beside interchanges never gives a black screen", async ({ page }) => {
   const crashes = await open(page, "pick");
   await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Putrajaya" });
-  await page.getByRole("button", { name: "Cut this segment" }).click(); // The segment the list starts with
+  await page.getByRole("button", { name: "Cut the line" }).click(); // The first segment of the chosen line
   await expect(page.locator("header")).toContainText("Kwasa Damansara to Kampung Selamat is cut");
   for (const slug of ["PYL22-PYL23", "PYL23-PYL24", "SP11-SP12", "SP29-SP31"]) {
     await page.goto(`/#pick/${slug}`);
@@ -214,7 +214,9 @@ test("it opens pointing at nothing, points at whatever the mouse is on, and the 
   await expect(hint).toHaveText(/^Click to cut · .+ to .+/);
   await page.getByRole("button", { name: "Choose from a list" }).click();
   await expect(hint).toHaveCount(0); // the mouse has left the map
-  await page.getByRole("button", { name: "Cut this segment" }).click();
+  await expect(page.getByRole("button", { name: "Cut the line" })).toHaveCount(0); // nothing chosen, so nothing can be cut by mistake
+  await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Ampang" });
+  await page.getByRole("button", { name: "Cut the line" }).click();
   await expect(page.locator("header")).toContainText("is cut");
   await expect(panel(page)).toBeVisible(); // The panel still opens by itself after a cut
   await page.getByRole("button", { name: "Cut a line" }).click();

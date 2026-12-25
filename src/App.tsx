@@ -178,6 +178,8 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
   const dispatch = useMemo(() => day.dispatch(settings), [day, settings]);
   /** The segment chosen in the list */
   const [preview, setPreview] = useState<string | null>(null);
+  /** The form of a notice is open */
+  const [reading, setReading] = useState(false);
   /** The segment under the mouse: lights up on the map only and leaves the list alone, or it would change on the way to the button */
   const [hover, setHover] = useState<string | null>(null);
   const pointed = picking ? (hover ?? preview) : null;
@@ -211,8 +213,8 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
     setHover(null);
     openSection(...net.tracks.get(track)!);
   };
-  const pickerFor = (track: string | null) =>
-    sandbox && <SegmentPicker done={own} net={net} routes={routes} warnings={sandbox.warnings} track={track} onPreview={setPreview} onCut={cut} />;
+  const pickerFor = (track: string | null, section: { name: string; track: string } | null = null) =>
+    sandbox && <SegmentPicker key={day.key} done={own} section={section} net={net} routes={routes} warnings={sandbox.warnings} track={track} onPreview={setPreview} onCut={cut} />;
   const toBuses = () => {
     if (!roomForPanel()) setOpen(false); // On phones the panel would cover the map
     seek(still ? lastStart + 6 : lastStart); // For people who want no motion, stop at a moment when buses are running
@@ -279,7 +281,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
           onChange={change}
           onClose={() => setOpen(false)}
         >
-          {own && pickerFor(day.closed.size === 1 ? [...day.closed][0]! : null)}
+          {own && (day.closed.size === 1 ? pickerFor([...day.closed][0]!) : pickerFor(null, { name: day.story.section!, track: [...day.closed][0]! }))}
         </Panel>
       )}
       {showPicker && (
@@ -289,8 +291,9 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
             <button type="button" className="close" onClick={() => setList(false)}>Close</button>
             <p>{flat ? "Choose a line and a segment." : `${touch ? "Tap" : "Click"} a track on the map, or choose one here.`}</p>
           </div>
-          {pickerFor(preview)}
-          <NoticeReader onConfirm={(section) => openSection(...section)} />
+          {/* While a notice is being checked, only its own section can be cut */}
+          {!reading && pickerFor(preview)}
+          <NoticeReader onOpen={setReading} onConfirm={(section) => openSection(...section)} />
         </aside>
       )}
       {showBoard && <NoticeBoard status={status} sources={day.sources} onClose={() => setOpen(false)} />}

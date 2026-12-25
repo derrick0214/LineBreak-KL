@@ -44,6 +44,7 @@ export function storyForCut(net: Network, [a, b]: Pair, totals: Record<Kind, num
       ...(totals.reroute > 0 ? [{ kind: "reroute", title: "Who can switch" } as const] : []),
       ...(totals.bridge > 0 ? [{ kind: "dispatch", title: "Send buses" } as const] : []),
     ],
+    section: names,
     broken: { title: `${names} is cut`, lines: ["This assumes 8 am on an ordinary weekday, with trains able to turn back at both ends.", ""] },
     warnings,
     bearing,

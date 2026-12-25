@@ -13,6 +13,8 @@ export interface Story {
   /** Expected repair time, the panel's first choice */
   durationMin: number;
   /** The chapter where the line is cut */
+  /** Your own cut: the first and last station of the break */
+  section?: string;
   broken: { title: string; lines: readonly [string, string] };
   /** The chapter where buses go out, saying what it assumes. {buses} becomes "6 buses go out" */
   ifSent: string;

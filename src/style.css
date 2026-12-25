@@ -134,7 +134,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .pillar-label .waiting { margin-top: 2px; font-size: 18px; color: var(--waiting); }
 
 /* The cutting page: slightly darker corners keep the eye in the middle */
-.vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 78% 82% at 50% 42%, rgb(var(--shade) / 0) 45%, rgb(var(--edge) / 0.62)); }
+.vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 80% 105% at 50% 45%, rgb(var(--shade) / 0) 55%, rgb(var(--edge) / 0.5)); }
 
 .city-label { position: absolute; left: 12px; top: 1px; padding: 2px 9px; border: 1px solid rgb(var(--tint) / 0.2); border-radius: 6px; background: rgb(var(--pill) / 0.82); white-space: nowrap; font-size: 15px; color: var(--quiet); }
 .break-label { position: absolute; top: 30px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--break); }
@@ -497,3 +497,13 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .days button, .open-panel, .dates, .past-label svg { transition: none; }
   .days button:hover, .open-panel:hover { transform: none; }
 }
+
+/* The cutting page has only a few lines of text in the corner, so darken just behind them and leave the ends of the lines clear */
+@media (min-width: 701px) {
+  .picking .map::after { height: 240px; background: radial-gradient(ellipse 800px 100% at 0 100%, rgb(var(--shade) / 0.94) 35%, rgb(var(--shade) / 0.62) 68%, rgb(var(--shade) / 0)); }
+}
+@media (min-width: 701px) and (max-width: 1500px), (min-width: 701px) and (max-height: 850px) {
+  .picking .map::after { height: 200px; }
+  .picking header > p { max-width: 33em; } /* short lines stay clear of the Shah Alam line */
+}
+.picking .about > button { background: var(--raised); }

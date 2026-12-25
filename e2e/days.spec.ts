@@ -89,6 +89,7 @@ test("a new day stops at its own peak and keeps the numbers that were changed", 
 });
 
 test("no Chinese left on screen", async ({ page }) => {
+  test.setTimeout(90_000); // walks through six pages
   for (const slug of ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick", "pick/PYL20-PYL21"]) {
     await page.goto(`/#${slug}`);
     await page.reload();

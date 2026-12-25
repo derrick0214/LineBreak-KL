@@ -203,20 +203,23 @@ test("if drawing fails there is a message and a button, not just a black screen"
   await expect(heading(page)).toHaveText("Cut any segment");
 });
 
-test("it opens pointing at a city-centre segment to show it can be clicked, and the list opens on request", async ({ page }) => {
+test("it opens pointing at nothing, points at whatever the mouse is on, and the list opens on request", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 20_000 });
   const hint = page.locator(".pointed");
-  await expect(hint).toHaveText("Click to cut · Pasar Seni to KL Sentral");
+  await expect(hint).toHaveCount(0);
   await expect(page.locator(".panel")).toHaveCount(0);
-  const box = (await hint.boundingBox())!;
-  const city = (await page.locator(".city-label", { hasText: "KL Sentral" }).boundingBox())!;
-  expect(box.y, "The hint must not cover KL Sentral").toBeGreaterThanOrEqual(city.y + city.height);
+  for (let x = 500; x < 1500 && !(await hint.count()); x += 12) await page.mouse.move(x, 420);
+  await expect(hint).toHaveText(/^Click to cut · .+ to .+/);
   await page.getByRole("button", { name: "Choose from a list" }).click();
-  await expect(page.getByRole("combobox", { name: "Segment", exact: true }).locator("option:checked")).toHaveText("Pasar Seni to KL Sentral");
+  await expect(hint).toHaveCount(0); // the mouse has left the map
   await page.getByRole("button", { name: "Cut this segment" }).click();
-  await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
+  await expect(page.locator("header")).toContainText("is cut");
   await expect(panel(page)).toBeVisible(); // The panel still opens by itself after a cut
+  await page.getByRole("button", { name: "Cut a line" }).click();
+  await expect(heading(page)).toHaveText("Cut any segment");
+  await page.mouse.move(600, 1000);
+  await expect(hint).toHaveCount(0); // and nothing is left over when coming back
 });
 
 for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const) {
@@ -229,7 +232,6 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const)
       const names = await page.locator(".line-name").all();
       expect(names).toHaveLength(7);
       const boxes = await Promise.all(names.map(async (n) => ({ name: await n.innerText(), ...(await n.boundingBox())! })));
-      boxes.push({ name: "hint", ...(await page.locator(".pointed").boundingBox())! });
       for (const [i, a] of boxes.entries()) {
         for (const b of boxes.slice(i + 1)) {
           const over = a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;

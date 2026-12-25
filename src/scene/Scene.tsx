@@ -265,9 +265,9 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       return p.turnback ? [column, [foot - 130, base, foot + 130, base + 40]] : [column];
     });
     busy.push(...columns);
-    // The cutting page starts with two hub names and the hint in the city centre. Line names avoid them
+    // The cutting page also shows two hub names. Line names avoid them
     if (picking) {
-      for (const [key, left, right, top, bottom] of [["city", 4, 100, -4, 28], ["trx", 4, 56, -4, 28], ["preview", -170, 170, 10, 90]] as const) {
+      for (const [key, left, right, top, bottom] of [["city", 4, 100, -4, 28], ["trx", 4, 56, -4, 28]] as const) {
         const at = picture.anchors.find((a) => a.key === key)?.at;
         if (at) busy.push([middleOf(at) + left, flat.project([...at])[1]! + top, middleOf(at) + right, flat.project([...at])[1]! + bottom]);
       }

@@ -1,7 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readBundled } from "./data/bundled";
 import { type BaseData, loadBase } from "./data/load";
-import { trackKey } from "./engine/network";
 import type { IncidentId } from "./engine/scenarios";
 import { parseRoutes, type Route } from "./scene/geometry";
 import { PEOPLE_PER_DOT } from "./scene/pillars";
@@ -129,9 +128,6 @@ export function App() {
   );
 }
 
-/** Points at this city-centre segment first, so people see that tracks can be clicked */
-const FIRST_CUT = ["KJ14", "KJ15"] as const;
-
 /** On narrow screens the panel would cover the map, so start with it closed */
 const roomForPanel = () => window.innerWidth >= 900;
 
@@ -174,7 +170,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const peak = useMemo(() => day.peak(settings), [day, settings]);
   const dispatch = useMemo(() => day.dispatch(settings), [day, settings]);
   /** The segment chosen in the list */
-  const [preview, setPreview] = useState<string | null>(() => trackKey(...FIRST_CUT));
+  const [preview, setPreview] = useState<string | null>(null);
   /** The segment under the mouse: lights up on the map only and leaves the list alone, or it would change on the way to the button */
   const [hover, setHover] = useState<string | null>(null);
   const pointed = picking ? (hover ?? preview) : null;
@@ -205,7 +201,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const room = !anyPanel ? 0 : own || status || picking || day.notices.length > 0 ? 1 : clamp01(t - panelFrom);
   const openSection = (a: string, b: string) => onOpen(`${PICKING.slug}/${a}-${b}`);
   const cut = (track: string) => {
-    setPreview(track);
+    setPreview(null); // coming back later, nothing is pointed at
     setHover(null);
     openSection(...net.tracks.get(track)!);
   };
@@ -232,7 +228,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   };
 
   return (
-    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={anyPanel ? "with-panel" : undefined}>
+    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={[anyPanel && "with-panel", picking && "picking"].filter(Boolean).join(" ") || undefined}>
       <Scene
         net={net}
         routes={routes}

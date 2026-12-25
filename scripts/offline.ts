@@ -1,0 +1,100 @@
+/**
+ * 做离线版：一个 HTML 文件，双击就能开，不用网络、不用安装任何东西。
+ *
+ *   npm run offline          做出 offline/KL断线.html
+ *   npm run offline tiles    重新下载街道底图（要上网），再做
+ *
+ * 底图来自 OpenFreeMap / OpenStreetMap（ODbL），只存这几场重播看得到的格子。
+ */
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
+import { chromium } from "@playwright/test";
+import { build, createServer } from "vite";
+
+const OUT = "offline";
+const TILES = `${OUT}/tiles`;
+const FILE = `${OUT}/KL断线.html`;
+
+/** 把每一场从头走一遍，记下用到哪些格子 */
+async function saveTiles() {
+  mkdirSync(TILES, { recursive: true });
+  const server = await createServer({ server: { port: 5199, strictPort: true }, logLevel: "error" });
+  await server.listen();
+  const browser = await chromium.launch({ channel: "msedge" });
+  const saved = new Set<string>();
+  const visit = async (slug: string, width: number, height: number) => {
+    const page = await browser.newPage({ viewport: { width, height } });
+    const saving: Promise<void>[] = [];
+    page.on("response", (r) => {
+      const at = /\/(\d+)\/(\d+)\/(\d+)\.pbf$/.exec(new URL(r.url()).pathname);
+      const name = at?.slice(1).join("-");
+      if (!name || !r.ok() || saved.has(name)) return;
+      saved.add(name);
+      saving.push(r.body().then((b) => writeFileSync(`${TILES}/${name}.gz`, gzipSync(b, { level: 9 }))));
+    });
+    await page.goto(`http://localhost:5199/#${slug}`);
+    await page.waitForSelector("[data-ready]");
+    const slider = page.getByRole("slider", { name: "时间轴" });
+    const end = (await slider.count()) ? Number(await slider.getAttribute("max")) : 0;
+    if (slug !== "talk" && end) await page.getByRole("button", { name: "暂停" }).click();
+    for (let t = 0; t <= end; t += t > 10 && t < 16 ? 0.5 : 2) {
+      if (end) await slider.fill(String(t));
+      await page.waitForFunction(() => document.querySelector<HTMLElement>(".map")?.dataset.settled === "true", null, { timeout: 15_000 });
+    }
+    await Promise.all(saving);
+    await page.close();
+  };
+  const slugs = ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick", "talk"];
+  for (const [w, h] of [[1920, 1080], [1366, 768], [2560, 1440], [390, 844]] as const) await Promise.all(slugs.map((s) => visit(s, w, h)));
+  await browser.close();
+  await server.close();
+  console.log(`存了 ${saved.size} 格底图`);
+}
+
+/** 打包成一个可以直接放进 <script> 的档 */
+async function bundle(input: string) {
+  const result = await build({
+    mode: "offline",
+    logLevel: "error",
+    base: "./",
+    build: { write: false, assetsInlineLimit: () => true, cssCodeSplit: false, chunkSizeWarningLimit: 1e6, rolldownOptions: { input, output: { format: "iife" } } },
+  });
+  const files = (Array.isArray(result) ? result : [result]).flatMap((r) => ("output" in r ? r.output : []));
+  return (what: string, ending: string): string => {
+    const found = files.filter((f) => f.fileName.endsWith(ending));
+    if (found.length !== 1) throw new Error(`${what} 应该刚好一个，现在有：${files.map((f) => f.fileName).join("、")}`);
+    const f = found[0]!;
+    return f.type === "chunk" ? f.code : Buffer.from(f.source).toString("utf8");
+  };
+}
+
+async function pack() {
+  const worker = (await bundle("node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"))("后台程序", ".js");
+  const only = await bundle("index.html");
+  const app = only("主程序", ".js");
+  const css = only("样式", ".css");
+  const tiles = Object.fromEntries(readdirSync(TILES).map((n) => [n.replace(".gz", "").replaceAll("-", "/"), readFileSync(`${TILES}/${n}`).toString("base64")]));
+  const safe = (code: string) => code.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
+  const html = `<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KL 断线（离线版）</title>
+<link rel="icon" href="data:,">
+<style>${css.replaceAll("</style", "<\\/style")}</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/plain" id="map-worker">${safe(worker)}</script>
+<script type="application/json" id="map-tiles">${JSON.stringify(tiles)}</script>
+<script>${safe(app)}</script>
+</body>
+</html>
+`;
+  writeFileSync(FILE, html);
+  console.log(`做好了：${FILE}，${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB，底图 ${Object.keys(tiles).length} 格`);
+}
+
+if (process.argv[2] === "tiles" || !existsSync(TILES)) await saveTiles();
+await pack();

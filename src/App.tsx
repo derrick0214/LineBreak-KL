@@ -9,11 +9,13 @@ import { type Day, type Dispatch, loadDay, loadSandbox, type Peak, type Sandbox,
 import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
+import type { TalkDays } from "./story/talk";
 import { clockText, durationOf, type Frame, frameAt } from "./story/timeline";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
 import { NoticeReader } from "./ui/Reader";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
+import { Talk } from "./ui/Talk";
 import { Timeline } from "./ui/Timeline";
 import { usePlayer } from "./ui/usePlayer";
 import { people, percent, shortText } from "./ui/words";
@@ -26,7 +28,11 @@ interface Loaded {
   day: Day;
   /** 自己点断时才有 */
   sandbox: Sandbox | null;
+  /** 90 秒故事时才有 */
+  talk: TalkDays | null;
 }
+
+const TALK_SLUG = "talk";
 
 /** 网址后面可以写日期或哪一段，直接打开。例如 #2026-12-08、#pick/KJ14-KJ15 */
 const slugFromUrl = (): string => window.location.hash.slice(1);
@@ -45,12 +51,18 @@ function makeLoader() {
       sandbox ??= loadSandbox(base, readBundled, new Map([...routes].map(([line, r]) => [line, r.name])));
       const box = await sandbox;
       const section = sectionFromSlug(base.net, slug);
-      return { base, routes, sandbox: box, day: section ? await box.cut(section) : box.whole };
+      return { base, routes, talk: null, sandbox: box, day: section ? await box.cut(section) : box.whole };
     }
-    const id = IDS.find((i) => STORIES[i].slug === slug) ?? "A";
-    let day = days.get(id);
-    if (!day) days.set(id, (day = loadDay(base, readBundled, id)));
-    return { base, routes, sandbox: null, day: await day };
+    const dayOf = (id: IncidentId) => {
+      let day = days.get(id);
+      if (!day) days.set(id, (day = loadDay(base, readBundled, id)));
+      return day;
+    };
+    if (slug === TALK_SLUG) {
+      const [A, B] = await Promise.all([dayOf("A"), dayOf("B")]);
+      return { base, routes, sandbox: null, day: A, talk: { A, B } };
+    }
+    return { base, routes, talk: null, sandbox: null, day: await dayOf(IDS.find((i) => STORIES[i].slug === slug) ?? "A") };
   };
 }
 
@@ -81,7 +93,9 @@ export function App() {
 
   if (error) return <p className="failed">资料读不到：{error}。请重新打开网页。</p>;
   if (!data) return null;
-  return <Replay {...data} onOpen={(slug) => (window.location.hash = slug)} />;
+  const go = (slug: string) => (window.location.hash = slug);
+  if (data.talk) return <Talk net={data.base.net} routes={data.routes} days={data.talk} onLeave={() => go(STORIES.A.slug)} />;
+  return <Replay {...data} onOpen={go} />;
 }
 
 /** 屏幕窄时，面板会盖住画面，所以先收起来 */
@@ -167,6 +181,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
             {date}
           </button>
         ))}
+        <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>90 秒故事</button>
       </nav>
       <div className="words">
         <Caption frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />

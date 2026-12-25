@@ -163,6 +163,37 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 .open-panel:hover { background: #365479; }
 .panel :focus-visible, .open-panel:focus-visible, .days :focus-visible, .picker :focus-visible, .ask :focus-visible, .check :focus-visible, .choice input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
 
+/* 90 秒故事：字要大，坐在后排也看得到。长度跟着画面高度走。 */
+.talk { --u: calc(100vh / 1080); }
+.talk .shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, var(--night) 6%, rgb(13 24 39 / 0) 36%); }
+.talk .break-label span { display: none; }
+.talk.act-real .shade { background: rgb(9 17 28 / 0.93); }
+.talk.act-real .anchor { visibility: hidden; }
+.story { position: absolute; left: calc(72 * var(--u)); right: calc(72 * var(--u)); bottom: calc(92 * var(--u)); }
+.story h1 { font-size: calc(68 * var(--u)); font-weight: 720; line-height: 1.15; }
+.story p { margin-top: calc(14 * var(--u)); font-size: calc(33 * var(--u)); line-height: 1.35; }
+.story .en { margin-top: calc(5 * var(--u)); font-size: calc(25 * var(--u)); color: #a9bdd4; }
+.fine { position: absolute; left: calc(72 * var(--u)); right: calc(72 * var(--u)); bottom: calc(34 * var(--u)); font-size: calc(15 * var(--u)); line-height: 1.4; color: var(--quiet); }
+.act-real .story { top: 0; bottom: 0; display: grid; align-content: center; justify-items: center; text-align: center; }
+.act-real .story h1 { font-size: calc(124 * var(--u)); color: var(--text); }
+.act-real .story .en { font-size: calc(30 * var(--u)); }
+.act-real .when { color: #a9bdd4; }
+.act-real .last { margin-top: calc(56 * var(--u)); }
+.heard { position: absolute; right: calc(72 * var(--u)); top: calc(150 * var(--u)); width: calc(660 * var(--u)); padding: calc(34 * var(--u)) calc(38 * var(--u)); border-radius: calc(12 * var(--u)); background: rgb(13 24 39 / 0.94); font-size: calc(25 * var(--u)); }
+.heard .said { min-height: 2.7em; font-size: calc(34 * var(--u)); font-weight: 600; line-height: 1.35; }
+.heard dl { margin: calc(20 * var(--u)) 0; }
+.heard dl > div { display: grid; grid-template-columns: 1fr 1.25fr; padding: calc(9 * var(--u)) 0; }
+.heard dd { margin: 0; font-weight: 650; }
+.heard small { display: block; font-size: 0.72em; font-weight: 400; color: var(--quiet); }
+.heard [lang="en"] { display: block; font-size: 0.72em; font-weight: 400; color: #a9bdd4; }
+.heard .ok { color: var(--bus); }
+.heard .exam { margin-top: calc(20 * var(--u)); font-weight: 600; }
+.black { position: absolute; inset: 0; background: #000; pointer-events: none; }
+.talk-controls { position: absolute; left: calc(72 * var(--u)); right: calc(72 * var(--u)); top: 20px; display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 20px; opacity: 0.35; }
+.talk-controls:hover, .talk-controls:focus-within { opacity: 1; }
+.talk-controls > button { padding: 6px 12px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+[data-recording] .talk-controls { display: none; }
+
 @media (max-width: 1500px), (max-height: 850px) {
   .words { left: 32px; right: 32px; bottom: 14px; gap: 10px; }
   h1 { font-size: 36px; }
@@ -195,6 +226,7 @@ footer { font-size: 13px; line-height: 1.6; color: var(--quiet); }
 }
 
 @media (max-width: 700px) {
+  .days .to-talk { display: none; }
   .words { left: 20px; right: 20px; }
   h1 { font-size: 26px; }
   header > p { font-size: 15px; }

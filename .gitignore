@@ -14,3 +14,6 @@ test-results/
 
 # 公告原文有版权，只留在自己电脑
 exam/texts/
+
+# 离线版和录像很大，用 npm run offline、npm run record 做
+offline/

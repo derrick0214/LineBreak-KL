@@ -3,6 +3,7 @@
  * 底图来自 OpenFreeMap。下载不到时只剩深色背景，路线和人柱照样显示。
  */
 import type { StyleSpecification } from "maplibre-gl";
+import { PACKED } from "./pack";
 import { NIGHT } from "./palette";
 
 const roads = (classes: string[]) => ["in", ["get", "class"], ["literal", classes]] as never;
@@ -12,7 +13,7 @@ export const basemap: StyleSpecification = {
   sources: {
     city: {
       type: "vector",
-      url: "https://tiles.openfreemap.org/planet",
+      ...(PACKED ? { tiles: ["pack://{z}/{x}/{y}"], maxzoom: 14 } : { url: "https://tiles.openfreemap.org/planet" }),
       attribution: "© OpenStreetMap contributors, OpenFreeMap",
     },
   },

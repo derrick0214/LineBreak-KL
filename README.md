@@ -19,6 +19,18 @@ npm run dev
 
 左上角选哪一场断线，或选“自己点断”，点地图上任何一段轨道。也可以直接打开，例如 http://localhost:5173/#2026-12-08 或 http://localhost:5173/#pick/KJ14-KJ15 。
 
+## 演讲
+
+- 90 秒故事：http://localhost:5173/#talk 。空白键开始和暂停，左右键跳一段，Esc 离开。
+- 演讲稿和会被问到的问题：`docs/TALK.md`。给同学试看：`docs/TRY.md`。
+
+```
+npm run offline    # 做出 offline/KL断线.html，双击就能开，不用网络
+npm run record     # 用离线版录成 offline/KL断线-90秒.mp4，约 1 分钟
+```
+
+`offline/` 很大，不会上传。改了画面要重做这两个。
+
 ## 让 AI 读口语和公告（可以不用）
 
 把 `.env.example` 复制成 `.env`，填上自己的 ILMU API key（console.ilmu.ai），重开 `npm run dev`。没有 key 也能用，同一张表自己填。
@@ -57,7 +69,7 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `src/data/` | 读取资料 |
 | `src/reading/` | 口语和公告的表，确认后才变成数字 |
 | `server/` | 本机服务：请 AI 填表。key 只在这里用 |
-| `scripts/exam.ts` | 考 AI 的工具 |
+| `scripts/` | 考 AI、做离线版、录像的工具 |
 | `tests/` | 正式版的测试，核对标准答案 |
 | `reference/` | 参考计算和 26 个测试 |
 | `exam/` | 考 AI 用的题目和答案 |

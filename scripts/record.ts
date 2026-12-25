@@ -1,0 +1,97 @@
+/**
+ * 把 90 秒故事录成 MP4：npm run record
+ *
+ * 用离线版一格一格拍，再合成。电脑慢也不会卡，每次录出来都一样。没有声音，讲的人自己讲。
+ */
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpus } from "node:os";
+import { pathToFileURL } from "node:url";
+import { type Browser, chromium } from "@playwright/test";
+
+const PAGE = "offline/KL断线.html";
+const OUT = "offline/KL断线-90秒.mp4";
+const FRAMES = "offline/frames";
+const FPS = 30;
+const SECONDS = 90;
+const SIZE = { width: 1920, height: 1080 };
+
+if (!existsSync(PAGE)) throw new Error("先跑 npm run offline");
+const total = FPS * SECONDS;
+const frameFile = (i: number) => `${FRAMES}/${String(i).padStart(5, "0")}.jpg`;
+rmSync(FRAMES, { recursive: true, force: true });
+mkdirSync(FRAMES, { recursive: true });
+
+/** 拍第 from 到 to 格 */
+async function shoot(browser: Browser, from: number, to: number) {
+  const page = await browser.newPage({ viewport: SIZE });
+  await page.goto(`${pathToFileURL(PAGE).href}#talk`);
+  await page.waitForSelector(".talk[data-ready]", { timeout: 60_000 });
+  await page.evaluate(() => document.fonts.ready);
+  const settled = () => page.waitForFunction(() => document.querySelector<HTMLElement>(".map")?.dataset.settled === "true", null, { timeout: 20_000 });
+  const seek = (i: number) =>
+    page.evaluate(
+      (t) =>
+        new Promise<void>((done) => {
+          window.dispatchEvent(new CustomEvent("linebreak:seek", { detail: t }));
+          requestAnimationFrame(() => requestAnimationFrame(() => done()));
+        }),
+      i / FPS,
+    );
+  await seek(from); // 第一格先等字体和底图
+  await page.waitForTimeout(1500);
+  for (let i = from; i < to; i++) {
+    await seek(i);
+    await settled();
+    await page.screenshot({ path: frameFile(i), type: "jpeg", quality: 93 });
+  }
+  await page.close();
+}
+
+const workers = Math.max(1, Math.min(6, Math.floor(cpus().length / 2)));
+const started = Date.now();
+await Promise.all(
+  Array.from({ length: workers }, async (_, w) => {
+    const browser = await chromium.launch({ channel: "msedge" });
+    await shoot(browser, Math.floor((total * w) / workers), Math.floor((total * (w + 1)) / workers));
+    await browser.close();
+  }),
+);
+console.log(`拍了 ${total} 格，${Math.round((Date.now() - started) / 1000)} 秒`);
+
+const browser = await chromium.launch({ channel: "msedge" });
+const page = await browser.newPage();
+await page.route("http://localhost/**", (r) => {
+  const name = new URL(r.request().url()).pathname.slice(1);
+  if (name === "") return r.fulfill({ contentType: "text/html", body: "<canvas></canvas>" });
+  if (name === "mediabunny.js") return r.fulfill({ contentType: "text/javascript", body: readFileSync("node_modules/mediabunny/dist/bundles/mediabunny.mjs") });
+  return r.fulfill({ contentType: "image/jpeg", body: readFileSync(frameFile(Number(name))) });
+});
+await page.goto("http://localhost/");
+const saving = page.waitForEvent("download", { timeout: 0 });
+await page.evaluate(
+  async ({ total, fps, width, height }) => {
+    const m = (await import("http://localhost/mediabunny.js" as string)) as typeof import("mediabunny");
+    const canvas = Object.assign(document.querySelector("canvas")!, { width, height });
+    const pen = canvas.getContext("2d")!;
+    const target = new m.BufferTarget();
+    const output = new m.Output({ format: new m.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+    const video = new m.CanvasSource(canvas, { codec: "avc", bitrate: 6_000_000, keyFrameInterval: 2 });
+    output.addVideoTrack(video, { frameRate: fps });
+    await output.start();
+    for (let i = 0; i < total; i++) {
+      pen.drawImage(await createImageBitmap(await (await fetch(`/${i}`)).blob()), 0, 0);
+      await video.add(i / fps, 1 / fps);
+    }
+    await output.finalize();
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([target.buffer!], { type: "video/mp4" }));
+    link.download = "talk.mp4";
+    link.click();
+  },
+  { total, fps: FPS, ...SIZE },
+);
+await (await saving).saveAs(OUT);
+await browser.close();
+rmSync(FRAMES, { recursive: true, force: true });
+writeFileSync("offline/说明.txt", "双击 KL断线.html 就能开，不用网络。左上角选“90 秒故事”，按空白键开始。\r\nKL断线-90秒.mp4 是同一个故事的录像，没有声音。\r\n");
+console.log(`做好了：${OUT}，${(readFileSync(OUT).length / 1e6).toFixed(1)} MB，共 ${Math.round((Date.now() - started) / 1000)} 秒`);

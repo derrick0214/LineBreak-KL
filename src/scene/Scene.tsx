@@ -11,9 +11,11 @@ import { basemap } from "./basemap";
 import { type Camera, cameraAt } from "./camera";
 import type { Route } from "./geometry";
 import { buildScene, type Live, type PillarText } from "./layers";
+import { openPack, PACKED } from "./pack";
 import { nearestTrack, segmentsOf } from "./pick";
 
-setWorkerUrl(workerUrl);
+if (PACKED) openPack();
+else setWorkerUrl(workerUrl);
 
 /** 底图太慢时，几毫秒后照样开始 */
 const PATIENCE = 4000;
@@ -62,6 +64,8 @@ export function Scene({ net, routes, day, live, frame, room, picking, onReady }:
       const { clientWidth: width, clientHeight: height } = map.getContainer();
       setSize({ width, height });
     });
+    // 录像时要等街道画完才拍下一格
+    map.on("render", () => (map.getContainer().dataset.settled = String(map.areTilesLoaded())));
     setView({ map, overlay });
     return () => {
       setView(undefined);

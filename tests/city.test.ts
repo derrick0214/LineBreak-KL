@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import { expect, it } from "vitest";
-import { overKl, sideBySide } from "../src/scene/city";
+import { overKl, sideBySide, timesReal } from "../src/scene/city";
 import { viewportOf } from "../src/scene/camera";
 import { metresBetween, parseRoutes } from "../src/scene/geometry";
 import { base, read } from "./helpers";
@@ -53,4 +53,11 @@ it("the opening view keeps the city centre clear of the text and the top bar, al
       expect(x > 0 && x < size.width && y > 70 && y < size.height - 150).toBe(true);
     }
   }
+});
+
+it("trains are drawn larger than real, and time runs faster by the same factor", () => {
+  // The opening view, up close, and far away
+  expect(timesReal(14.35)).toBeCloseTo(5, 0);
+  expect(timesReal(17)).toBeCloseTo(2.9, 1);
+  expect(timesReal(11)).toBeLessThan(9);
 });

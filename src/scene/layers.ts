@@ -36,7 +36,7 @@ export interface PillarText {
 export interface Picture {
   layers: Layer[];
   /** Only before anything is cut: what stands among the buildings and can be behind them */
-  among: (camera: Camera, lights: Lights | null, light: boolean) => Layer[];
+  among: (now: number, camera: Camera, lights: Lights | null, light: boolean) => Layer[];
   anchors: Anchor[];
   pillars: Map<string, PillarText>;
 }
@@ -192,7 +192,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       const chosen = pointed ? [pointed.route.path.slice(pointed.from, pointed.to)] : [];
       return {
         layers: [strokes("pointed-halo", chosen, tone.mark, 20, 0.2 * (1 - f.far)), strokes("pointed", chosen, tone.mark, 7, 1 - f.far)],
-        among: (camera, lights, light) => city(f.idle, camera, lights, 1 - f.far, light),
+        among: (now, camera, lights, light) => city(now, camera, lights, 1 - f.far, light),
         anchors,
         pillars,
       };

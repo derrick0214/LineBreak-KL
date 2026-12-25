@@ -22,8 +22,13 @@ export const overKl = ({ height }: Size): Camera => ({ ...OVER_KL, zoom: OVER_KL
 const UP = 11;
 /** People per dot. Fewer dots than in a replay, or they would hide the lines */
 export const PEOPLE_PER_DOT_ABOVE = 20;
-/** Minutes pass slower here than in a replay, so that it is calm to look at */
-const CALM = 0.3;
+/** A train of size 1, in metres. A real four-car train on the Kelana Jaya line is 68.1 m long (railvolution.net, Innovia Metro 300) */
+const DRAWN = 660;
+const REAL = 68.1;
+/** Trains are drawn larger than life, a little larger still when further away */
+const sizeAt = (zoom: number) => Math.min(0.9, Math.max(0.3, 0.52 * 2 ** ((OVER_KL.zoom - zoom) / 2)));
+/** How many times longer than real the trains are. Time runs faster by the same factor, so a train takes as long as a real one to cover its own length */
+export const timesReal = (zoom: number) => (DRAWN * sizeAt(zoom)) / REAL;
 /** Ampang and Sri Petaling run on the same tracks up to Chan Sow Lin. Draw them beside each other */
 const SHARED = ["AG", "SP"] as const;
 
@@ -143,12 +148,10 @@ export function buildCity(net: Network, routes: ReadonlyMap<string, Route>, serv
   };
   const places = [...net.stations.values()].map((s): [number, number, number] => [s.lon, s.lat, UP + 2]);
 
-  /** ride: minutes since the page opened. shown: 0 to 1 while flying in. light: leave out what a slow computer cannot keep up with */
-  return (ride: number, { zoom, center }: Camera, lights: Lights | null, shown: number, light: boolean): Layer[] => {
-    const now = ride * CALM;
+  /** now: minutes that have passed on the tracks. shown: 0 to 1 while flying in. light: leave out what a slow computer cannot keep up with */
+  return (now: number, { zoom, center }: Camera, lights: Lights | null, shown: number, light: boolean): Layer[] => {
     const { lanes, runs, riders } = setFor(zoom);
-    /** Trains are drawn larger than life, a little larger still when further away */
-    const size = Math.min(0.9, Math.max(0.3, 0.52 * 2 ** ((OVER_KL.zoom - zoom) / 2)));
+    const size = sizeAt(zoom);
     const close = Math.min(1, Math.max(0, (zoom - 12.2) / 0.6)) * shown;
     const thin = 0.35 + 0.65 * shown;
     const layers: Layer[] = night
@@ -203,7 +206,7 @@ export function buildCity(net: Network, routes: ReadonlyMap<string, Route>, serv
       const reach = 8000 * 2 ** (OVER_KL.zoom - zoom);
       for (const { run, every, color } of runs) {
         const all = runMinutes(run);
-        for (const train of shuttleTrains(run, now + all + every, every, 660 * size)) {
+        for (const train of shuttleTrains(run, now + all + every, every, DRAWN * size)) {
           const away = metresBetween(center, run.path.at(train.from + train.length / 2));
           if (away < reach) trains.push({ train: { ...train, away: light ? Infinity : away }, color });
         }

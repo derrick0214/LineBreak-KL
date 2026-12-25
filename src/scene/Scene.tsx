@@ -8,9 +8,10 @@ import type { Pillar } from "../story/moment";
 import { busesOut, type Frame } from "../story/timeline";
 import { basemap, keepOut, repaint, showSkyline } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
-import { type Lights, loadLights, overKl } from "./city";
+import { type Lights, loadLights, overKl, timesReal } from "./city";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
+import { MINUTES_PER_SECOND } from "../ui/useMotion";
 import { touch } from "../ui/words";
 import { buildScene, type Live, type PillarText } from "./layers";
 import { type LineName, lineNames } from "./names";
@@ -86,6 +87,8 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   const speed = useRef({ last: 0, slow: 0 });
   // Turn with the slow clock, starting and stopping gently
   const orbit = useRef({ clock: 0, degrees: 0, pace: 0 });
+  /** Minutes that have passed on the tracks in the opening view */
+  const service = useRef(0);
   const passed = Math.max(0, frame.idle - orbit.current.clock);
   const pace = roaming ? Math.min(1, orbit.current.pace + passed / 2) : Math.max(0, orbit.current.pace - passed * 2);
   orbit.current = { clock: frame.idle, degrees: picks ? orbit.current.degrees + passed * pace * ORBIT : 0, pace };
@@ -250,7 +253,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     if (!view) return;
     if (!(picking && dragged) || orbit.current.pace > 0) view.map.jumpTo(camera);
     view.overlay.setProps({ layers: picture.layers });
-    view.among.setProps({ layers: picture.among(camera, lights, light) });
+    view.among.setProps({ layers: picture.among(service.current, camera, lights, light) });
     if (light || orbit.current.pace < 1) return void (speed.current = { last: 0, slow: 0 });
     const now = performance.now();
     const { last, slow } = speed.current;
@@ -262,6 +265,8 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       setLight(true);
     }
   });
+
+  service.current += (passed / MINUTES_PER_SECOND / 60) * timesReal(camera.zoom);
 
   const screen = viewportOf(camera, size);
   /** During the flight the labels of columns and break would pile up, so show them on arrival */

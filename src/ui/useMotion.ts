@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 export const DIVE_MS = 2400;
 export const ARRIVE_MS = 3800;
 /** Minutes per second while paused. A few frames per second are enough */
-const MINUTES_PER_SECOND = 1.4;
+export const MINUTES_PER_SECOND = 1.4;
 const FRAME_MS = 1000 / 40;
 
 /** Dive from all of KL when the day changes: 0 to 1 */

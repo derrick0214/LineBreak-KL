@@ -82,7 +82,7 @@ Reference answers: `expected.json` for switching lines, `expected_plan_fair.json
 - Buses drive back and forth across the break. Only buses that are running are drawn.
 - Night is the main look. A day version means the same things in light colours.
 
-**The 90-second story**
+**The 90-second story** (no button leads to it any more, only `#talk`)
 
 | Sec | Picture | Text |
 |---|---|---|

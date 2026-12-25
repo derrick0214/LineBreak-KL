@@ -40,6 +40,7 @@ interface Loaded {
   talk: TalkDays | null;
 }
 
+/** The old 90-second story. No button leads to it, only the URL #talk */
 const TALK_SLUG = "talk";
 
 /** The URL can name a date or a segment and opens it directly, for example #2026-12-08 or #pick/KJ14-KJ15. With nothing there it opens the page for cutting your own. */
@@ -88,8 +89,6 @@ export function App() {
   /** The flight in from the whole peninsula happens only once */
   const [arrived, setArrived] = useState(false);
   const onArrive = useCallback(() => setArrived(true), []);
-  /** Opened with the button, the story starts at once. Opened by URL, it waits for the speaker */
-  const clicked = useRef(false);
 
   const open = useCallback(
     (slug: string) => {
@@ -115,17 +114,14 @@ export function App() {
 
   if (error) return <p className="failed">The data did not load. Please reload the page.</p>;
   if (!data) return null;
-  const go = (slug: string) => {
-    clicked.current = slug === TALK_SLUG;
-    window.location.hash = slug;
-  };
+  const go = (slug: string) => void (window.location.hash = slug);
   // If drawing fails, never leave a black screen. Opening another page tries again
   return (
     <Rescue page={data.talk ? TALK_SLUG : data.day.key} onBack={() => go(PICKING.slug)} onNoGraphics={() => setFlat(true)}>
       {data.talk && flat ? (
         <FlatStory onLeave={() => go(PICKING.slug)} />
       ) : data.talk ? (
-        <Talk net={data.base.net} routes={data.routes} days={data.talk} theme={theme} autoplay={clicked.current} onLeave={() => go(PICKING.slug)} />
+        <Talk net={data.base.net} routes={data.routes} days={data.talk} theme={theme} onLeave={() => go(PICKING.slug)} />
       ) : (
         <Replay {...data} flat={flat} theme={theme} onOpen={go} landed={arrived} onArrive={onArrive} />
       )}
@@ -255,9 +251,6 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
         <span className="brand">LineBreak KL</span>
         <button type="button" aria-current={sandbox ? "true" : undefined} onClick={() => onOpen(PICKING.slug)}>{PICKING.date}</button>
         <PastDays stories={IDS.map((id) => STORIES[id])} current={sandbox ? null : day.story.slug} onOpen={onOpen} />
-        <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>
-          <svg viewBox="0 0 11 12" aria-hidden="true"><path d="M0 0l11 6-11 6z" /></svg>90-second story
-        </button>
         <span className="simulated">Simulation<span className="more">, not live</span></span>
         <ThemeButton {...theme} />
       </nav>

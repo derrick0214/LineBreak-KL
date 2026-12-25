@@ -51,13 +51,11 @@ test("space plays and pauses, arrow keys jump a chapter, Esc leaves", async ({ p
   expect(page.url()).toContain("#pick");
 });
 
-test("opened with the button it starts by itself, and leaving goes straight to KL without another flight", async ({ page }) => {
+test("leaving the story goes straight to KL without another flight", async ({ page }) => {
   await page.goto("/#pick");
   await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 20_000 });
-  await page.getByRole("button", { name: "90-second story" }).click();
+  await page.goto("/#talk");
   await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
-  await expect.poll(async () => Number(await page.getByRole("slider", { name: "Timeline" }).inputValue())).toBeGreaterThan(0.5);
-  await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   // At 1280 wide every chapter name is written in full
   await page.setViewportSize({ width: 1280, height: 720 });

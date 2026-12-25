@@ -342,9 +342,6 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .days > .simulated { transition: opacity 0.18s; }
 .past[data-open] ~ * { opacity: 0; pointer-events: none; }
 .days .theme { flex: none; margin-left: 6px; padding: 8px; color: var(--text); }
-/* Keep the dates apart from the other two */
-.days .to-talk { display: flex; align-items: center; gap: 8px; margin-left: 8px; border: 1px solid var(--outline); background: rgb(var(--shade) / 0.7); color: var(--text); }
-.to-talk svg { width: 11px; height: 12px; fill: currentColor; }
 .days button[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
 
 .break-label.slow { color: var(--text); font-weight: 550; }
@@ -444,7 +441,6 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 @media (max-width: 1340px) {
   .days button { padding: 6px 7px; }
   .brand { margin: 0 4px 0 8px; }
-  .days .to-talk { margin-left: 4px; gap: 6px; }
   .simulated { margin-left: 5px; padding: 4px 6px; }
 }
 
@@ -461,10 +457,8 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (max-width: 700px) {
-  .past[data-open] ~ .to-talk { display: none; }
   /* The date alone is enough while one is on screen. The full name stays there for screen readers */
   .past-label:has(.seeing) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .days .to-talk { margin-left: 2px; gap: 5px; }
   .words { left: 20px; right: 20px; }
   .words { gap: 8px; }
   h1 { font-size: 23px; }

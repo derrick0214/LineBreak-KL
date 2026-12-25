@@ -19,17 +19,15 @@ interface Props {
   routes: ReadonlyMap<string, Route>;
   days: TalkDays;
   theme: Theme;
-  /** Opened with the button, so start as soon as it is ready */
-  autoplay: boolean;
   onLeave: () => void;
 }
 
 /** The recorder uses this event to set the second and records frame by frame */
 export const SEEK = "linebreak:seek";
 
-export function Talk({ net, routes, days, theme, autoplay, onLeave }: Props) {
+export function Talk({ net, routes, days, theme, onLeave }: Props) {
   const player = usePlayer(durationOf(TALK), 0);
-  const { t, seek, play } = player;
+  const { t, seek } = player;
   const [recording, setRecording] = useState(false);
   const [ready, setReady] = useState(false);
   const settings = useMemo(() => talkSettings(days), [days]);
@@ -41,10 +39,6 @@ export function Talk({ net, routes, days, theme, autoplay, onLeave }: Props) {
     [day, used, plan],
   );
   const words = useMemo(() => wordsOf(days, settings), [days, settings]);
-
-  useEffect(() => {
-    if (ready && autoplay) play();
-  }, [ready, autoplay, play]);
 
   useEffect(() => {
     const onSeek = (e: Event) => {

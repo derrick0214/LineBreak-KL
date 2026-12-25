@@ -6,25 +6,24 @@ test.describe("phones", () => {
   test.use(phone);
 
   for (const width of [390, 360]) {
-    test(`has the story button and talks about fingers, not mice: ${width} wide`, async ({ page }) => {
+    test(`the top bar fits, and it talks about fingers, not mice: ${width} wide`, async ({ page }) => {
       await page.setViewportSize({ width, height: 780 });
       await page.goto("/#pick");
       await page.waitForSelector("[data-arrived]");
       await expect(page.locator("header")).toContainText("Tap a track");
       await expect(page.locator("header")).toContainText("pinch to zoom");
       expect(await page.locator("body").innerText()).not.toMatch(/click|scroll/i);
-      const story = page.getByRole("button", { name: "90-second story" });
+      const last = page.getByRole("button", { name: "Switch to day colours" });
       const inside = async () => {
-        const box = (await story.boundingBox())!;
+        const box = (await last.boundingBox())!;
         expect(box.x + box.width).toBeLessThanOrEqual(width);
       };
       await inside();
       await page.goto("/#2026-12-08"); // the date in the top bar takes some room too
       await page.waitForSelector("[data-arrived]");
       await inside();
-      await story.tap();
+      await page.goto("/#talk");
       await page.waitForSelector(".talk[data-ready]");
-      await page.getByRole("button", { name: "Pause" }).tap();
       for (const second of ["5", "39", "46", "56", "66", "72", "85"]) {
         await page.getByRole("slider", { name: "Timeline" }).fill(second);
         const at = (selector: string) => page.locator(selector).boundingBox();
@@ -71,7 +70,8 @@ test.describe("without 3D graphics", () => {
     await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Ampang" });
     await page.getByRole("button", { name: "Cut the line" }).click();
     await expect(page.locator("header")).toContainText("is cut");
-    await page.getByRole("button", { name: "90-second story" }).click();
+    await expect(page.getByRole("button", { name: "90-second story" })).toHaveCount(0);
+    await page.goto("/#talk");
     await expect(page.locator(".flat-story video")).toBeVisible();
     await page.getByRole("button", { name: "Exit" }).click();
     await expect(page.locator("header")).toContainText("Cut any segment");

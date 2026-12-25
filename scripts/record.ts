@@ -101,6 +101,6 @@ const encode = async (out: string, width: number, height: number, bitrate: numbe
 await Promise.all([encode(OUT, SIZE.width, SIZE.height, 6_000_000), encode(SMALL, 1280, 720, 900_000)]);
 await browser.close();
 rmSync(FRAMES, { recursive: true, force: true });
-writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet. Choose \"90-second story\" at the top and it starts playing. Press Space to pause.\r\nLineBreak-KL-90s.mp4 is a silent recording of the same story.\r\n");
+writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet.\r\nLineBreak-KL-90s.mp4 is a silent recording of the old 90-second story. Keep it in the same folder: it is shown on computers that cannot draw the 3D map.\r\n");
 console.log(`Done: ${SMALL}, ${(readFileSync(SMALL).length / 1e6).toFixed(1)} MB`);
 console.log(`Done: ${OUT}, ${(readFileSync(OUT).length / 1e6).toFixed(1)} MB, took ${Math.round((Date.now() - started) / 1000)} seconds`);

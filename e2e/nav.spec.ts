@@ -40,7 +40,7 @@ test("every button in the top bar grows and lights up under the mouse", async ({
   await page.goto("/#pick");
   await page.waitForSelector("[data-arrived]");
   const past = page.getByRole("button", { name: "Past disruptions" });
-  for (const name of ["Cut a line", "Past disruptions", "26 Nov", "28 May", "90-second story", "Switch to day colours"]) {
+  for (const name of ["Cut a line", "Past disruptions", "26 Nov", "28 May", "Switch to day colours"]) {
     const button = page.getByRole("button", { name, exact: true });
     if (/^\d+ /.test(name)) await past.hover();
     else await page.mouse.move(600, 600);
@@ -55,13 +55,12 @@ test("every button in the top bar grows and lights up under the mouse", async ({
 test("opening the dates does not move the other buttons", async ({ page }) => {
   await page.goto("/#pick");
   await page.waitForSelector("[data-arrived]");
-  const story = page.getByRole("button", { name: "90-second story" });
-  const before = await story.boundingBox();
+  await expect(page.getByRole("button", { name: "90-second story" })).toHaveCount(0);
+  const button = page.getByRole("button", { name: "Switch to day colours" });
+  const before = await button.boundingBox();
   await page.getByRole("button", { name: "Past disruptions" }).hover();
   await page.waitForTimeout(400);
-  expect(await story.boundingBox()).toEqual(before);
+  expect(await button.boundingBox()).toEqual(before);
   await page.mouse.move(before!.x + before!.width + 400, 600);
   await expect(page.getByRole("button", { name: "8 Dec", exact: true })).toBeHidden();
-  await story.click();
-  await expect(page.locator(".talk")).toBeAttached();
 });

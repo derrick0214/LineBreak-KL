@@ -33,7 +33,7 @@ test("opens at night, switching to day brightens the map, and it is remembered",
   await page.reload();
   await page.waitForSelector("[data-arrived]");
   await expect.poll(() => brightness(page)).toBeGreaterThan(200);
-  await page.getByRole("button", { name: "90-second story" }).click();
+  await page.goto("/#talk");
   await page.waitForSelector(".talk[data-ready]");
   await page.getByRole("button", { name: "Switch to night colours" }).click();
   await expect.poll(() => brightness(page)).toBeLessThan(110);

@@ -1,6 +1,6 @@
 # LineBreak KL
 
-**Website**: https://linebreak-kl-579619937477.asia-southeast1.run.app (90-second story: https://linebreak-kl-579619937477.asia-southeast1.run.app/#talk). See `docs/DEPLOY.md` for how to update it.
+**Website**: https://linebreak-kl-579619937477.asia-southeast1.run.app. See `docs/DEPLOY.md` for how to update it.
 
 When an LRT line breaks in Kuala Lumpur, LineBreak KL tells the operations controller where whole trains will be emptied, where to send buses, and how many buses are missing. It is a simulation built on public data. It is a student project, not affiliated with Rapid KL or Prasarana.
 
@@ -21,7 +21,7 @@ The sun/moon button in the top bar switches between day and night. It opens at n
 
 ## The talk
 
-- 90-second story: http://localhost:5173/#talk. Space plays and pauses, the arrow keys jump a part, Esc leaves.
+- The old 90-second story has no button any more, only the address http://localhost:5173/#talk. Space plays and pauses, the arrow keys jump a part, Esc leaves.
 - What to say and likely questions: `docs/TALK.md`. Trying it on someone new: `docs/TRY.md`.
 
 ```

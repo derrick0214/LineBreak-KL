@@ -36,5 +36,5 @@ On the service page in Cloud Run, open **Edit & deploy new revision** → **Vari
 ## Check after deploying
 
 - `/api/health` returns `{"ok":true}`
-- The four replays, your own cut and `/#talk` all open
+- The four replays and your own cut all open
 - `/api/ai` shows whether the AI is on

@@ -55,6 +55,12 @@ export function openingOf(chapters: readonly Chapter[]): number {
   return down ? down.end - 0.1 : durationOf(chapters);
 }
 
+/** Which second to play from on opening: just before the line breaks */
+export function playFrom(chapters: readonly Chapter[]): number {
+  const broken = chapters.find((c) => c.kind !== "usual");
+  return broken ? Math.max(0, broken.start - 2) : 0;
+}
+
 export interface Frame {
   t: number;
   /** Which chapter */

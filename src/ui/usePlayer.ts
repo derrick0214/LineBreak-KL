@@ -9,8 +9,8 @@ export interface Player {
   pause: () => void;
 }
 
-/** start: the second it opens at. Pressing play before anything moved starts from the beginning. */
-export function usePlayer(duration: number, start: number): Player {
+/** start: the second it opens at. rests: it opens standing still at that second, so the first press of play starts from the beginning. */
+export function usePlayer(duration: number, start: number, rests = true): Player {
   const [t, setT] = useState(start);
   const [playing, setPlaying] = useState(false);
   const now = useRef(start);
@@ -23,9 +23,9 @@ export function usePlayer(duration: number, start: number): Player {
     [duration],
   );
   const play = useCallback(() => {
-    if (now.current >= duration || now.current === start) seek(0); // Finished or just opened, so start over
+    if (now.current >= duration || (rests && now.current === start)) seek(0); // Finished or just opened, so start over
     setPlaying(true);
-  }, [duration, start, seek]);
+  }, [duration, start, rests, seek]);
   const pause = useCallback(() => setPlaying(false), []);
   const toggle = useCallback(() => (playing ? setPlaying(false) : play()), [playing, play]);
 

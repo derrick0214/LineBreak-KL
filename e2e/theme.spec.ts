@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDay } from "./helpers";
+import { holdAt, openDay } from "./helpers";
 
 const theme = (page: Page) => page.locator("html").getAttribute("data-theme");
 const toDay = (page: Page) => page.getByRole("button", { name: "Switch to day colours" });
@@ -44,7 +44,7 @@ test("switching while playing neither stops nor restarts it", async ({ page }) =
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-arrived]");
   const slider = page.getByRole("slider", { name: "Timeline" });
-  await slider.fill("50");
+  await holdAt(page, "50");
   await page.getByRole("button", { name: "Play" }).click();
   await toDay(page).click();
   await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();

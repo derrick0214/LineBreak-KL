@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { readBundled } from "./data/bundled";
 import { type BaseData, loadBase } from "./data/load";
 import type { IncidentId } from "./engine/scenarios";
@@ -10,7 +10,7 @@ import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
 import type { TalkDays } from "./story/talk";
-import { busesOut, clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, stepAt, wholeWaiting } from "./story/timeline";
+import { busesOut, clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, playFrom, stepAt, wholeWaiting } from "./story/timeline";
 import { About } from "./ui/About";
 import { Figures } from "./ui/Figures";
 import { NoticeBoard } from "./ui/NoticeBoard";
@@ -145,9 +145,10 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const picking = day.closed.size === 0;
   const lastStart = day.chapters.at(-1)!.start;
   const duration = durationOf(day.chapters);
-  // Open at the moment with the most people. Press play to see how it got there
-  const opening = picking ? 0 : openingOf(day.chapters);
-  const player = usePlayer(duration, opening);
+  /** The moment with the most people */
+  const peakAt = openingOf(day.chapters);
+  const opening = picking ? 0 : still ? peakAt : playFrom(day.chapters);
+  const player = usePlayer(duration, opening, still);
   const { t, playing, play, pause, seek } = player;
   const [ready, setReady] = useState(false);
   /** The first time, fly in from the whole peninsula. After that, dive from KL only */
@@ -181,13 +182,12 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   );
 
   const onReady = useCallback(() => setReady(true), []);
-  const shown = useRef(day.key);
-  useEffect(() => {
-    if (shown.current === day.key) return;
-    shown.current = day.key;
+  // A date or your own cut starts playing by itself. Without motion it opens at the peak and stays there
+  useLayoutEffect(() => {
     pause();
-    seek(opening); // A new day opens at its own peak
-  }, [day, opening, pause, seek]);
+    seek(opening);
+    if (ready && !picking && !still) play();
+  }, [day.key, ready]);
 
   const dispatching = frame.kind === "dispatch";
   const own = sandbox !== null && !picking; // For your own cut the panel stays open, so you see at once how many buses are needed
@@ -224,7 +224,9 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const openPanel = () => {
     if (picking) return setList(true);
     setOpen(true);
-    if (!status && !sandbox && t < panelFrom) seek(opening);
+    if (status || sandbox || t >= panelFrom) return;
+    pause(); // opened to read the numbers, so hold still at the peak
+    seek(peakAt);
   };
 
   return (

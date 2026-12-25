@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { holdAt, PEAK } from "./helpers";
 
 const slider = (page: Page) => page.getByRole("slider", { name: "Timeline" });
 const second = async (page: Page) => Number(await slider(page).inputValue());
@@ -31,23 +32,23 @@ for (const offline of [false, true]) {
   });
 }
 
-test("opens at the peak without playing, but the picture keeps moving", async ({ page }) => {
+test("the picture keeps moving while paused", async ({ page }) => {
   await open(page);
+  await holdAt(page, PEAK);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("9:00, whole trains emptied");
   await expect(page.locator(".turnback", { hasText: "Lembah Subang" })).toContainText("2,780people");
   await expect(page.locator(".turn-mark").first()).toContainText("Turnback");
-  await page.waitForTimeout(2800); // Wait for the dive to finish
+  await page.waitForTimeout(4000); // Wait for the dive to finish
   const before = await page.locator(".map").screenshot();
   await page.waitForTimeout(400);
   expect((await page.locator(".map").screenshot()).equals(before)).toBe(false);
   expect(await second(page)).toBe(44.9);
 });
 
-test("pause, resume and jump to any chapter", async ({ page }) => {
+test("plays by itself, and can be paused, resumed and moved to any chapter", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Play" }).click(); // The first press starts from the beginning
-  await expect.poll(() => second(page)).toBeLessThan(5);
-  await expect.poll(() => second(page)).toBeGreaterThan(0.5);
+  await expect.poll(() => second(page)).toBeGreaterThan(8.5); // starts just before the break
+  expect(await second(page)).toBeLessThan(14);
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
   const stopped = await second(page);

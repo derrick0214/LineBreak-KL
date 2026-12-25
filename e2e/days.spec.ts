@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDay } from "./helpers";
+import { holdAt, openDay } from "./helpers";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const goTo = (page: Page, second: string) => page.getByRole("slider", { name: "Timeline" }).fill(second);
@@ -66,25 +66,36 @@ test("28 May: a break with branches, switching lines and the holiday warning", a
   expect(crashes).toEqual([]);
 });
 
-test("changing the day while playing also stops at that day's peak", async ({ page }) => {
-  await open(page, "2026-05-28");
-  await page.getByRole("button", { name: "Play" }).click();
-  await openDay(page, "12 May");
-  await expect(heading(page)).toHaveText("19:34, whole trains emptied");
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
+test("every date and every cut plays by itself, up to the buses", async ({ page }) => {
+  await open(page, "pick");
+  const slider = page.getByRole("slider", { name: "Timeline" });
+  const now = async () => Number(await slider.inputValue());
+  for (const [date, first] of [["26 Nov", "An ordinary Thursday"], ["8 Dec", "An ordinary Tuesday"], ["12 May", "An ordinary Tuesday"], ["28 May", "An ordinary Thursday"]] as const) {
+    await openDay(page, date); // also while the last one is still playing
+    await expect(heading(page)).toHaveText(first);
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+    const start = await now();
+    expect(start).toBeLessThan(10);
+    await expect.poll(now).toBeGreaterThan(start + 1);
+  }
+  await page.goto("/#pick/KJ14-KJ15");
+  await expect(heading(page)).toHaveText("Pasar Seni to KL Sentral is cut");
+  await expect.poll(now).toBeGreaterThan(1);
+  await slider.fill("46"); // keeps going into the last chapter
+  await expect(heading(page)).toHaveText(/waiting at 8:/);
 });
 
-test("a new day stops at its own peak and keeps the numbers that were changed", async ({ page }) => {
+test("a new day starts over and keeps the numbers that were changed", async ({ page }) => {
   await open(page, "2026-12-08");
-  await goTo(page, "60");
+  await holdAt(page, "60");
   const count = page.getByRole("spinbutton", { name: "Buses now" });
   await count.fill("36");
   await openDay(page, "26 Nov");
-  await expect(heading(page)).toHaveText("9:00, whole trains emptied");
+  await expect(heading(page)).toHaveText("An ordinary Thursday");
   expect(page.url()).toContain("#2026-11-26");
   await openDay(page, "8 Dec");
-  await expect(heading(page)).toHaveText(/^[\d,]+ people waiting at 13:20$/);
-  await goTo(page, "60");
+  await expect(heading(page)).toHaveText("An ordinary Tuesday");
+  await holdAt(page, "60");
   await expect(count).toHaveValue("36");
 });
 

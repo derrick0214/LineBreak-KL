@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDay } from "./helpers";
+import { CUT_PEAK, holdAt, openDay } from "./helpers";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const panel = (page: Page) => page.getByRole("complementary", { name: "Dispatch panel" });
@@ -124,7 +124,7 @@ test("without a date the page opens on cutting your own line, and dates can be c
   const days = page.getByRole("navigation", { name: "Choose a disruption" });
   await expect(days.getByRole("button").first()).toHaveText("Cut a line");
   await openDay(page, "26 Nov");
-  await expect(heading(page)).toHaveText("9:00, whole trains emptied");
+  await expect(heading(page)).toHaveText("An ordinary Thursday");
 });
 
 test("columns and the label of the break stay hidden during the flight from the peninsula", async ({ page }) => {
@@ -140,6 +140,7 @@ test("changing the number of buses shows them leaving at once, and unneeded ones
   await open(page, "pick/KJ14-KJ15");
   const count = panel(page).getByRole("spinbutton", { name: "Buses now" });
   const caption = page.locator("header");
+  await holdAt(page, CUT_PEAK);
   await expect(heading(page)).toHaveText("9:00, whole trains emptied");
   await count.fill("5");
   await expect(heading(page)).toHaveText(/people waiting at 8:/); // Jumps to the bus chapter and starts playing

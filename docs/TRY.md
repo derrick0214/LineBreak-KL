@@ -2,7 +2,7 @@
 
 Find someone who has never heard of the project. Only show it, **do not explain first**, and ask afterwards.
 
-1. Open the website or the offline version. Point at "Past disruptions" in the top bar and choose "26 Nov". Let them look at the opening picture for 10 seconds, then press play and let it run until everyone has been let off (about 45 seconds).
+1. Open the website or the offline version. Point at "Past disruptions" in the top bar and choose "26 Nov". It starts playing by itself. Let it run until everyone has been let off (about 35 seconds).
 2. Stop, ask these four questions and write down exactly what they say:
 
 | Question | They said | Pass if |

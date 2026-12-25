@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { openDay } from "./helpers";
+import { holdAt, openDay, PEAK } from "./helpers";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const shortage = (page: Page) => panel(page).getByRole("heading", { level: 2 });
@@ -9,7 +9,7 @@ const panel = (page: Page) => page.getByRole("complementary", { name: "Dispatch 
 async function openAt(page: Page, second: string) {
   await page.goto("/#2026-11-26");
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
-  await page.getByRole("slider", { name: "Timeline" }).fill(second);
+  await holdAt(page, second);
 }
 
 /** The numbers beside the columns on the map */
@@ -79,6 +79,7 @@ test("the panel can be closed, and opened from another chapter", async ({ page }
   await page.getByRole("slider", { name: "Timeline" }).fill("5");
   await page.getByRole("button", { name: "Dispatch panel" }).click();
   await expect(panel(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible(); // holds still for reading
   await page.getByRole("button", { name: "Watch the buses go out" }).click();
   await expect(heading(page)).toHaveText(/waiting/);
 });
@@ -91,6 +92,7 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const)
       await page.goto(`/#${slug}`);
       await page.waitForSelector("[data-ready]");
       const slider = page.getByRole("slider", { name: "Timeline" });
+      await holdAt(page, slug.startsWith("pick") ? "20" : slug === "2026-12-08" ? "60" : PEAK);
       for (const last of [false, true]) {
         if (last) await slider.fill((await slider.getAttribute("max"))!);
         const over = await page.locator(".panel").evaluate((e) => e.scrollHeight - e.clientHeight);
@@ -103,15 +105,18 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const)
 test("the percentage against dispatching by entries follows the current settings", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-ready]");
+  await holdAt(page, PEAK);
   const [ours, entries] = await page.locator(".rivals tbody td:nth-child(2)").allInnerTexts();
   const n = (s: string) => Number(s.replace(/\D/g, ""));
   await expect(page.locator(".rivals .tag")).toHaveText(`−${Math.round(100 * (1 - n(ours!) / n(entries!)))}% vs entries`);
   // When all three methods are equal, never say which is better
-  await page.goto("/#2026-12-08");
+  await openDay(page, "8 Dec");
+  await holdAt(page, "60");
   await expect(page.getByText("All three tie with this many buses")).toBeVisible();
   await expect(page.locator(".rivals .tag")).toHaveCount(0);
   // If the numbers on screen differ by 1 person, do not call it a tie
-  await page.goto("/#2026-11-26");
+  await openDay(page, "26 Nov");
+  await holdAt(page, PEAK);
   await page.getByRole("spinbutton", { name: "Buses now" }).fill("3");
   await expect(page.getByText("All three are within 1 person with this many buses")).toBeVisible();
 });

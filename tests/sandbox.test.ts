@@ -16,8 +16,8 @@ describe("资料齐不齐，从资料算出来", () => {
   it("只有 Putrajaya 和 Shah Alam 线要警告，原因不同", () => {
     const warned = [...box.warnings].filter(([, w]) => w.length).map(([line]) => line);
     expect(warned.sort()).toEqual(["PYL", "SA"]);
-    expect(box.warnings.get("PYL")!.join()).toContain("线内只有约 21% 的站对有人数");
-    expect(box.warnings.get("SA")!.join()).toContain("没有跟其他线之间的行程");
+    expect(box.warnings.get("PYL")!.join()).toContain("only about 21% of station pairs");
+    expect(box.warnings.get("SA")!.join()).toContain("no trips to or from other lines");
   });
 
   it("不是写死的：拿掉别条线的资料，它也会警告", async () => {
@@ -29,9 +29,9 @@ describe("资料齐不齐，从资料算出来", () => {
   it("资料不齐时，不能说够了或最多差几辆", async () => {
     const day = await box.cut(["PYL20", "PYL21"]);
     const { plan } = day.dispatch(day.defaults);
-    expect(shortText(plan, day.trusted)).toBe("资料不齐，说不准");
+    expect(shortText(plan, day.trusted)).toBe("Not enough data to say");
     const none = day.dispatch({ ...day.defaults, trainEveryMin: null });
-    expect(shortText(none.plan, day.trusted)).toMatch(/^恐怕不止差/);
+    expect(shortText(none.plan, day.trusted)).toMatch(/^Likely more than/);
   });
 });
 

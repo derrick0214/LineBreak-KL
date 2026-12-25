@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
-const panel = (page: Page) => page.getByRole("complementary", { name: "派车面板" });
+const panel = (page: Page) => page.getByRole("complementary", { name: "Dispatch panel" });
 
 async function open(page: Page, slug: string, offline = false) {
   if (offline) await page.route((url) => url.hostname !== "localhost", (r) => r.abort());
@@ -29,19 +29,19 @@ async function settled(page: Page) {
 for (const offline of [false, true]) {
   test(`在地图上点一段轨道，1 秒内有答案${offline ? "（断网）" : ""}`, async ({ page }) => {
     const crashes = await open(page, "pick", offline);
-    await expect(heading(page)).toHaveText("点断任何一段");
+    await expect(heading(page)).toHaveText("Cut any segment");
     // 先从选单指到偏远的一段，字的正下方就是那段轨道
-    await page.getByLabel("哪条线").selectOption({ label: "Ampang" });
-    await page.getByLabel("哪一段").selectOption({ label: "Pandan Indah 至 Cempaka" });
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Ampang" });
+    await page.getByRole("combobox", { name: "Segment", exact: true }).selectOption({ label: "Pandan Indah to Cempaka" });
     const label = (await page.locator(".pointed").boundingBox())!;
-    await page.getByLabel("哪条线").selectOption({ label: "Monorail" }); // 换掉，证明等一下是地图点出来的
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Monorail" }); // 换掉，证明等一下是地图点出来的
     const [x, y] = [label.x + label.width / 2, label.y + label.height + 14];
     await page.mouse.move(x, y);
-    await expect(page.locator(".pointed")).toHaveText("Pandan Indah 至 Cempaka");
+    await expect(page.locator(".pointed")).toHaveText("Pandan Indah to Cempaka");
     const start = Date.now();
     await page.mouse.click(x, y);
-    await expect(page.locator("header")).toContainText("Pandan Indah 至 Cempaka断了");
-    await expect(panel(page).getByText("最忙时需要")).toBeVisible();
+    await expect(page.locator("header")).toContainText("Pandan Indah to Cempaka is cut");
+    await expect(panel(page).getByText("The peak needs")).toBeVisible();
     expect(Date.now() - start).toBeLessThan(1000);
     expect(page.url()).toContain("#pick/AG15-AG16");
     expect(crashes).toEqual([]);
@@ -50,15 +50,15 @@ for (const offline of [false, true]) {
 
 test("Putrajaya 和 Shah Alam 线自动显示数据警告，其他线没有", async ({ page }) => {
   const crashes = await open(page, "pick/PYL20-PYL21");
-  await expect(panel(page)).toContainText("Putrajaya 线的资料不齐");
-  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("资料不齐，说不准");
-  await panel(page).getByRole("button", { name: "收起" }).click();
-  await expect(page.locator("header .data-warning")).toContainText("Putrajaya 线的资料不齐"); // 面板收起也看得到
+  await expect(panel(page)).toContainText("Putrajaya line data is incomplete");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Not enough data to say");
+  await panel(page).getByRole("button", { name: "Close" }).click();
+  await expect(page.locator("header .data-warning")).toContainText("Putrajaya line data is incomplete"); // 面板收起也看得到
 
   await page.goto("/#pick/SA05-SA06");
-  await expect(page.locator("header .data-warning")).toContainText("Shah Alam 线没有跟其他线之间的行程");
+  await expect(page.locator("header .data-warning")).toContainText("Shah Alam line data has no trips to or from other lines");
   await page.goto("/#pick/KJ14-KJ15");
-  await expect(page.locator("header")).toContainText("Pasar Seni 至 KL Sentral断了");
+  await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
   await expect(page.locator(".data-warning")).toHaveCount(0);
   expect(crashes).toEqual([]);
 });
@@ -66,18 +66,18 @@ test("Putrajaya 和 Shah Alam 线自动显示数据警告，其他线没有", as
 test("选单换一段、关掉接驳列车、按后退", async ({ page }) => {
   await open(page, "pick/KJ14-KJ15");
   const answer = panel(page).getByRole("heading", { level: 2 });
-  await expect(answer).toHaveText("最多还差 11 辆");
-  await expect(panel(page)).toContainText("示范：先当作有 11 辆"); // 没有人知道手上几辆，要写明是示范
-  await panel(page).getByRole("tab", { name: "假设与真实数据" }).click();
-  await panel(page).getByText("没有", { exact: true }).click();
-  await expect(answer).not.toHaveText("最多还差 11 辆");
-  await expect(panel(page)).toContainText("没有接驳列车，全部靠巴士");
-  await panel(page).getByRole("tab", { name: "派车方案" }).click();
-  await page.getByLabel("哪一段").selectOption({ label: "KL Sentral 至 Bank Rakyat Bangsar" });
-  await page.getByRole("button", { name: "点断这一段" }).click();
-  await expect(page.locator("header")).toContainText("KL Sentral 至 Bank Rakyat Bangsar断了");
+  await expect(answer).toHaveText("Up to 11 buses short");
+  await expect(panel(page)).toContainText("Example only: starts with 11"); // 没有人知道手上几辆，要写明是示范
+  await panel(page).getByRole("tab", { name: "Assumptions & data" }).click();
+  await panel(page).getByText("None", { exact: true }).click();
+  await expect(answer).not.toHaveText("Up to 11 buses short");
+  await expect(panel(page)).toContainText("No shuttle train, buses only");
+  await panel(page).getByRole("tab", { name: "Dispatch plan" }).click();
+  await page.getByRole("combobox", { name: "Segment", exact: true }).selectOption({ label: "KL Sentral to Bank Rakyat Bangsar" });
+  await page.getByRole("button", { name: "Cut this segment" }).click();
+  await expect(page.locator("header")).toContainText("KL Sentral to Bank Rakyat Bangsar is cut");
   await page.goBack();
-  await expect(page.locator("header")).toContainText("Pasar Seni 至 KL Sentral断了");
+  await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
 });
 
 test("放大、拖动之后，文字底下的轨道也点得到", async ({ page }) => {
@@ -85,8 +85,8 @@ test("放大、拖动之后，文字底下的轨道也点得到", async ({ page 
   await page.mouse.move(800, 380);
   for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -240);
   await page.waitForTimeout(600); // 等放大停下来
-  await page.getByLabel("哪条线").selectOption({ label: "Kelana Jaya" });
-  await page.getByLabel("哪一段").selectOption({ label: "Pasar Seni 至 KL Sentral" });
+  await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Kelana Jaya" });
+  await page.getByRole("combobox", { name: "Segment", exact: true }).selectOption({ label: "Pasar Seni to KL Sentral" });
   // 把那一段拖到文字区里。斜着看时拖一次不够远，所以分几次。
   const top = (await page.locator(".words").boundingBox())!.y;
   for (let i = 0; i < 10; i++) {
@@ -98,9 +98,9 @@ test("放大、拖动之后，文字底下的轨道也点得到", async ({ page 
     await page.mouse.move(800, 250 + down * 0.45, { steps: 20 });
     await page.waitForTimeout(250); // 停住才放手，地图就不会靠惯性滑走
     await page.mouse.up();
-    await page.getByLabel("哪条线").selectOption({ label: "Monorail" });
-    await page.getByLabel("哪条线").selectOption({ label: "Kelana Jaya" });
-    await page.getByLabel("哪一段").selectOption({ label: "Pasar Seni 至 KL Sentral" });
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Monorail" });
+    await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Kelana Jaya" });
+    await page.getByRole("combobox", { name: "Segment", exact: true }).selectOption({ label: "Pasar Seni to KL Sentral" });
   }
   const label = await settled(page);
   const words = (await page.locator(".words").boundingBox())!;
@@ -108,5 +108,5 @@ test("放大、拖动之后，文字底下的轨道也点得到", async ({ page 
   expect(y).toBeGreaterThan(words.y); // 真的在文字区里
   expect(y).toBeLessThan(1080);
   await page.mouse.click(x, y);
-  await expect(page.locator("header")).toContainText("Pasar Seni 至 KL Sentral断了");
+  await expect(page.locator("header")).toContainText("Pasar Seni to KL Sentral is cut");
 });

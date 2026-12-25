@@ -16,7 +16,7 @@ interface Props {
 }
 
 export const segmentName = (net: Network, track: string): string =>
-  net.tracks.get(track)!.map((p) => nameOf(net, net.gateOf(p))).join(" 至 ");
+  net.tracks.get(track)!.map((p) => nameOf(net, net.gateOf(p))).join(" to ");
 
 /** 不用地图也选得到：先选线，再选哪一段 */
 export function SegmentPicker({ net, routes, warnings, track, done, onPreview, onCut }: Props) {
@@ -48,19 +48,19 @@ export function SegmentPicker({ net, routes, warnings, track, done, onPreview, o
       }}
     >
       <label>
-        哪条线
+        Line
         <select value={line} onChange={(e) => choose(byLine.get(e.currentTarget.value)![0]!)}>
           {[...byLine.keys()].map((l) => <option key={l} value={l}>{routes.get(l)!.name}</option>)}
         </select>
       </label>
       <label>
-        哪一段
+        Segment
         <select value={current} onChange={(e) => choose(e.currentTarget.value)}>
           {byLine.get(line)!.map((key) => <option key={key} value={key}>{segmentName(net, key)}</option>)}
         </select>
       </label>
       {!(done && track && lineOf(track) === line) && warnings.get(line)!.map((w) => <p key={w} className="warning">{w}</p>)}
-      <button type="submit" className="cut" disabled={done && current === track}>{done && current === track ? "已经点断" : "点断这一段"}</button>
+      <button type="submit" className="cut" disabled={done && current === track}>{done && current === track ? "Already cut" : "Cut this segment"}</button>
     </form>
   );
 }

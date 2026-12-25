@@ -27,8 +27,8 @@ npm run dev
 - 演讲稿和会被问到的问题：`docs/TALK.md`。给同学试看：`docs/TRY.md`。
 
 ```
-npm run offline    # 做出 offline/KL断线.html，双击就能开，不用网络
-npm run record     # 用离线版录成 offline/KL断线-90秒.mp4，约 1 分钟
+npm run offline    # 做出 offline/LineBreak-KL.html，双击就能开，不用网络
+npm run record     # 用离线版录成 offline/LineBreak-KL-90s.mp4，约 1 分钟
 ```
 
 `offline/` 很大，不会上传。改了画面要重做这两个。
@@ -66,7 +66,7 @@ Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`�
 | `data/` | 车站、路线、乘客、4 场断线、假设 |
 | `src/engine/` | 正式版的计算：转线、派车、积压、缺车范围 |
 | `src/story/` | 四场断线怎么讲：章节、公告、每一刻的数字 |
-| `src/ui/` | 派车面板和时间轴 |
+| `src/ui/` | 派车面板和时间轴。画面全部是英文；`data/` 里的中文摘要在 `src/story/english.ts` 翻译 |
 | `src/scene/` | 3D 地图、断口、人柱 |
 | `src/data/` | 读取资料 |
 | `src/reading/` | 口语和公告的表，确认后才变成数字 |

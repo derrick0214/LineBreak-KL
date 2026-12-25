@@ -23,7 +23,7 @@ export function Timeline({ player: { t, playing, seek, toggle }, chapters, index
 
   return (
     <div className="timeline">
-      <button type="button" className="play" onClick={toggle} aria-label={playing ? "暂停" : "播放"}>
+      <button type="button" className="play" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           {playing ? <path d="M6 4h4v16H6zM14 4h4v16h-4z" /> : <path d="M7 4l13 8-13 8z" />}
         </svg>
@@ -36,8 +36,8 @@ export function Timeline({ player: { t, playing, seek, toggle }, chapters, index
           step={0.1}
           value={t}
           onChange={(e) => seek(e.currentTarget.valueAsNumber)}
-          aria-label="时间轴"
-          aria-valuetext={`第 ${Math.floor(t)} 秒，${chapters[index]!.title}`}
+          aria-label="Timeline"
+          aria-valuetext={`Second ${Math.floor(t)}, ${chapters[index]!.title}`}
           style={{ "--done": `${(100 * t) / duration}%` } as CSSProperties}
         />
         <div className="chapters">

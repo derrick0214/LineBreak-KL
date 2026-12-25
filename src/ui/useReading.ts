@@ -30,9 +30,9 @@ export async function askAi<T>(kind: Kind, text: string): Promise<T> {
   try {
     response = await fetch("/api/read", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, text }) });
   } catch {
-    throw new Error("连不上 AI，请自己填。");
+    throw new Error("Cannot reach the AI. Please fill in the form yourself.");
   }
   const body = (await response.json().catch(() => ({}))) as { reading?: T; error?: string };
-  if (!response.ok || !body.reading) throw new Error(body.error ?? "AI 读不出来，请自己填。");
+  if (!response.ok || !body.reading) throw new Error(body.error ?? "The AI could not read it. Please fill in the form yourself.");
   return body.reading;
 }

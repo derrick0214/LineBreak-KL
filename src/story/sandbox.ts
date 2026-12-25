@@ -10,13 +10,13 @@ const SLUG = "pick";
 
 const BASE: Story = {
   slug: SLUG,
-  date: "自己点断",
-  usual: { title: "点断任何一段", when: "平常工作日早上 8 点多" },
-  chapters: [{ kind: "usual", title: "点断任何一段" }],
+  date: "Cut a segment",
+  usual: { title: "Cut any segment", when: "Just after 8 am on an ordinary weekday" },
+  chapters: [{ kind: "usual", title: "Cut any segment" }],
   startMin: 8 * 60,
   durationMin: 120,
   broken: { title: "", lines: ["", ""] },
-  ifSent: "如果 8 点就派出",
+  ifSent: "If {buses} at 8:00",
   warnings: [],
   bearing: 52,
 };
@@ -34,17 +34,17 @@ export function storyForCut(net: Network, [a, b]: Pair, totals: Record<Kind, num
   const toCity = degrees(city.lon - middle[0], city.lat - middle[1]);
   const across = degrees(to.lon - from.lon, to.lat - from.lat) + 90;
   const bearing = (Math.cos(((across - toCity) * Math.PI) / 180) >= 0 ? across : across + 180 + 360) % 360;
-  const names = `${nameOf(net, net.gateOf(a))} 至 ${nameOf(net, net.gateOf(b))}`;
+  const names = `${nameOf(net, net.gateOf(a))} to ${nameOf(net, net.gateOf(b))}`;
   return {
     ...BASE,
     slug: `${SLUG}/${a}-${b}`,
     chapters: [
-      { kind: "break", title: "点断" },
-      ...(totals.bridge > 0 ? [{ kind: "setdown", title: "整车人被放下来" } as const] : []),
-      ...(totals.reroute > 0 ? [{ kind: "reroute", title: "谁有路可转" } as const] : []),
-      ...(totals.bridge > 0 ? [{ kind: "dispatch", title: "派巴士" } as const] : []),
+      { kind: "break", title: "Line cut" },
+      ...(totals.bridge > 0 ? [{ kind: "setdown", title: "Trains emptied" } as const] : []),
+      ...(totals.reroute > 0 ? [{ kind: "reroute", title: "Who can switch" } as const] : []),
+      ...(totals.bridge > 0 ? [{ kind: "dispatch", title: "Send buses" } as const] : []),
     ],
-    broken: { title: `${names}断了`, lines: ["假设是平常工作日的早上 8 点，列车可以在两端掉头。", ""] },
+    broken: { title: `${names} is cut`, lines: ["This assumes 8 am on an ordinary weekday, with trains able to turn back at both ends.", ""] },
     warnings,
     bearing,
   };

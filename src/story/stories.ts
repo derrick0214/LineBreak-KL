@@ -14,7 +14,7 @@ export interface Story {
   durationMin: number;
   /** 断了的那一章 */
   broken: { title: string; lines: readonly [string, string] };
-  /** 派巴士那一章，说明这是假设什么 */
+  /** 派巴士那一章，说明这是假设什么。{buses} 会换成「6 buses go out」 */
   ifSent: string;
   /** 一定要让人看到的提醒 */
   warnings: readonly string[];
@@ -25,85 +25,85 @@ export interface Story {
 }
 
 const FULL = [
-  { kind: "break", title: "轨道断电" },
-  { kind: "setdown", title: "整车人被放下来" },
+  { kind: "break", title: "Power lost" },
+  { kind: "setdown", title: "Trains emptied" },
 ] as const;
 
 export const STORIES: Record<IncidentId, Story> = {
   A: {
     slug: "2026-11-26",
-    date: "11 月 26 日",
-    usual: { title: "平常的星期四", when: "早上 8 点多" },
-    chapters: [{ kind: "usual", title: "平常的星期四" }, ...FULL, { kind: "dispatch", title: "派巴士" }],
+    date: "26 Nov",
+    usual: { title: "An ordinary Thursday", when: "Just after 8 am" },
+    chapters: [{ kind: "usual", title: "Before" }, ...FULL, { kind: "dispatch", title: "Send buses" }],
     startMin: 8 * 60,
     durationMin: 120,
     broken: {
-      title: "11 月 26 日，轨道断电",
-      lines: ["Lembah Subang 至 Subang Jaya，正常列车过不去。", "几时开始没有官方说法，早上 6:33 已经有乘客发帖。"],
+      title: "26 November: the track loses power",
+      lines: ["No through trains between Lembah Subang and Subang Jaya.", "There is no official start time. Passengers were posting about it by 6:33 am."],
     },
-    ifSent: "如果 8 点就派出",
+    ifSent: "If {buses} at 8:00",
     warnings: [],
     // 从西边望过去：Lembah Subang 在左，Subang Jaya 在右，市中心在远处
     bearing: 90,
   },
   B: {
     slug: "2026-12-08",
-    date: "12 月 8 日",
-    usual: { title: "平常的星期二", when: "早上 9 点多" },
+    date: "8 Dec",
+    usual: { title: "An ordinary Tuesday", when: "Just after 9 am" },
     chapters: [
-      { kind: "usual", title: "平常的星期二" },
-      { kind: "notices", title: "公告一直在改" },
-      { kind: "dispatch", title: "派巴士" },
+      { kind: "usual", title: "Before" },
+      { kind: "notices", title: "Notices keep changing" },
+      { kind: "dispatch", title: "Send buses" },
     ],
     startMin: 10 * 60 + 20,
     durationMin: 180,
-    broken: { title: "12 月 8 日，信号故障", lines: ["", ""] },
-    ifSent: "假设从 10:20 起一直断着，马上派出",
+    broken: { title: "8 December: signal fault", lines: ["", ""] },
+    ifSent: "If the line stays cut from 10:20 and {buses} at once",
     disputed: true,
-    warnings: ["11:06 的声明说 10:00 已经恢复。如果那是真的，就不用派这些车。这里照折返公告算。"],
+    warnings: ["The 11:06 statement says service was restored at 10:00. If that is true, these buses are not needed. This follows the turn-back notices."],
     // 从南边望过去：Lembah Subang 在左，Taman Jaya 在右
     bearing: 8,
   },
   C: {
     slug: "2026-05-12",
-    date: "5 月 12 日",
-    usual: { title: "平常的星期二", when: "傍晚 6 点多" },
+    date: "12 May",
+    usual: { title: "An ordinary Tuesday", when: "Just after 6 pm" },
     chapters: [
-      { kind: "usual", title: "平常的星期二" },
-      { kind: "break", title: "列车停住" },
-      { kind: "setdown", title: "下班的人被放下来" },
-      { kind: "dispatch", title: "派巴士" },
+      { kind: "usual", title: "Before" },
+      { kind: "break", title: "Train stops" },
+      { kind: "setdown", title: "Commuters let off" },
+      { kind: "dispatch", title: "Send buses" },
     ],
     startMin: 18 * 60 + 34,
     durationMin: 180,
     broken: {
-      title: "5 月 12 日，列车停在 Pasar Seni",
-      lines: ["傍晚 6:34，Bangsar 至 KL Sentral，正常列车过不去。", "接驳安排维持到当天收车。"],
+      title: "12 May: a train stops at Pasar Seni",
+      lines: ["6:34 pm. No through trains between Bangsar and KL Sentral.", "Shuttles ran until the end of service."],
     },
-    ifSent: "如果 6:34 就派出",
+    ifSent: "If {buses} at 18:34",
     warnings: [],
     // 从东南边望过去：Bangsar 在左，KL Sentral 在右
     bearing: 318,
   },
   D: {
     slug: "2026-05-28",
-    date: "5 月 28 日",
-    usual: { title: "平常的星期四", when: "早上 8 点多" },
+    date: "28 May",
+    usual: { title: "An ordinary Thursday", when: "Just after 8 am" },
     chapters: [
-      { kind: "usual", title: "平常的星期四" },
-      { kind: "break", title: "列车出轨" },
-      { kind: "setdown", title: "整车人被放下来" },
-      { kind: "reroute", title: "谁有路可转" },
-      { kind: "dispatch", title: "派巴士" },
+      { kind: "usual", title: "Before" },
+      { kind: "break", title: "Derailment" },
+      { kind: "setdown", title: "Trains emptied" },
+      { kind: "reroute", title: "Who can switch" },
+      { kind: "dispatch", title: "Send buses" },
     ],
     startMin: 8 * 60,
     durationMin: 180,
     broken: {
-      title: "5 月 28 日，列车出轨",
-      lines: ["Pudu 至 Cheras 和 Pandan Jaya，两条线一起断。", "早上 6:15 有乘客说在 Chan Sow Lin 附近遇到事故，没有官方时间。"],
+      title: "28 May: a train derails",
+      lines: ["Two lines are cut at once, from Pudu to Cheras and to Pandan Jaya.", "Passengers reported an accident near Chan Sow Lin at 6:15 am. There is no official time."],
     },
-    ifSent: "如果 8 点就派出",
-    warnings: ["前一天是假期，平常的人数估得不准。", "这是早上的断口，下午 Maluri 至 Chan Sow Lin 已经有接驳列车。"],
+    ifSent: "If {buses} at 8:00",
+    warnings: ["The day before was a holiday, so the usual numbers are rough.", "This is the morning break. By the afternoon a shuttle train ran from Maluri to Chan Sow Lin."],
     // 从东南边望过去，市中心在后面
     bearing: 300,
   },

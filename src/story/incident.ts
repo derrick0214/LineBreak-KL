@@ -4,6 +4,7 @@ import { type Assign, splitByWeight } from "../engine/dispatch";
 import { type Closure, type Kind, type Network, type Split, splitTrips, type Trip } from "../engine/network";
 import { type BusBatch, makePlan, type Plan } from "../engine/plan";
 import { assumedValues, incidentClosure, type IncidentId } from "../engine/scenarios";
+import { inEnglish } from "./english";
 import { entryShare, nameOf, peopleOnTracks, type Pillar, pillarsOf, runTimes } from "./moment";
 import { type Notice, readNotices } from "./notices";
 import { qualityOf, warningsFor } from "./quality";
@@ -175,9 +176,9 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
     return {
       plan,
       rivals: [
-        rival("我们的方法", plan),
-        rival("按进站人数派", run((_, buses) => splitByWeight(entries, buses))),
-        rival("平均派", run((_, buses) => splitByWeight(same, buses))),
+        rival("Our method", plan),
+        rival("By station entries", run((_, buses) => splitByWeight(entries, buses))),
+        rival("Even split", run((_, buses) => splitByWeight(same, buses))),
       ],
     };
   };
@@ -261,9 +262,9 @@ export async function loadDay(base: BaseData, read: Read, id: IncidentId): Promi
     headwayMin,
     train: train && { gates: train.stations, everyMin: train.every_min },
     knownBuses: incident.buses.count,
-    busNote: incident.buses.note,
+    busNote: inEnglish(incident.buses.note),
     busCycleMin: assumedValues(assumptions, id).busCycleMin,
-    cycleNote: assumptions.bus_cycle_min.by_incident[id].why,
+    cycleNote: inEnglish(assumptions.bus_cycle_min.by_incident[id].why),
     change: realChange(trips, split.kinds, lines),
     trusted: true,
   });
@@ -296,7 +297,7 @@ export async function loadSandbox(base: BaseData, read: Read, lineNames: Readonl
     busNote: "",
     // 没查过车程的断线都用同一个假设
     busCycleMin: assumptions.bus_cycle_min.by_incident.A.value,
-    cycleNote: "这一段没查过车程，纯假设",
+    cycleNote: "Drive time not checked here, pure assumption",
     change: null,
     trusted: true,
   };

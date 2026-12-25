@@ -9,14 +9,14 @@ import { type Chapter, clamp01, durationOf, type Frame, frameAt } from "./timeli
 export type Act = "usual" | "break" | "setdown" | "ask" | "buses" | "six" | "more" | "real";
 
 const ACTS: readonly [Act, string, number][] = [
-  ["usual", "平常的星期四", 10],
-  ["break", "轨道断电", 10],
-  ["setdown", "整车人被放下来", 20],
-  ["ask", "说一句话", 10],
-  ["buses", "派巴士", 10],
-  ["six", "只有 6 辆", 8],
-  ["more", "求增援", 7],
-  ["real", "真实的损失", 15],
+  ["usual", "Before", 10],
+  ["break", "Power lost", 10],
+  ["setdown", "Trains emptied", 20],
+  ["ask", "One sentence", 10],
+  ["buses", "Send buses", 10],
+  ["six", "Only 6 buses", 8],
+  ["more", "Call for help", 7],
+  ["real", "The real loss", 15],
 ];
 
 /** 给时间轴用的章节 */
@@ -28,6 +28,8 @@ for (const [act, title, seconds] of ACTS) {
 
 /** 示范的一句话。reading 是 ILMU（ilmu-glm-5.3）2026-12-25 真的回答，没有改过。 */
 export const SAID = "Sekarang ada 6 bas je, 来回一趟大概 30 分钟";
+/** 给看不懂的人 */
+export const SAID_IN_ENGLISH = "Only 6 buses right now, a round trip is about 30 minutes";
 export const HEARD: SpeechReading = {
   now: 6,
   now_quote: "Sekarang ada 6 bas je",

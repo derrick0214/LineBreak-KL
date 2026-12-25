@@ -9,6 +9,7 @@ import type { Frame } from "../story/timeline";
 import { basemap } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
+import { Figures } from "../ui/Figures";
 import { buildScene, type Live, type PillarText } from "./layers";
 import { type LineName, lineNames } from "./names";
 import { openPack, PACKED } from "./pack";
@@ -240,7 +241,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
           <div key={`${g} turn`} className="anchor" style={{ transform: `translate(${x}px, ${top}px)`, opacity: Math.max(frame.trains, frame.dispatch) * (1 - frame.reroute) }}>
             <p className={x < middleX ? "turn-mark left" : "turn-mark"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V9a5 5 0 0 1 10 0v7m-4-3 4 4 4-4" /></svg>
-              <span>列车折返</span>
+              <span>Turnback</span>
             </p>
           </div>
         );
@@ -311,7 +312,7 @@ function crowdedLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x
 }
 
 function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, frame, style }: Pick<Props, "day" | "live" | "frame"> & { style: { transform: string } }) {
-  let text = "这一段断了";
+  let text = "Line cut here";
   let more: string | null = null;
   let tone = "";
   let shown = frame.cut * (1 - frame.reroute);
@@ -319,16 +320,16 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin }, 
     shown = status && ["slow", "split", "conflict"].includes(status.mode) ? 1 : 0;
     if (status?.mode === "slow") {
       tone = " slow";
-      text = status.slow ? "人工驾驶，列车慢" : "";
+      text = status.slow ? "Driven manually, slow" : "";
     } else if (status?.mode === "conflict") {
-      text = "断了，还是通了？";
-      more = "两份官方说法不一样";
-    } else more = "列车在两端掉头，只有巴士";
+      text = "Cut, or running?";
+      more = "Two official accounts disagree";
+    } else more = "Trains turn back at both ends, buses only";
   } else if (frame.dispatch > 0) {
-    if (story.disputed) text = "假设这一段一直断着";
-    more = shuttle?.crosses && trainEveryMin !== null ? `只有接驳列车和巴士，列车 ${trainEveryMin} 分钟一班` : "只有巴士";
+    if (story.disputed) text = "Assumed still cut";
+    more = shuttle?.crosses && trainEveryMin !== null ? `Shuttle train every ${trainEveryMin} min, plus buses` : "Buses only";
   } else if (shuttle && trainEveryMin !== null && frame.trains > 0) {
-    more = shuttle.crosses ? `只有接驳列车，${trainEveryMin} 分钟一班` : "接驳列车到不了这里";
+    more = shuttle.crosses ? `Shuttle train every ${trainEveryMin} min` : "No shuttle train reaches here";
   }
   return (
     <div className="anchor" style={{ ...style, opacity: shown }}>
@@ -347,12 +348,12 @@ function PillarLabel({ pillar: { name, turnback }, text: { people, waiting } }: 
     <div className={turnback ? "pillar-label turnback" : "pillar-label"}>
       {(onlyWaiting || people > 0) && (
         <strong className={onlyWaiting ? (Math.round(waiting) > 0 ? "still" : "still nobody") : undefined}>
-          {n(people ?? waiting)}
-          <small>{onlyWaiting ? "人在等" : "人"}</small>
+          <Figures>{n(people ?? waiting)}</Figures>
+          <small>{onlyWaiting ? "waiting" : "people"}</small>
         </strong>
       )}
       <span className="station">{name}</span>
-      {turnback && !onlyWaiting && people - waiting > 0.5 && <span className="waiting">还在等 {n(waiting)} 人</span>}
+      {turnback && !onlyWaiting && people - waiting > 0.5 && <span className="waiting">{n(waiting)} still waiting</span>}
     </div>
   );
 }

@@ -6,12 +6,14 @@ import { parseRoutes, type Route } from "./scene/geometry";
 import { PEOPLE_PER_DOT } from "./scene/pillars";
 import { Scene } from "./scene/Scene";
 import { type Day, type Dispatch, loadDay, loadSandbox, type Peak, type Sandbox, type Settings } from "./story/incident";
+import { inEnglish } from "./story/english";
 import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
 import type { TalkDays } from "./story/talk";
 import { clamp01, clockText, durationOf, ease, type Frame, frameAt, openingOf, waitingAt } from "./story/timeline";
 import { About } from "./ui/About";
+import { Figures } from "./ui/Figures";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
 import { NoticeReader } from "./ui/Reader";
@@ -21,7 +23,7 @@ import { replaySafe } from "./ui/safe";
 import { Timeline } from "./ui/Timeline";
 import { useDive, useIdle } from "./ui/useMotion";
 import { usePlayer } from "./ui/usePlayer";
-import { people, percent, shortText } from "./ui/words";
+import { buses, people, percent, sentence, shortClause } from "./ui/words";
 
 const IDS = Object.keys(STORIES) as IncidentId[];
 
@@ -71,7 +73,7 @@ function makeLoader() {
 
 export function App() {
   const [data, setData] = useState<Loaded>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(false);
   const [load] = useState(makeLoader);
   const latest = useRef("");
 
@@ -82,7 +84,10 @@ export function App() {
         (loaded) => {
           if (latest.current === slug) setData(loaded); // 连点两场时，只显示最后点的
         },
-        (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+        (e: unknown) => {
+          console.error(e); // 细节给开发的人看
+          setError(true);
+        },
       );
     },
     [load],
@@ -94,7 +99,7 @@ export function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, [open]);
 
-  if (error) return <p className="failed">资料读不到：{error}。请重新打开网页。</p>;
+  if (error) return <p className="failed">The data did not load. Please reload the page.</p>;
   if (!data) return null;
   const go = (slug: string) => (window.location.hash = slug);
   if (data.talk) return <Talk net={data.base.net} routes={data.routes} days={data.talk} onLeave={() => go(STORIES.A.slug)} />;
@@ -183,14 +188,14 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
         picking={picking ? { name: preview && segmentName(net, preview), onPoint: (track) => track && setPreview(track), onPick: cut } : null}
         onReady={onReady}
       />
-      <nav className="days" aria-label="选哪一场断线">
+      <nav className="days" aria-label="Choose a disruption">
         {[...IDS.map((id) => STORIES[id]), PICKING].map(({ slug, date }) => (
           <button key={slug} type="button" aria-current={(sandbox ? PICKING.slug : day.story.slug) === slug ? "true" : undefined} onClick={() => onOpen(slug)}>
             {date}
           </button>
         ))}
-        <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>90 秒故事</button>
-        <span className="simulated">模拟，不是实时</span>
+        <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>90-second story</button>
+        <span className="simulated">Simulation, not live</span>
       </nav>
       <div className="words">
         <Caption frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />
@@ -199,7 +204,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
           <Legend day={day} frame={frame} />
           <About day={day} settings={settings} />
         </div>
-        <p className="credit">学生项目，跟 Rapid KL 没有关系。地图 © OpenStreetMap、OpenFreeMap，资料 data.gov.my</p>
+        <p className="credit">Student project, not affiliated with Rapid KL. Map © OpenStreetMap, OpenFreeMap. Data: data.gov.my</p>
       </div>
       {showPanel && (
         <Panel
@@ -216,11 +221,11 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
         </Panel>
       )}
       {showPicker && (
-        <aside className="panel" aria-label="选一段轨道">
+        <aside className="panel" aria-label="Choose a track">
           <div className="answer">
-            <h2>点断哪一段？</h2>
-            <button type="button" className="close" onClick={() => setOpen(false)}>收起</button>
-            <p>直接点地图上的轨道，或者从这里选。</p>
+            <h2>Which segment to cut?</h2>
+            <button type="button" className="close" onClick={() => setOpen(false)}>Close</button>
+            <p>Click a track on the map, or choose one here.</p>
           </div>
           {pickerFor(preview)}
           <NoticeReader onConfirm={(section) => openSection(...section)} />
@@ -228,7 +233,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
       )}
       {showBoard && <NoticeBoard status={status} sources={day.sources} onClose={() => setOpen(false)} />}
       {!anyPanel && (
-        <button type="button" className="open-panel" onClick={openPanel}>{status ? "看公告" : picking ? "从选单选" : "派车面板"}</button>
+        <button type="button" className="open-panel" onClick={openPanel}>{status ? "View notices" : picking ? "Choose from a list" : "Dispatch panel"}</button>
       )}
     </main>
   );
@@ -250,20 +255,22 @@ function Caption(props: CaptionProps) {
   return (
     <header>
       <h1>{title}</h1>
-      <p>{first}{second && <><br />{second}</>}</p>
+      <p>{first}{second && <> <br />{second}</>}</p>
       {props.day.id === "X" && !props.panel && props.day.story.warnings.map((w) => <p key={w} className="data-warning">{w}</p>)}
     </header>
   );
 }
+
+const Clock = ({ minute }: { minute: number }) => <time><Figures>{clockText(minute)}</Figures></time>;
 
 function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: CaptionProps): [ReactNode, ReactNode, ReactNode?] {
   const { story } = day;
   const sandbox = day.id === "X";
   switch (frame.kind) {
     case "usual": {
-      if (sandbox) return [story.usual.title, "点一段轨道，看看谁要接驳、谁能转线、要几辆巴士。", "拖动可以移动地图，滚轮可以放大。"];
+      if (sandbox) return [story.usual.title, "Click a track to see who needs a shuttle, who can switch lines, and how many buses it takes.", "Drag to move the map, scroll to zoom."];
       const aboard = Math.round([...day.usual.values()].reduce((a, b) => a + b, 0) / 1000) * 1000;
-      return [story.usual.title, `${story.usual.when}，大约 ${people(aboard)} 人在车上。`];
+      return [story.usual.title, `${story.usual.when}, about ${people(aboard)} people are on trains.`];
     }
     case "break":
       return [story.broken.title, ...story.broken.lines];
@@ -273,42 +280,43 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       const turnbacks = peak.pillars.filter((p) => p.turnback).length;
       const total = peak.pillars.reduce((n, p) => n + p.people, 0);
       return [
-        <><time>{clockText(story.startMin + Math.max(0, frame.minute))}</time>，整车人被放下来</>,
-        `${sandbox ? `${story.broken.title}。` : ""}列车在断口两端掉头，车上的人全部要下车。`,
+        <><Clock minute={story.startMin + Math.max(0, frame.minute)} />, whole trains emptied</>,
+        `${sandbox ? `${story.broken.title}. ` : ""}Trains turn back at each end of the break, and everyone has to get off.`,
         turnbacks === peak.pillars.length
-          ? `这一小时有 ${people(sandbox ? total : Math.round(total / 100) * 100)} 人要过这一段${settings.trainEveryMin === null ? "，没有接驳列车" : `，一列接驳列车只载 ${settings.trainCapacity} 人`}。`
-          : `这${"零一两三四"[turnbacks]}个站只占进站人数的 ${percent(day.entryShare)}，却占接驳需求的 ${percent(peak.demandShare)}。`,
+          ? `${people(sandbox ? total : Math.round(total / 100) * 100)} people need to cross this hour. ${settings.trainEveryMin === null ? "There is no shuttle train." : `One shuttle train holds ${settings.trainCapacity}.`}`
+          : `These ${["zero", "one", "two", "three", "four"][turnbacks]} stations are ${percent(day.entryShare)} of entries, but ${percent(peak.demandShare)} of the people who need a shuttle.`,
       ];
     }
     case "reroute":
       if (!day.change) {
         const perHour = day.totals.reroute * day.hourShare[Math.floor(story.startMin / 60)]!;
         return [
-          day.totals.bridge > 0 ? "有路可转的人" : "大家都有路可转",
-          `蓝色是改搭其他线的人，这一小时 ${people(perHour)} 人，多花不超过 15 分钟。`,
-          day.totals.bridge > 0 ? undefined : "所以这一段断了，不用派巴士。",
+          day.totals.bridge > 0 ? "Some people can switch lines" : "Everyone can switch lines",
+          `Blue is people taking another line: ${people(perHour)} this hour, each adding 15 minutes at most.`,
+          day.totals.bridge > 0 ? undefined : "So this cut needs no buses.",
         ];
       }
       return [
-        "有路可转，和没路可转",
-        `蓝色是改搭其他线的人。当天有路可转的行程少了 ${percent(-day.change.reroute)}，没路可转的少了 ${percent(-day.change.bridge)}。`,
+        "Who can switch lines, and who cannot",
+        `Blue is people taking another line. That day, trips with another route fell ${percent(-day.change.reroute)}. Trips with none fell ${percent(-day.change.bridge)}.`,
         story.warnings[0],
       ];
     case "dispatch": {
       const now = settings.buses[0]!.count;
       const later = settings.buses.slice(1).reduce((n, b) => n + b.count, 0);
+      const none = now + later === 0;
       const waiting = Math.round(peak.pillars.reduce((n, p) => n + waitingAt(plan, p.gate, frame.busMinute), 0));
-      const short = shortText(plan, day.trusted);
       const before = plan.steps.some((x) => x.at < frame.busMinute && [...x.backlog.values()].some((n) => n >= 0.5));
-      const sent = now + later === 0
-        ? day.knownBuses === null && !sandbox ? "当天有没有巴士，公告里找不到，所以先看没有巴士会怎样。" : "现在当作没有巴士。"
-        : `${story.ifSent} ${now} 辆巴士${later > 0 ? `，再等晚到的 ${later} 辆` : ""}。`;
+      const short = shortClause(plan, day.trusted, none);
+      const sent = `${buses(now)} ${now === 1 ? "goes" : "go"} out`;
       return [
-        <><time>{clockText(story.startMin + frame.busMinute)}</time>，{waiting > 0 ? `还有 ${people(waiting)} 人在等` : before ? "没有人在等了" : "还没有人在等"}</>,
-        `${sent}${/^(还差|最多)/.test(short) ? `最忙时${short}。` : `${short}。`}`,
+        <>{waiting > 0 ? <><Figures>{people(waiting)}</Figures> people waiting</> : before ? "Nobody left waiting" : "Nobody waiting yet"} at <Clock minute={story.startMin + frame.busMinute} /></>,
+        none
+          ? `${day.knownBuses === null && !sandbox ? "The notices do not say how many buses ran, so this starts from none" : "This assumes no buses"}. ${sentence(short)}.`
+          : `${story.ifSent.replace("{buses}", sent)}${later > 0 ? ` and ${later} more follow` : ""}, ${short}.`,
         day.shuttle?.crosses && settings.trainEveryMin !== null
-          ? `列车过不去，在两端折返放人。接驳列车 ${settings.trainEveryMin} 分钟一班，也在把人载走。`
-          : "列车过不去，在两端折返放人，只有巴士能载他们过去。",
+          ? `Trains turn back at each end and empty out. A shuttle train every ${settings.trainEveryMin} min is also carrying people across.`
+          : "Trains turn back at each end and empty out. Only buses can take people across.",
       ];
     }
   }
@@ -316,13 +324,13 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
 
 function noticeCaption({ mode, shown, claims }: Status, before: string): [ReactNode, ReactNode, ReactNode?] {
   const latest = shown.at(-1);
-  if (!latest) return [before, "官方公告一份接一份，说法一直在改。"];
-  const time = <time>{clockText(latest.minute)}</time>;
+  if (!latest) return [before, "Official notices came one after another, and the story kept changing."];
+  const time = <Clock minute={latest.minute} />;
   if (claims) {
-    return [<>{time}，官方说法互相矛盾</>, `${clockText(claims[0].minute)} 说已经恢复，${clockText(claims[1].minute)} 说列车还在两端掉头。`, "我们不知道哪一份对，所以两份都留着。"];
+    return [<>{time}, official accounts disagree</>, `The ${clockText(claims[0].minute)} statement says service is restored. The ${clockText(claims[1].minute)} notice says trains still turn back.`, "We do not know which is right, so both stay up."];
   }
-  const heading = { none: "", slow: "列车变慢", split: "列车在两端掉头", conflict: "", restored: "恢复" }[mode];
-  return [<>{time}，{heading}</>, `${latest.what}。`, latest.note && `${latest.note}。`];
+  const heading = { none: "", slow: "trains slowed", split: "trains turn back at both ends", conflict: "", restored: "service restored" }[mode];
+  return [<>{time}, {heading}</>, `${inEnglish(latest.what)}.`, latest.note && `${inEnglish(latest.note)}.`];
 }
 
 /** 颜色跟画面一样：红是断口，橙是在等的人，蓝是改搭其他线，绿是巴士 */
@@ -330,12 +338,12 @@ function Legend({ day, frame: { kind } }: { day: Day; frame: Frame }) {
   const after = kind !== "usual" && kind !== "notices";
   return (
     <ul className="legend">
-      <li><i className="dot riding" />一点 = {PEOPLE_PER_DOT} 人</li>
-      {after && kind !== "break" && <li><i className="bar waiting" />还在等的人</li>}
-      {after && kind !== "break" && kind !== "dispatch" && day.shuttle?.crosses && <li><i className="bar carried" />接驳列车载走</li>}
-      {after && day.totals.reroute > 0 && <li><i className="dot rerouted" />改搭其他线</li>}
-      {kind === "dispatch" && <li><i className="dot bus" />巴士，淡色是空车</li>}
-      {day.missingLines.includes("SA") && <li className="missing">灰线是 Shah Alam 线，这一天没有资料</li>}
+      <li><i className="dot riding" />1 dot = {PEOPLE_PER_DOT} people</li>
+      {after && kind !== "break" && <li><i className="bar waiting" />Still waiting</li>}
+      {after && kind !== "break" && kind !== "dispatch" && day.shuttle?.crosses && <li><i className="bar carried" />Carried by shuttle train</li>}
+      {after && day.totals.reroute > 0 && <li><i className="dot rerouted" />Switching lines</li>}
+      {kind === "dispatch" && <li><i className="dot bus" />Bus, faded when empty</li>}
+      {day.missingLines.includes("SA") && <li className="missing">Grey line: Shah Alam, no data that day</li>}
     </ul>
   );
 }

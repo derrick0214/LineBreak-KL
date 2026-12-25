@@ -21,8 +21,8 @@ export function limiter({ perVisitor, perDay }: Limits, now: () => number = Date
       else visitors.delete(who);
     }
     const mine = visitors.get(visitor) ?? [];
-    if (day.length >= perDay) return "今天问 AI 的次数用完了，请自己填。";
-    if (mine.length >= perVisitor) return "这一小时问太多次了，请自己填。";
+    if (day.length >= perDay) return "The AI has reached its daily limit. Please fill in the form yourself.";
+    if (mine.length >= perVisitor) return "Too many AI requests this hour. Please fill in the form yourself.";
     day.push(t);
     visitors.set(visitor, [...mine, t]);
     return null;

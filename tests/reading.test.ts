@@ -37,12 +37,12 @@ describe("调度员的话", () => {
 
   it("晚到的不知道几辆或几时到，就不给确认", () => {
     expect(apply({ arriving: [{ buses: "3", inMin: "" }] })).toMatchObject({ settings: null });
-    expect(apply({ arriving: [{ buses: "", inMin: "20" }] }).errors.join()).toContain("几辆？问清楚");
+    expect(apply({ arriving: [{ buses: "", inMin: "20" }] }).errors.join()).toContain("how many buses? Ask");
   });
 
   it("乱填的数字会挡下来", () => {
     for (const bad of ["-1", "3.5", "很多", "9999"]) expect(apply({ now: bad }).settings).toBeNull();
-    expect(apply({ roundTrip: "5" }).errors.join()).toContain("20 至 120");
+    expect(apply({ roundTrip: "5" }).errors.join()).toContain("20 to 120");
   });
 
   it("AI 引的原话要真的出现过", () => {
@@ -63,7 +63,7 @@ describe("公告", () => {
     const d = (x: Partial<NoticeDraft>) => sectionOfNotice({ status: "split", fromGombak: "Lembah Subang", fromPutra: "Subang Jaya", ...x });
     expect(d({})).toEqual({ section: ["KJ25", "KJ28"], problem: null });
     expect(d({ fromPutra: "" }).section).toBeNull();
-    expect(d({ fromGombak: "Putra Heights" }).problem).toContain("方向反了");
+    expect(d({ fromGombak: "Putra Heights" }).problem).toContain("wrong way round");
     for (const status of ["slow", "restored", "info", ""] as const) expect(d({ status }).section).toBeNull();
   });
 });
@@ -128,14 +128,14 @@ describe("问 ILMU（假的回答，不花钱）", () => {
     expect((await (serve(answer("乱写"), answer(good)), ask("speech", "x"))).reading).toEqual(reading);
     for (const bad of ["{}", good.replace('"now":9', '"now":"九"')]) {
       serve(answer(bad), answer(bad));
-      await expect(ask("speech", "x")).rejects.toThrow("读不出来");
+      await expect(ask("speech", "x")).rejects.toThrow("could not read it");
     }
     serve(answer(good, "length"), answer(good, "length")); // 话没说完
-    await expect(ask("speech", "x")).rejects.toThrow("读不出来");
+    await expect(ask("speech", "x")).rejects.toThrow("could not read it");
   });
 
   it("出错时说得出原因", async () => {
-    for (const [status, words] of [[401, "key 不对"], [402, "没有余额"], [403, "方案不能用"], [429, "太忙"], [503, "503"]] as const) {
+    for (const [status, words] of [[401, "key is wrong"], [402, "no credit"], [403, "does not include"], [429, "busy"], [503, "503"]] as const) {
       serve(new Response("secret detail", { status }));
       await expect(ask("speech", "x")).rejects.toThrow(words);
     }
@@ -183,9 +183,9 @@ describe("本机服务", () => {
     let now = 0;
     const allow = limiter({ perVisitor: 2, perDay: 3 }, () => now);
     expect([allow("a"), allow("a")]).toEqual([null, null]);
-    expect(allow("a")).toContain("这一小时");
+    expect(allow("a")).toContain("this hour");
     expect(allow("b")).toBeNull();
-    expect(allow("c")).toContain("今天");
+    expect(allow("c")).toContain("daily limit");
     now = 25 * 3_600_000;
     expect(allow("a")).toBeNull();
 

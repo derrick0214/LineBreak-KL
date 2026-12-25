@@ -43,33 +43,33 @@ export async function handle(req: IncomingMessage, res: ServerResponse, reader: 
     return send(200, Object.fromEntries((["speech", "notice"] as const).map((k) => [k, { ready: ready && examResult(k) !== false, examined: examResult(k) !== null }])));
   }
   if (path !== "/api/read") return false;
-  if (req.method !== "POST") return send(405, { error: "只收 POST。" });
+  if (req.method !== "POST") return send(405, { error: "POST only." });
   // 别的网站不能借这台电脑的 key
   const origin = req.headers.origin;
   if (!origin || new URL(origin).host !== req.headers.host || !req.headers["content-type"]?.startsWith("application/json")) {
-    return send(403, { error: "只给这个网页用。" });
+    return send(403, { error: "Only this site can use it." });
   }
   let body = "";
   for await (const part of req) {
     body += part;
-    if (body.length > MOST_LETTERS * 4) return send(413, { error: `太长了，最多 ${MOST_LETTERS} 个字。` });
+    if (body.length > MOST_LETTERS * 4) return send(413, { error: `Too long. The limit is ${MOST_LETTERS} characters.` });
   }
   let input: { kind?: unknown; text?: unknown };
   try {
     input = JSON.parse(body) as typeof input;
   } catch {
-    return send(400, { error: "资料格式不对。" });
+    return send(400, { error: "Bad request." });
   }
   const { kind, text } = input;
-  if ((kind !== "speech" && kind !== "notice") || typeof text !== "string" || !text.trim()) return send(400, { error: "没有文字可以读。" });
-  if (text.length > MOST_LETTERS) return send(413, { error: `太长了，最多 ${MOST_LETTERS} 个字。` });
-  if (!hasKey()) return send(503, { error: "没有 API key，请自己填。" });
+  if ((kind !== "speech" && kind !== "notice") || typeof text !== "string" || !text.trim()) return send(400, { error: "There is no text to read." });
+  if (text.length > MOST_LETTERS) return send(413, { error: `Too long. The limit is ${MOST_LETTERS} characters.` });
+  if (!hasKey()) return send(503, { error: "No API key. Please fill in the form yourself." });
   const reason = refuse();
   if (reason) return send(429, { error: reason });
   try {
     return send(200, { reading: (await reader(kind, text)).reading });
   } catch (e) {
-    return send(502, { error: e instanceof ReadError ? e.message : "AI 读不出来，请自己填。" });
+    return send(502, { error: e instanceof ReadError ? e.message : "The AI could not read it. Please fill in the form yourself." });
   }
 }
 

@@ -1,7 +1,7 @@
 /**
  * 做离线版：一个 HTML 文件，双击就能开，不用网络、不用安装任何东西。
  *
- *   npm run offline          做出 offline/KL断线.html
+ *   npm run offline          做出 offline/LineBreak-KL.html
  *   npm run offline tiles    重新下载街道底图（要上网），再做
  *
  * 底图来自 OpenFreeMap / OpenStreetMap（ODbL），只存这几场重播看得到的格子。
@@ -13,7 +13,7 @@ import { build, createServer } from "vite";
 
 const OUT = "offline";
 const TILES = `${OUT}/tiles`;
-const FILE = `${OUT}/KL断线.html`;
+const FILE = `${OUT}/LineBreak-KL.html`;
 
 /** 把每一场从头走一遍，记下用到哪些格子 */
 async function saveTiles() {
@@ -32,7 +32,7 @@ async function saveTiles() {
     });
     await page.goto(`http://localhost:5199/#${slug}`);
     await page.waitForSelector("[data-ready]");
-    const slider = page.getByRole("slider", { name: "时间轴" });
+    const slider = page.getByRole("slider", { name: "Timeline" });
     const end = (await slider.count()) ? Number(await slider.getAttribute("max")) : 0;
     await page.waitForTimeout(3000); // 等俯冲完，路上经过的底图也存下来
     for (let t = 0; t <= end; t += t > 10 && t < 16 ? 0.5 : 2) {
@@ -84,11 +84,11 @@ async function pack() {
   const tiles = Object.fromEntries(readdirSync(TILES).map((n) => [n.replace(".gz", "").replaceAll("-", "/"), readFileSync(`${TILES}/${n}`).toString("base64")]));
   const safe = (code: string) => code.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
   const html = `<!doctype html>
-<html lang="zh-Hans">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>KL 断线（离线版）</title>
+<title>LineBreak KL (offline)</title>
 <link rel="icon" href="data:,">
 <style>${css.replaceAll("</style", "<\\/style")}</style>
 </head>

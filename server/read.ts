@@ -57,7 +57,7 @@ export async function read(kind: Kind, text: string, model = MODEL): Promise<Rea
       };
     }
   }
-  throw new ReadError("AI 这次读不出来，请自己填。");
+  throw new ReadError("The AI could not read it this time. Please fill in the form yourself.");
 }
 
 /** 有些模型会用 ``` 包住 JSON */
@@ -84,18 +84,18 @@ async function ask(body: unknown): Promise<Reply> {
     });
     if (response.ok) return (await response.json()) as Reply;
   } catch {
-    throw new NoAnswer("连不上 AI，请自己填。");
+    throw new NoAnswer("Cannot reach the AI. Please fill in the form yourself.");
   }
   switch (response.status) {
     case 401:
-      throw new ReadError("API key 不对或过期了，请自己填。");
+      throw new ReadError("The API key is wrong or expired. Please fill in the form yourself.");
     case 402:
-      throw new ReadError("ILMU 账号没有余额了，请自己填。");
+      throw new ReadError("The ILMU account has no credit left. Please fill in the form yourself.");
     case 403:
-      throw new ReadError("你的 ILMU 方案不能用这个模型，请自己填。");
+      throw new ReadError("This ILMU plan does not include the model. Please fill in the form yourself.");
     case 429:
-      throw new NoAnswer("AI 现在太忙，请自己填。");
+      throw new NoAnswer("The AI is busy. Please fill in the form yourself.");
     default:
-      throw new (response.status >= 500 ? NoAnswer : ReadError)(`AI 不能用（${response.status} ${response.headers.get("x-ilmu-error-code") ?? ""}），请自己填。`.replace(" ）", "）"));
+      throw new (response.status >= 500 ? NoAnswer : ReadError)(`The AI is not available (${`${response.status} ${response.headers.get("x-ilmu-error-code") ?? ""}`.trim()}). Please fill in the form yourself.`);
   }
 }

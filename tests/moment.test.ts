@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { loadIncidentTrips } from "../src/data/load";
+import { inEnglish } from "../src/story/english";
 import { loadDay, REAL_TRIPS } from "../src/story/incident";
 import { metresBetween, parseRoutes, seeded, trackStretches } from "../src/scene/geometry";
 import { base, IDS, incident, KINDS, read, readAnswer, sum } from "./helpers";
@@ -146,4 +147,9 @@ describe("派车面板", () => {
     });
     expect(sum(used.map((t) => t.actual))).toBe(REAL_TRIPS.actual);
   });
+});
+
+it("data/ 里会显示的中文都有英文", () => {
+  const shown = Object.values(days).flatMap((d) => [d.busNote, d.cycleNote, ...d.notices.flatMap((n) => [inEnglish(n.what), n.note ? inEnglish(n.note) : ""])]);
+  expect(shown.filter((text) => /[\u4e00-\u9fff]/.test(text))).toEqual([]);
 });

@@ -51,20 +51,20 @@ export function applySpeech(draft: SpeechDraft, current: Settings, cycleLimit: r
     if (value.trim() === "") return null;
     const n = Number(value);
     if (Number.isInteger(n) && n >= min && n <= max) return n;
-    errors.push(`${name}要是 ${min} 至 ${max} 的整数`);
+    errors.push(`${name} must be a whole number from ${min} to ${max}`);
     return null;
   };
-  const now = read(draft.now, "现在几辆", LIMITS.buses);
+  const now = read(draft.now, "Buses now", LIMITS.buses);
   const late = draft.arriving.map((b, i) => {
-    const name = `第 ${i + 1} 批晚到的`;
-    const count = read(b.buses, `${name}数量`, LIMITS.buses);
-    const arrivesAt = read(b.inMin, `${name}时间`, LIMITS.inMin);
-    if (b.buses.trim() === "") errors.push(`${name}几辆？问清楚，或删掉这一批`);
-    if (b.inMin.trim() === "") errors.push(`${name}几分钟后到？问清楚，或删掉这一批`);
+    const name = `Later batch ${i + 1}`;
+    const count = read(b.buses, `${name}: buses`, LIMITS.buses);
+    const arrivesAt = read(b.inMin, `${name}: minutes`, LIMITS.inMin);
+    if (b.buses.trim() === "") errors.push(`${name}: how many buses? Ask, or remove this batch`);
+    if (b.inMin.trim() === "") errors.push(`${name}: how many minutes away? Ask, or remove this batch`);
     return { count: count ?? 0, arrivesAt: arrivesAt ?? 0 };
   });
-  const duration = read(draft.duration, "还要修多久", LIMITS.duration);
-  const roundTrip = read(draft.roundTrip, "巴士来回", cycleLimit);
+  const duration = read(draft.duration, "Repair time", LIMITS.duration);
+  const roundTrip = read(draft.roundTrip, "Bus round trip", cycleLimit);
   if (errors.length) return { settings: null, errors };
   const [first, ...rest] = current.buses;
   return {

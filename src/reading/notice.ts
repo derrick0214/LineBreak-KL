@@ -36,11 +36,11 @@ export const draftOfNotice = (r: NoticeReading): NoticeDraft => ({
 
 /** 要点断哪一段（两端的月台），或为什么还不能 */
 export function sectionOfNotice(d: NoticeDraft): { section: [string, string] | null; problem: string | null } {
-  if (d.status === "") return { section: null, problem: "先选公告说的是哪一种情况。" };
-  if (d.status !== "split") return { section: null, problem: "列车没有在两端折返，所以没有断口，不用派接驳巴士。" };
-  if (d.fromGombak === "" || d.fromPutra === "") return { section: null, problem: "两个折返站都要知道才算得出来。公告没写就要打电话问。" };
+  if (d.status === "") return { section: null, problem: "First choose what the notice says is happening." };
+  if (d.status !== "split") return { section: null, problem: "Trains are not turning back at both ends, so there is no break and no shuttle buses are needed." };
+  if (d.fromGombak === "" || d.fromPutra === "") return { section: null, problem: "Both turn-back stations are needed for the calculation. If the notice does not say, call and ask." };
   if (KJ_STATIONS.indexOf(d.fromGombak) >= KJ_STATIONS.indexOf(d.fromPutra)) {
-    return { section: null, problem: "两个折返站的方向反了：从 Gombak 来的列车，应该在比较靠近 Gombak 的那一站折返。" };
+    return { section: null, problem: "The two stations are the wrong way round. Trains from Gombak should turn back at the station closer to Gombak." };
   }
   return { section: [platformOf(d.fromGombak), platformOf(d.fromPutra)], problem: null };
 }

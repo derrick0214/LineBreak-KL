@@ -65,7 +65,7 @@ export const NoticeSchema = z.object({
     .nullable()
     .describe("接驳巴士（不是接驳列车）来回的两端。没写就是 null。"),
   bus_quote: quote,
-  unsure: z.string().nullable().describe("有哪里拿不准，用一句简体中文告诉调度员。没有就是 null。"),
+  unsure: z.string().nullable().describe("有哪里拿不准，用一句英文告诉调度员。没有就是 null。"),
 });
 
 export const NOTICE_SYSTEM = `你帮 LRT 断线时的营运调度员，把吉隆坡 Kelana Jaya 线的公告或新闻变成一张表。文字可能是马来语、英语或华语。
@@ -79,7 +79,7 @@ export const NOTICE_SYSTEM = `你帮 LRT 断线时的营运调度员，把吉隆
 - 折返站要公告真的写出来才填。只写了受影响的站，或只写了巴士走哪里，不能当成折返站。
 - 接驳列车和接驳巴士是两回事，bus 只填巴士。
 
-没写的就是不知道，填 null，不要从其他地方推出来。拿不准时也填 null，并在 unsure 说明要问什么。
+没写的就是不知道，填 null，不要从其他地方推出来。拿不准时也填 null，并在 unsure 用英文说明要问什么。
 
 每一格都要附上支持它的原文，一字不改。
 

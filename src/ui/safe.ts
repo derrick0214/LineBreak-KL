@@ -8,7 +8,7 @@ const panelWidth = (s: Size): number => (s.width < 900 ? 0 : isSmall(s) ? 352 : 
 
 /** open：0 = 右边没有面板，1 = 有 */
 export function replaySafe(size: Size, open: 0 | 1): Safe {
-  if (isPhone(size)) return { left: 62, right: 62, top: 200, bottom: 330 };
+  if (isPhone(size)) return { left: 62, right: 62, top: Math.min(200, size.height * 0.24), bottom: Math.min(410, size.height * 0.56) };
   // 上面要放导航和柱子顶的大数字，下面要放标题、时间轴和断口的字
   const [side, top, bottom] = isSmall(size) ? [100, 150, 290] : [140, 200, 390];
   return { left: side, right: side + open * panelWidth(size), top, bottom };

@@ -8,8 +8,8 @@ import { cpus } from "node:os";
 import { pathToFileURL } from "node:url";
 import { type Browser, chromium } from "@playwright/test";
 
-const PAGE = "offline/KL断线.html";
-const OUT = "offline/KL断线-90秒.mp4";
+const PAGE = "offline/LineBreak-KL.html";
+const OUT = "offline/LineBreak-KL-90s.mp4";
 const FRAMES = "offline/frames";
 const FPS = 30;
 const SECONDS = 90;
@@ -93,5 +93,5 @@ await page.evaluate(
 await (await saving).saveAs(OUT);
 await browser.close();
 rmSync(FRAMES, { recursive: true, force: true });
-writeFileSync("offline/说明.txt", "双击 KL断线.html 就能开，不用网络。左上角选“90 秒故事”，按空白键开始。\r\nKL断线-90秒.mp4 是同一个故事的录像，没有声音。\r\n");
+writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet. Choose \"90-second story\" at the top left and press Space to start.\r\nLineBreak-KL-90s.mp4 is a silent recording of the same story.\r\n");
 console.log(`做好了：${OUT}，${(readFileSync(OUT).length / 1e6).toFixed(1)} MB，共 ${Math.round((Date.now() - started) / 1000)} 秒`);

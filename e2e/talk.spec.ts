@@ -9,22 +9,22 @@ async function walk(page: Page) {
   const crashes: string[] = [];
   page.on("pageerror", (e) => crashes.push(e.message));
   await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "播放" })).toBeVisible(); // 等讲的人按才开始
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible(); // 等讲的人按才开始
   const steps = [
-    ["17", "11 月 26 日，轨道断电", "列车过不去"],
-    ["39.9", "9:00，整车人被放下来", "36%"],
-    ["48", "说一句话，AI 填表，人来确认", ""],
-    ["55", "派去哪里，还差几辆", "4 至 10 辆"],
-    ["67", "12 月 8 日，公告里只有 6 辆", "5,338"],
-    ["72", "最忙时需要 22 至 52 辆", "52 辆"],
-    ["85", "少了约 8,600 趟行程", "真实的闸机资料"],
+    ["17", "26 November: the track loses power", "No through trains"],
+    ["39.9", "9:00, whole trains emptied", "36%"],
+    ["48", "Say one sentence. AI fills the form. A person confirms.", ""],
+    ["55", "Where to send buses, and how many are missing", "4 to 10 needed"],
+    ["67", "8 December: only 6 buses announced", "5,338"],
+    ["72", "The peak needs 22 to 52 buses", "With 52"],
+    ["85", "About 8,600 fewer trips", "real gate data"],
   ] as const;
   for (const [second, title, body] of steps) {
-    await page.getByRole("slider", { name: "时间轴" }).fill(second);
+    await page.getByRole("slider", { name: "Timeline" }).fill(second);
     await expect(heading(page)).toHaveText(title);
     await expect(page.locator(".story")).toContainText(body);
   }
-  await expect(page.locator(".fine")).not.toContainText("模拟"); // 最后一页是真实资料
+  await expect(page.locator(".fine")).not.toContainText("Simulation"); // 最后一页是真实资料
   expect(crashes).toEqual([]);
 }
 
@@ -38,8 +38,8 @@ test("空白键开始和暂停，左右键跳一段，Esc 离开", async ({ page
   await page.goto("/#talk");
   await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
   await page.keyboard.press("ArrowRight");
-  await expect(heading(page)).toHaveText("11 月 26 日，轨道断电");
-  const second = async () => Number(await page.getByRole("slider", { name: "时间轴" }).inputValue());
+  await expect(heading(page)).toHaveText("26 November: the track loses power");
+  const second = async () => Number(await page.getByRole("slider", { name: "Timeline" }).inputValue());
   await page.keyboard.press("Space");
   await expect.poll(second).toBeGreaterThan(10.5);
   await page.keyboard.press("Space");
@@ -47,11 +47,11 @@ test("空白键开始和暂停，左右键跳一段，Esc 离开", async ({ page
   await page.waitForTimeout(300);
   expect(await second()).toBe(stopped);
   await page.keyboard.press("Escape");
-  await expect(heading(page)).toHaveText("9:00，整车人被放下来");
+  await expect(heading(page)).toHaveText("9:00, whole trains emptied");
   expect(page.url()).toContain("#2026-11-26");
 });
 
-const file = "offline/KL断线.html";
+const file = "offline/LineBreak-KL.html";
 test("离线文件双击就能开，完全不用网络", async ({ browser }) => {
   test.skip(!existsSync(file), "还没做离线版：npm run offline");
   const context = await browser.newContext({ offline: true });

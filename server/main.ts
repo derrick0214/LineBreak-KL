@@ -59,7 +59,7 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     return void res.writeHead(400).end();
   }
   const page = file.startsWith(ROOT + sep) ? await pageOf(file) : null;
-  if (!page) return void res.writeHead(404, { "content-type": TYPES[".html"]! }).end('<!doctype html><meta charset="utf-8"><p>没有这一页。<a href="/">回到 KL 断线</a>');
+  if (!page) return void res.writeHead(404, { "content-type": TYPES[".html"]! }).end('<!doctype html><meta charset="utf-8"><p>Page not found. <a href="/">Back to LineBreak KL</a>');
   const body = (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? "")) && page.zipped) || page.plain;
   res.writeHead(200, {
     "content-type": TYPES[extname(file)] ?? "application/octet-stream",
@@ -80,5 +80,5 @@ const server = createServer((req, res) => {
     res.end();
   });
 });
-server.listen(port, "0.0.0.0", () => console.log(`KL 断线：http://localhost:${port}`));
+server.listen(port, "0.0.0.0", () => console.log(`LineBreak KL: http://localhost:${port}`));
 process.on("SIGTERM", () => server.close(() => process.exit(0)));

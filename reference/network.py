@@ -1,6 +1,6 @@
-"""KL 断线：全路网参考计算（F6 + F12）。
+"""LineBreak KL: reference calculation for the whole network (F6 + F12).
 
-用来核对正式版本（TypeScript）的答案。没有 AI，同样输入得到同样输出。
+Used to check the answers of the real version (TypeScript). No AI, same input, same output.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class Network:
         self.at_gate = defaultdict(list)
         for p, g in self.gate.items():
             self.at_gate[g].append(p)
-        self.adj = defaultdict(list)  # 月台 -> [(月台, 分钟, 是不是列车)]
+        self.adj = defaultdict(list)  # platform -> [(platform, minutes, is it a train)]
         self.rail = set()
         for r in rows("edges.csv"):
             self._add(r["from"], r["to"], float(r["minutes"]), True)
@@ -38,17 +38,17 @@ class Network:
         self.adj[b].append((a, m, rail))
 
     def closed(self, pairs):
-        """把 [(站, 站)] 变成断掉的轨道。Ampang 和 Sri Petaling 共用的轨道会一起断。"""
+        """Turns [(station, station)] into cut tracks. Tracks shared by Ampang and Sri Petaling are cut together."""
         out = set()
         for a, b in pairs:
             if frozenset((a, b)) not in self.rail:
-                raise ValueError(f"{a} 和 {b} 之间没有轨道")
+                raise ValueError(f"No track between {a} and {b}")
             same = {self.gate[a], self.gate[b]}
             out.update(e for e in self.rail if {self.gate[p] for p in e} == same)
         return out
 
     def tree(self, gate, closed=frozenset()):
-        """从一个闸口出发，到所有月台的最短时间和上一站。"""
+        """Shortest time from one gate to every platform, and the stop before it."""
         dist, prev, heap = {}, {}, []
         for p in sorted(self.at_gate[gate]):
             dist[p] = 0.0
@@ -79,10 +79,10 @@ class Network:
 
 
 def split(net, od, closed, limit=15.0):
-    """把行程分成：没影响、可转线、需要接驳。
+    """Sorts trips into: unaffected, can switch lines, needs a shuttle.
 
-    od: [(出发闸口, 到达闸口, 人数)]
-    回传 kind[(o, d)] 和 legs[(上车站, 下车站)] = 人数
+    od: [(from gate, to gate, people)]
+    Returns kind[(o, d)] and legs[(board, get off)] = people
     """
     kind, legs = {}, defaultdict(float)
     dests = defaultdict(list)
@@ -113,7 +113,7 @@ def boardings(legs):
 
 
 def roll(need_per_step, plan_per_step):
-    """滚动积压。每步 = max(0, 上一步积压 + 新到的人 - 已到岗运力)。"""
+    """Rolling backlog. Each step = max(0, backlog before + new arrivals - capacity in place)."""
     left, out = 0.0, []
     for new, cap in zip(need_per_step, plan_per_step):
         left = max(0.0, left + new - cap)

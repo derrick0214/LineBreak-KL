@@ -3,7 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 const panel = (page: Page) => page.getByRole("complementary", { name: "Dispatch panel" });
 const form = (page: Page) => page.getByRole("form", { name: "Check" });
 
-/** 假的 AI，测试不花钱 */
+/** A fake AI, so tests cost nothing */
 async function fakeAi(page: Page, reading: unknown, examined = false) {
   const asked: unknown[] = [];
   await page.route("**/api/ai", (r) => r.fulfill({ json: { speech: { ready: reading !== null, examined }, notice: { ready: reading !== null, examined } } }));
@@ -17,13 +17,14 @@ async function fakeAi(page: Page, reading: unknown, examined = false) {
 async function open(page: Page, hash: string) {
   await page.goto(`/#${hash}`);
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
+  if (hash === "pick") await page.getByRole("button", { name: "Choose from a list" }).click();
 }
 
-test("一句话填表：确认前面板不变，确认后才重算", async ({ page }) => {
-  const said = "现在只剩 12 辆，3 辆 20 分钟后才到，来回大概 50 分钟";
+test("filling the form from one sentence: nothing changes until it is confirmed", async ({ page }) => {
+  const said = "Tinggal 12 bas je sekarang, 3 bas sampai dalam 20 minit, round trip about 50 minutes";
   const asked = await fakeAi(page, {
-    now: 9, now_quote: "只剩 12 辆", arriving: [{ buses: 3, in_min: 20, quote: "3 辆 20 分钟后才到" }],
-    duration_min: null, duration_quote: null, round_trip_min: 50, round_trip_quote: "来回要 50 分钟", unsure: "没说几时修好",
+    now: 9, now_quote: "Tinggal 12 bas", arriving: [{ buses: 3, in_min: 20, quote: "3 bas sampai dalam 20 minit" }],
+    duration_min: null, duration_quote: null, round_trip_min: 50, round_trip_quote: "round trip takes 50 minutes", unsure: "\u6ca1\u8bf4\u51e0\u65f6\u4fee\u597d",
   });
   await open(page, "pick/KJ14-KJ15");
   const now = panel(page).getByRole("spinbutton", { name: "Buses now" });
@@ -33,13 +34,13 @@ test("一句话填表：确认前面板不变，确认后才重算", async ({ pa
   await panel(page).getByRole("button", { name: "Let AI fill the form" }).click();
 
   await expect(form(page).getByLabel("Buses now")).toHaveValue("9");
-  await expect(form(page).getByText("“只剩 12 辆”")).toBeVisible();
-  await expect(form(page).getByText("“来回要 50 分钟” is not in the original")).toBeVisible(); // 引错了要警告
-  await expect(form(page).getByText("The AI is not sure. Its note, in Chinese: 没说几时修好")).toBeVisible();
-  await expect(form(page).getByLabel("Repair time")).toHaveValue(""); // 不知道就空着，不是 0
-  await expect(now).toHaveValue("11"); // 还没确认，还是示范的数字
+  await expect(form(page).getByText("“Tinggal 12 bas”")).toBeVisible();
+  await expect(form(page).getByText("“round trip takes 50 minutes” is not in the original")).toBeVisible(); // A wrong quote must be flagged
+  await expect(form(page).getByText("The AI is not sure. Its note, in Chinese: \u6ca1\u8bf4\u51e0\u65f6\u4fee\u597d")).toBeVisible();
+  await expect(form(page).getByLabel("Repair time")).toHaveValue(""); // Unknown stays blank, it is not 0
+  await expect(now).toHaveValue("11"); // Not confirmed yet, so still the example number
 
-  await form(page).getByLabel("Buses now").fill("8"); // 人改掉
+  await form(page).getByLabel("Buses now").fill("8"); // Changed by a person
   await form(page).getByRole("button", { name: "Confirm and use" }).click();
   await expect(now).toHaveValue("8");
   await expect(panel(page).getByRole("spinbutton", { name: "Later batch 1: buses" })).toHaveValue("3");
@@ -48,7 +49,7 @@ test("一句话填表：确认前面板不变，确认后才重算", async ({ pa
   expect(asked).toEqual([{ kind: "speech", text: said }]);
 });
 
-test("没有 AI 时，同一张表自己填", async ({ page }) => {
+test("without AI, the same form is filled in by hand", async ({ page }) => {
   await page.route("**/api/**", (r) => r.abort());
   await open(page, "pick/KJ14-KJ15");
   await panel(page).getByRole("button", { name: "Fill in from one sentence" }).click();
@@ -57,14 +58,14 @@ test("没有 AI 时，同一张表自己填", async ({ page }) => {
   await panel(page).getByRole("button", { name: "Fill it in myself" }).click();
   await form(page).getByLabel("Buses now").fill("12");
   await form(page).getByRole("button", { name: "Add a later batch" }).click();
-  await expect(form(page).getByRole("button", { name: "Confirm and use" })).toBeDisabled(); // 不知道几时到，不能算
+  await expect(form(page).getByRole("button", { name: "Confirm and use" })).toBeDisabled(); // No arrival time, so it cannot be calculated
   await form(page).getByLabel("Later batch 1: buses").fill("4");
   await form(page).getByLabel("Later batch 1: minutes away").fill("30");
   await form(page).getByRole("button", { name: "Confirm and use" }).click();
   await expect(panel(page).getByText("16 on hand")).toBeVisible();
 });
 
-test("贴公告：核对两个折返站，确认后点断一整段", async ({ page }) => {
+test("pasting a notice: check both turn-back stations, then cut the whole section", async ({ page }) => {
   const notice = "Tren dari Gombak akan berpatah balik di Stesen Lembah Subang.";
   await fakeAi(page, {
     status: "split", status_quote: "berpatah balik", from_gombak: "Lembah Subang", from_gombak_quote: "di Stesen Lembah Subang",
@@ -75,16 +76,16 @@ test("贴公告：核对两个折返站，确认后点断一整段", async ({ pa
   await page.getByRole("button", { name: "Let AI fill the form" }).click();
   const yes = form(page).getByRole("button", { name: "Confirm and cut" });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(yes).toBeInViewport({ ratio: 1 }); // 小笔电上不用往下滚
+  await expect(yes).toBeInViewport({ ratio: 1 }); // No scrolling on a small laptop
   await expect(form(page).getByLabel("Trains from Gombak turn back at")).toHaveValue("Lembah Subang");
-  await expect(yes).toBeDisabled(); // 另一边没写，不猜
+  await expect(yes).toBeDisabled(); // The other end was not written, so do not guess
   await form(page).getByLabel("Trains from Putra Heights turn back at").selectOption("Subang Jaya");
   await yes.click();
   await expect(page.locator("header")).toContainText("Lembah Subang to Subang Jaya is cut");
   expect(page.url()).toContain("#pick/KJ25-KJ28");
 });
 
-test("没有公告的人可以试示例，写明不是官方公告", async ({ page }) => {
+test("people without a notice can try an example, marked as not official", async ({ page }) => {
   await fakeAi(page, { status: "info", status_quote: null, from_gombak: null, from_gombak_quote: null, from_putra: null, from_putra_quote: null, bus: null, bus_quote: null, unsure: null });
   await open(page, "pick");
   await page.getByRole("button", { name: "Try an example" }).click();
@@ -93,7 +94,7 @@ test("没有公告的人可以试示例，写明不是官方公告", async ({ pa
   await expect(page.getByRole("button", { name: "Let AI fill the form" })).toBeEnabled();
 });
 
-test("公告说只是慢，就没有断口可以点", async ({ page }) => {
+test("if the notice only says trains are slow, there is no break to cut", async ({ page }) => {
   await fakeAi(page, {
     status: "slow", status_quote: "manual", from_gombak: null, from_gombak_quote: null, from_putra: null, from_putra_quote: null, bus: null, bus_quote: null, unsure: null,
   });
@@ -104,7 +105,7 @@ test("公告说只是慢，就没有断口可以点", async ({ page }) => {
   await expect(form(page).getByRole("button", { name: "Confirm and cut" })).toBeDisabled();
 });
 
-test("AI 还没回答时可以改成自己填，晚到的答案不会盖掉", async ({ page }) => {
+test("you can switch to filling it in by hand while the AI is thinking, and its late answer changes nothing", async ({ page }) => {
   await fakeAi(page, {});
   let release = () => {};
   const waiting = new Promise<void>((done) => (release = done));
@@ -114,7 +115,7 @@ test("AI 还没回答时可以改成自己填，晚到的答案不会盖掉", as
   });
   await open(page, "pick/KJ14-KJ15");
   await panel(page).getByRole("button", { name: "Fill in from one sentence" }).click();
-  await panel(page).getByLabel("What did the controller say?").fill("只剩 5 辆");
+  await panel(page).getByLabel("What did the controller say?").fill("Tinggal 5 bas");
   await panel(page).getByRole("button", { name: "Let AI fill the form" }).click();
   await expect(panel(page).getByText("In a hurry? Fill it in yourself")).toBeVisible();
   await panel(page).getByRole("button", { name: "Fill it in myself" }).click();

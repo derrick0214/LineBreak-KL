@@ -7,9 +7,9 @@ interface Props {
   net: Network;
   routes: ReadonlyMap<string, Route>;
   warnings: ReadonlyMap<string, string[]>;
-  /** 地图上指着的，或已经点断的 */
+  /** Pointed at on the map, or already cut */
   track: string | null;
-  /** track 已经点断了，警告在面板最上面，这里不用重复 */
+  /** track is already cut and its warnings are at the top of the panel, so do not repeat them here */
   done: boolean;
   onPreview: (track: string | null) => void;
   onCut: (track: string) => void;
@@ -18,7 +18,7 @@ interface Props {
 export const segmentName = (net: Network, track: string): string =>
   net.tracks.get(track)!.map((p) => nameOf(net, net.gateOf(p))).join(" to ");
 
-/** 不用地图也选得到：先选线，再选哪一段 */
+/** Works without the map: choose a line, then a segment */
 export function SegmentPicker({ net, routes, warnings, track, done, onPreview, onCut }: Props) {
   const lineOf = (key: string) => net.stations.get(net.tracks.get(key)![0])!.line;
   const byLine = useMemo(() => {
@@ -27,7 +27,7 @@ export function SegmentPicker({ net, routes, warnings, track, done, onPreview, o
     return out;
   }, [net, routes]);
   const [chosen, setChosen] = useState(track);
-  // 地图上指到别段时，选单跟着换
+  // Follows when another segment is pointed at on the map
   const [seen, setSeen] = useState(track);
   if (track !== seen) {
     setSeen(track);

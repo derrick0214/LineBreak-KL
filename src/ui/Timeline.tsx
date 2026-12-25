@@ -5,7 +5,7 @@ import type { Player } from "./usePlayer";
 interface Props {
   player: Player;
   chapters: readonly Chapter[];
-  /** 现在第几章 */
+  /** Which chapter is playing */
   index: number;
 }
 

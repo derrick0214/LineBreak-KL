@@ -1,18 +1,18 @@
 /**
- * 派车方案（F3、F4、F5、F12）：接驳列车先载，剩下的给巴士，每 10 分钟滚动一次。
+ * The dispatch plan (F3, F4, F5, F12): shuttle trains load first, buses take the rest, rolled forward every 10 minutes.
  *
- * 全部是模拟。算法跟 reference/plan.py 一样，两个开关开着和关掉都一样。
- * 假设值都由外面传进来，这里不藏预设值。
+ * All of it is simulated. Same method as reference/plan.py, with both switches on or off.
+ * Every assumption is passed in. No hidden defaults here.
  */
 import { type Assign, assignBuses, stillWaiting } from "./dispatch";
 import { type Closure, type Leg, type Network, boardings } from "./network";
 
-/** Masjid Jamek。离它越来越近 = 往市中心 */
+/** Masjid Jamek. Getting closer to it = heading downtown */
 const CITY_HUB = "KJ13";
 
 export interface BusBatch {
   count: number;
-  /** 断线开始后几分钟才到 */
+  /** Minutes after the disruption starts */
   arrivesAt: number;
 }
 
@@ -25,48 +25,48 @@ export interface ShuttleTrain {
 export interface PlanInput {
   legs: readonly Leg[];
   closed: Closure;
-  /** 从午夜算起几分钟 */
+  /** Minutes from midnight */
   startMin: number;
   durationMin: number;
   buses: readonly BusBatch[];
   train: ShuttleTrain | null;
-  /** 每小时占全天的比例，24 个数，加起来约 1 */
+  /** Each hour's share of the day: 24 numbers adding up to about 1 */
   hourShare: readonly number[];
   busSeats: number;
   busCycleMin: number;
-  /** 往市中心的人占几成，0 至 1 */
+  /** Share of people heading downtown, 0 to 1 */
   cityShare: number;
   stepMin: number;
   minBusPerStation: number;
   /**
-   * 派车时，已经在等的人算不算进去。画面一律用 true。
-   * false 是旧算法，会让巴士闲着、人还在等，只留给测试对照。
+   * Whether people already waiting count when dispatching. The page always uses true.
+   * false is an old method that leaves buses idle while people wait. Kept only so tests can compare.
    */
   countWaiting: boolean;
   /**
-   * 列车载完新到的人还有空位，载不载已经在等的人。画面一律用 true。
-   * false 是旧算法，会让列车空着开走、人还在等，只留给测试对照。
+   * Whether a shuttle train with room left also takes people already waiting. The page always uses true.
+   * false is an old method that sends trains off with empty seats while people wait. Kept only so tests can compare.
    */
   trainTakesWaiting: boolean;
-  /** 换一种派法来比较；不填就是我们的方法 */
+  /** Another way to dispatch, for comparison. Ours if left out */
   assign?: Assign;
 }
 
 export interface PlanStep {
-  /** 断线开始后几分钟 */
+  /** Minutes after the start of the disruption */
   at: number;
-  /** 每小时要接驳几人，还没扣掉列车 */
+  /** People per hour who need a shuttle, before taking off the trains */
   demand: Map<string, number>;
-  /** 列车载走之后，每小时还剩几人要靠巴士 */
+  /** People per hour left for the buses after the trains */
   need: Map<string, number>;
-  /** 这一步里，列车用空位载走几个已经在等的人（不是每小时） */
+  /** People already waiting that the trains take with their spare room in this step (not per hour) */
   caughtUp: Map<string, number>;
   buses: Map<string, number>;
-  /** 这一步结束时还有几人在等 */
+  /** People still waiting at the end of this step */
   backlog: Map<string, number>;
 }
 
-/** 最少 = 来回都载满；最多 = 只有一边载满 */
+/** min = full both ways, max = full one way only */
 export interface Range {
   min: number;
   max: number;
@@ -74,7 +74,7 @@ export interface Range {
 
 export interface Plan {
   steps: PlanStep[];
-  /** 整段时间要靠巴士的总人数 */
+  /** Everyone who needs a bus over the whole time */
   needTotal: number;
   backlogAtEnd: number;
   busesNeeded: Range;
@@ -91,7 +91,7 @@ export function makePlan(net: Network, input: PlanInput): Plan {
   const perStep = stepMin / 60;
 
   const assign = input.assign ?? ((need, buses, capacity) => assignBuses(need, buses, capacity, input.minBusPerStation));
-  /** 每条需求还有几人在等。要知道去哪里，才知道能不能搭列车。 */
+  /** People still waiting, per demand. The destination matters, because it decides whether the train is any use to them. */
   let waiting = legs.map(() => 0);
   let atGate = perGate([], gates);
 
@@ -109,10 +109,10 @@ export function makePlan(net: Network, input: PlanInput): Plan {
     waiting = waiting.map((n, i) => n - caught[i]!);
     const left = perGate(legs.map((l, i) => ({ ...l, count: waiting[i]! })), gates);
     const here = input.buses.reduce((n, b) => n + (b.arrivesAt <= at ? b.count : 0), 0);
-    // 在等的人要在这一步内载走，所以换算成每小时
+    // People waiting should be gone within this step, so turn them into a rate per hour
     const want = input.countWaiting ? new Map(gates.map((g) => [g, need.get(g)! + left.get(g)! / perStep])) : need;
     const buses = assign(want, here, perBus);
-    // 巴士不挑人：同一个站的人，按比例上车
+    // Buses do not choose: people at a station board in proportion
     const stay = new Map(
       gates.map((g) => {
         const here = need.get(g)! * perStep + left.get(g)!;
@@ -146,25 +146,25 @@ export function makePlan(net: Network, input: PlanInput): Plan {
 
 function check(i: PlanInput): void {
   const positive = { durationMin: i.durationMin, busSeats: i.busSeats, busCycleMin: i.busCycleMin, stepMin: i.stepMin };
-  for (const [k, v] of Object.entries(positive)) if (!(v > 0 && v < Infinity)) throw new Error(`${k} 要大过 0`);
-  if (!(i.startMin >= 0 && i.startMin < Infinity)) throw new Error("startMin 不能是负数");
-  if (!(i.cityShare >= 0 && i.cityShare <= 1)) throw new Error("cityShare 要在 0 到 1 之间");
-  if (i.hourShare.length !== 24) throw new Error("hourShare 要有 24 个小时");
+  for (const [k, v] of Object.entries(positive)) if (!(v > 0 && v < Infinity)) throw new Error(`${k} must be above 0`);
+  if (!(i.startMin >= 0 && i.startMin < Infinity)) throw new Error("startMin cannot be negative");
+  if (!(i.cityShare >= 0 && i.cityShare <= 1)) throw new Error("cityShare must be between 0 and 1");
+  if (i.hourShare.length !== 24) throw new Error("hourShare must have 24 hours");
   for (const b of i.buses) {
-    if (!Number.isInteger(b.count) || b.count < 0) throw new Error(`巴士数量不对：${b.count}`);
-    if (Number.isNaN(b.arrivesAt)) throw new Error("不知道巴士几时到，要先问清楚");
+    if (!Number.isInteger(b.count) || b.count < 0) throw new Error(`Bad number of buses: ${b.count}`);
+    if (Number.isNaN(b.arrivesAt)) throw new Error("No arrival time for these buses. Ask first");
   }
-  if (i.train && !(i.train.everyMin > 0 && i.train.capacity >= 0)) throw new Error("接驳列车的班次或载客量不对");
+  if (i.train && !(i.train.everyMin > 0 && i.train.capacity >= 0)) throw new Error("Bad shuttle train interval or capacity");
 }
 
-/** 哪些需求是往市中心的 */
+/** Which demands head downtown */
 function cityBound(net: Network, legs: readonly Leg[]): boolean[] {
   const { minutes } = net.tree(CITY_HUB);
   const far = (gate: string) => Math.min(...net.platformsAt(gate).map((p) => minutes.get(p) ?? Infinity));
   return legs.map((l) => far(l.to) < far(l.from));
 }
 
-/** 某一小时的需求。先按方向分，再按每条需求的大小分。 */
+/** Demand in a given hour. Split by direction first, then by the size of each demand. */
 function hourlyLegs(legs: readonly Leg[], towardCity: readonly boolean[], share: number, cityShare: number): Leg[] {
   let city = 0;
   let away = 0;
@@ -176,7 +176,7 @@ function hourlyLegs(legs: readonly Leg[], towardCity: readonly boolean[], share:
   });
 }
 
-/** 扣掉接驳列车载走的人。上车站和下车站都有列车停才算。每个方向的运力看最挤的一段。 */
+/** Takes off the people carried by shuttle trains. Both stations must be served. Capacity each way is set by the most crowded track. */
 function afterTrain(legs: readonly Leg[], towardCity: readonly boolean[], route: Route, train: ShuttleTrain): Leg[] {
   const stops = new Set(train.gates);
   const perHour = (train.capacity * 60) / train.everyMin;
@@ -194,8 +194,8 @@ function afterTrain(legs: readonly Leg[], towardCity: readonly boolean[], route:
 }
 
 /**
- * 列车载完新到的人，剩下的空位载多少在等的人（每条需求几人）。
- * 每一段都不能超载，在等的人按比例上车。all、rest 是每小时的新需求和列车载不走的。
+ * After the new arrivals, how many waiting people fit into the trains' spare room (per demand).
+ * No track may be overloaded, and waiting people board in proportion. all and rest are the new demand per hour and what the trains could not take.
  */
 function spareSeats(
   legs: readonly Leg[],
@@ -225,7 +225,7 @@ function spareSeats(
   return out;
 }
 
-/** 断口路段里，从一个闸口到另一个闸口，依次经过哪些闸口 */
+/** Inside the break, the gates passed on the way from one gate to another */
 type Route = (from: string, to: string) => readonly string[];
 
 function shuttleRoutes(net: Network, closed: Closure): Route {
@@ -261,10 +261,10 @@ function walk(next: ReadonlyMap<string, ReadonlySet<string>>, from: string, to: 
       queue.push([...path, g]);
     }
   }
-  throw new Error(`${from} 至 ${to} 不在断口路段里`);
+  throw new Error(`${from} to ${to} is not inside the break`);
 }
 
-/** 每一段、每个方向，有多少人 */
+/** People on each track in each direction */
 function loads(legs: readonly Leg[], route: Route): Map<string, number> {
   const load = new Map<string, number>();
   for (const l of legs) {
@@ -277,7 +277,7 @@ function loads(legs: readonly Leg[], route: Route): Map<string, number> {
   return load;
 }
 
-/** 最挤的一段、一个方向，有多少人 */
+/** People on the most crowded track in one direction */
 const peakLoad = (legs: readonly Leg[], route: Route): number => Math.max(0, ...loads(legs, route).values());
 
 function perGate(legs: readonly Leg[], gates: readonly string[]): Map<string, number> {

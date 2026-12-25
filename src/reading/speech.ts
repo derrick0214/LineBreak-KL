@@ -1,10 +1,10 @@
 /**
- * 调度员的话：AI 或人填成一张表，人确认后才变成面板的数字。
- * null = 没说，也就是不知道。不知道不能当成 0。
+ * What the controller says: the AI or a person turns it into a form, and only after someone confirms does it change the panel.
+ * null = not said, so unknown. Unknown is never treated as 0.
  */
 import type { Settings } from "../story/incident";
 
-/** AI 交回来的。quote 是原话里的字，给人核对。 */
+/** What the AI returns. quote is the controller's own words, for checking. */
 export interface SpeechReading {
   now: number | null;
   now_quote: string | null;
@@ -13,11 +13,11 @@ export interface SpeechReading {
   duration_quote: string | null;
   round_trip_min: number | null;
   round_trip_quote: string | null;
-  /** 拿不准的地方 */
+  /** Anything it was not sure about */
   unsure: string | null;
 }
 
-/** 画面上的表格。空字串 = 不知道。 */
+/** The form on screen. An empty string = unknown. */
 export interface SpeechDraft {
   now: string;
   arriving: { buses: string; inMin: string }[];
@@ -39,12 +39,12 @@ export const draftOf = (r: SpeechReading): SpeechDraft => ({
 const LIMITS = { buses: [0, 200], inMin: [0, 600], duration: [10, 600] } as const;
 
 export interface Checked {
-  /** 可以直接用的面板数字；有错就是 null */
+  /** Numbers ready for the panel, or null if there are errors */
   settings: Settings | null;
   errors: string[];
 }
 
-/** 确认时检查一次。没填的沿用面板现在的数字。 */
+/** Checks once on confirming. Blanks keep the panel's current numbers. */
 export function applySpeech(draft: SpeechDraft, current: Settings, cycleLimit: readonly [number, number]): Checked {
   const errors: string[] = [];
   const read = (value: string, name: string, [min, max]: readonly [number, number]): number | null => {
@@ -80,5 +80,5 @@ export function applySpeech(draft: SpeechDraft, current: Settings, cycleLimit: r
 
 const plain = (s: string): string => s.replace(/\s+/g, " ").trim().toLowerCase();
 
-/** AI 引的原话是不是真的出现过。没出现就要提醒人。 */
+/** Whether the words the AI quoted were really said. If not, warn the person. */
 export const reallySaid = (original: string, quote: string): boolean => quote.trim() !== "" && plain(original).includes(plain(quote));

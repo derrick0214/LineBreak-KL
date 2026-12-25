@@ -4,12 +4,12 @@ import { expect, type Page, test } from "@playwright/test";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 
-/** 从头走一遍，确认每一段的字，也没有坏掉 */
+/** Walk through once from the start, check the words of every part, and that nothing breaks */
 async function walk(page: Page) {
   const crashes: string[] = [];
   page.on("pageerror", (e) => crashes.push(e.message));
   await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible(); // 等讲的人按才开始
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible(); // Waits for the speaker to press play
   const steps = [
     ["17", "26 November: the track loses power", "No through trains"],
     ["39.9", "9:00, whole trains emptied", "36%"],
@@ -24,17 +24,17 @@ async function walk(page: Page) {
     await expect(heading(page)).toHaveText(title);
     await expect(page.locator(".story")).toContainText(body);
   }
-  await expect(page.locator(".fine")).not.toContainText("Simulation"); // 最后一页是真实资料
+  await expect(page.locator(".fine")).not.toContainText("Simulation"); // The last page is real data
   expect(crashes).toEqual([]);
 }
 
-test("90 秒故事，断网也能讲", async ({ page }) => {
+test("the 90-second story works offline", async ({ page }) => {
   await page.route((url) => url.hostname !== "localhost", (r) => r.abort());
   await page.goto("/#talk");
   await walk(page);
 });
 
-test("空白键开始和暂停，左右键跳一段，Esc 离开", async ({ page }) => {
+test("space plays and pauses, arrow keys jump a chapter, Esc leaves", async ({ page }) => {
   await page.goto("/#talk");
   await expect(page.locator(".talk[data-ready]")).toBeAttached({ timeout: 20_000 });
   await page.keyboard.press("ArrowRight");
@@ -51,7 +51,7 @@ test("空白键开始和暂停，左右键跳一段，Esc 离开", async ({ page
   expect(page.url()).toContain("#pick");
 });
 
-test("按按钮进来就自己开始播；离开后直接看到 KL，不再从半岛飞一次", async ({ page }) => {
+test("opened with the button it starts by itself, and leaving goes straight to KL without another flight", async ({ page }) => {
   await page.goto("/#pick");
   await expect(page.locator("[data-arrived]")).toBeAttached({ timeout: 20_000 });
   await page.getByRole("button", { name: "90-second story" }).click();
@@ -59,7 +59,7 @@ test("按按钮进来就自己开始播；离开后直接看到 KL，不再从�
   await expect.poll(async () => Number(await page.getByRole("slider", { name: "Timeline" }).inputValue())).toBeGreaterThan(0.5);
   await page.keyboard.press("Space");
   await expect(page.getByRole("button", { name: "Play" })).toBeVisible();
-  // 1280 宽时每一段的名字都写得完整
+  // At 1280 wide every chapter name is written in full
   await page.setViewportSize({ width: 1280, height: 720 });
   expect(await page.locator(".chapters button").evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent))).toEqual([]);
   await page.getByRole("button", { name: "Exit" }).click();
@@ -68,15 +68,15 @@ test("按按钮进来就自己开始播；离开后直接看到 KL，不再从�
 });
 
 const file = "offline/LineBreak-KL.html";
-test("离线文件双击就能开，完全不用网络", async ({ browser }) => {
-  test.skip(!existsSync(file), "还没做离线版：npm run offline");
+test("the offline file opens with a double click and never uses the network", async ({ browser }) => {
+  test.skip(!existsSync(file), "No offline version yet: npm run offline");
   const context = await browser.newContext({ offline: true });
   const page = await context.newPage();
   const asked: string[] = [];
   page.on("request", (r) => /^https?:/.test(r.url()) && asked.push(r.url()));
   await page.goto(`${pathToFileURL(file).href}#talk`);
   await walk(page);
-  await expect.poll(() => page.locator(".map").getAttribute("data-settled")).toBe("true"); // 街道也画好了
+  await expect.poll(() => page.locator(".map").getAttribute("data-settled")).toBe("true"); // The streets are drawn too
   expect(asked).toEqual([]);
   await context.close();
 });

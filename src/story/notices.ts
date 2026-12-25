@@ -1,14 +1,14 @@
 /**
- * 公告：几时说了什么，照原样排出来。
- * 两份官方说法对不上时，两份都留着，直到官方宣布恢复。这里不选哪一份是真的。
+ * Notices: who said what and when, listed as they came.
+ * If two official statements disagree, keep both until service is officially restored. We do not choose which is true.
  */
 import type { Network } from "../engine/network";
 import type { IncidentNotice } from "../engine/scenarios";
 
 export interface Notice extends IncidentNotice {
-  /** 从午夜算起几分钟 */
+  /** Minutes from midnight */
   minute: number;
-  /** 公告里提到的路段：同一条线上最远的两个站。没提到就是 null。 */
+  /** The section a notice mentions: the two stations furthest apart on one line. null if none. */
   section: readonly [string, string] | null;
 }
 
@@ -16,21 +16,21 @@ export type Mode = "none" | "slow" | "split" | "conflict" | "restored";
 
 export interface Status {
   mode: Mode;
-  /** 到这一刻为止的公告，旧的在前 */
+  /** Notices up to this moment, oldest first */
   shown: Notice[];
-  /** 人工驾驶、列车慢的路段 */
+  /** The section where trains are driven manually and slowly */
   slow: Notice["section"];
-  /** 列车在两端折返的路段 */
+  /** The section with trains turning back at both ends */
   split: Notice["section"];
-  /** 状态从第几分钟开始 */
+  /** The minute this state began */
   since: number;
-  /** 互相矛盾的两份：说已恢复的、说还在折返的 */
+  /** The two that disagree: one says restored, one says trains still turn back */
   claims: readonly [Notice, Notice] | null;
 }
 
 export const minuteOf = (time: string): number => {
   const [h, m] = time.split(":").map(Number);
-  if (!Number.isInteger(h) || !Number.isInteger(m)) throw new Error(`时间格式不对：${time}`);
+  if (!Number.isInteger(h) || !Number.isInteger(m)) throw new Error(`Bad time format: ${time}`);
   return h! * 60 + m!;
 };
 
@@ -63,7 +63,7 @@ export function statusAt(notices: readonly Notice[], minute: number): Status {
     if (n.state === "conflict" && lastSplit) {
       Object.assign(s, { mode: "conflict", slow: n.section, claims: [n, lastSplit], since: n.minute });
     } else if (s.claims) {
-      // 矛盾还没解开：新的折返公告只是另一边的说法更新了
+      // Still not settled: a new turn-back notice only updates one side of the story
       if (lastSplit) s.claims = [s.claims[0], lastSplit];
     } else if (n.state === "split") {
       if (s.mode !== "split") s.since = n.minute;

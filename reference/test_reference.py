@@ -25,7 +25,7 @@ def test_every_station_reachable(net):
 
 
 def test_dead_end_has_no_reroute(net, typical):
-    # Gombak 只有一条路出去
+    # There is only one way out of Gombak
     kind, legs = split(net, typical, net.closed([("KJ01", "KJ02")]))
     assert total(kind, typical, "reroute") == 0
     assert set(legs) == {("KJ01", "KJ02"), ("KJ02", "KJ01")}
@@ -37,7 +37,7 @@ def test_city_centre_can_use_mrt(net, typical):
 
 
 def test_nov26_some_go_via_putra_heights(net, typical):
-    # 当天官方也建议在 Putra Heights 转线
+    # The official advice that day was also to switch at Putra Heights
     kind, _ = split(net, typical, net.closed(SCENARIOS["A"][1]))
     assert kind["KJ36", "SP24"] == "ok"
     assert any(c == "reroute" and (o.startswith("SP") or d.startswith("SP")) for (o, d), c in kind.items())
@@ -71,7 +71,7 @@ def test_train_riders_board_at_turnback(net):
 
 
 def test_late_buses_do_not_count_early():
-    # 每 10 分钟来 100 人；3 辆巴士第 20 分钟才到
+    # 100 people every 10 minutes. 3 buses arrive only at minute 20
     assert roll([100, 100, 100], [0, 0, 60]) == [100, 200, 240]
     assert roll([10, 0], [50, 50]) == [0, 0]
 
@@ -87,7 +87,7 @@ def test_expected_file_matches(net):
 
 
 def test_real_gates_agree_with_the_split():
-    # 没受影响的行程几乎不变；受影响的明显下跌
+    # Unaffected trips barely change. Affected ones drop clearly
     gold = json.load(open("expected.json", encoding="utf-8"))
     for k, g in gold.items():
         c = g["actual_change_percent"]
@@ -126,7 +126,7 @@ def test_backlog_plan_matches_expected_file(result_backlog):
 
 
 def test_no_bus_idles_while_people_wait(net, monkeypatch):
-    # 每一步：只要有巴士没派出去，那一步结束时就不能还有人在等
+    # In every step: if a bus was not sent out, nobody may still be waiting at the end of it
     steps = []
     split_ours = D.split_ours
 
@@ -191,7 +191,7 @@ def test_train_never_leaves_more_waiting(result_backlog, result_train):
 
 
 def test_no_empty_seats_while_people_wait_for_the_train(monkeypatch):
-    # 每一步、每个方向：想搭列车的人还有剩，就一定有一段是满的；而且没有一段超载
+    # In every step and direction: if people who want the train are left over, some track must be full, and no track may be overloaded
     seen = []
     spare_seats = P.spare_seats
 
@@ -208,11 +208,11 @@ def test_no_empty_seats_while_people_wait_for_the_train(monkeypatch):
 
     monkeypatch.setattr(P, "spare_seats", record)
     P.run(count_waiting=True, train_waiting=True)
-    assert max(seen) > 10  # 真的有载到在等的人
+    assert max(seen) > 10  # People already waiting were really carried
 
 
 def test_may12_by_hand(net):
-    # 5 月 12 日只有一段，两个方向各一站，可以用手算：每 10 分钟列车每个方向载 472 x 10 / 6 人
+    # 12 May has only one segment with one station each way, so it can be done by hand: in 10 minutes trains carry 472 x 10 / 6 people each way
     od = [(r["from"], r["to"], float(r["normal"])) for r in rows("od_incident_C.csv")]
     c = net.closed(SCENARIOS["C"][1])
     _, legs = split(net, od, c)

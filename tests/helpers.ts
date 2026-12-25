@@ -15,7 +15,7 @@ export const KINDS: Kind[] = ["ok", "reroute", "bridge"];
 
 export function incident(id: IncidentId) {
   const found = base.incidents.find((i) => i.id === id);
-  if (!found) throw new Error(`找不到断线 ${id}`);
+  if (!found) throw new Error(`Disruption not found: ${id}`);
   return found;
 }
 

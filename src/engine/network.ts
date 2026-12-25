@@ -1,8 +1,8 @@
 /**
- * 全路网计算（F6）：断轨后，谁没影响、谁能转线、谁需要接驳。
+ * Whole-network calculation (F6): after a cut, who is unaffected, who can switch lines, and who needs a shuttle.
  *
- * 纯函数，不碰画面和网络。算法跟 reference/network.py 一样。
- * 月台（platform）和闸口（gate）不同：Ampang 和 Sri Petaling 共用 AG01 至 AG11 的闸口。
+ * Pure functions, no drawing and no network. Same method as reference/network.py.
+ * A platform is not a gate: Ampang and Sri Petaling share the gates AG01 to AG11.
  */
 
 export interface Station {
@@ -20,7 +20,7 @@ export interface Track {
   minutes: number;
 }
 
-/** 平常一天，从一个闸口到另一个闸口的人数 */
+/** People going from one gate to another on an ordinary day */
 export interface Trip {
   from: string;
   to: string;
@@ -30,7 +30,7 @@ export interface Trip {
 export type Pair = readonly [string, string];
 export type Kind = "ok" | "reroute" | "bridge";
 
-/** 需要接驳的人：在哪里上车、在哪里下车、全天几人 */
+/** People who need a shuttle: where they board, where they get off, how many in a day */
 export interface Leg {
   from: string;
   to: string;
@@ -38,13 +38,13 @@ export interface Leg {
 }
 
 export interface Split {
-  /** 跟输入的 trips 一一对应 */
+  /** Lines up one to one with the trips passed in */
   kinds: Kind[];
   legs: Leg[];
   totals: Record<Kind, number>;
 }
 
-/** 断掉的轨道，用 trackKey 当 key */
+/** The tracks that are cut, keyed by trackKey */
 export type Closure = ReadonlySet<string>;
 
 export interface Tree {
@@ -55,7 +55,7 @@ export interface Tree {
 interface Link {
   to: string;
   minutes: number;
-  /** 列车轨道的 key；走路转线是 null，永远不会断 */
+  /** Key of a rail track. Walking transfers are null and are never cut */
   track: string | null;
 }
 
@@ -65,18 +65,18 @@ export const trackKey = (a: string, b: string): string => (a < b ? `${a}|${b}` :
 
 export class Network {
   readonly stations = new Map<string, Station>();
-  /** 闸口 -> 月台，已排序 */
+  /** Gate -> platforms, sorted */
   readonly platforms = new Map<string, string[]>();
   readonly tracks = new Map<string, Pair>();
-  /** 每段轨道的车程，几分钟 */
+  /** Travel time on each track, in minutes */
   readonly trackMinutes = new Map<string, number>();
   private readonly links = new Map<string, Link[]>();
-  /** 没断线时的路径不会变，所以只算一次 */
+  /** Paths without a cut never change, so work them out once */
   private readonly normalTrees = new Map<string, Tree>();
 
   constructor(stations: readonly Station[], tracks: readonly Track[], transfers: readonly Track[]) {
     for (const s of stations) {
-      if (this.stations.has(s.id)) throw new Error(`车站重复：${s.id}`);
+      if (this.stations.has(s.id)) throw new Error(`Duplicate station: ${s.id}`);
       this.stations.set(s.id, s);
       this.links.set(s.id, []);
       const same = this.platforms.get(s.gate);
@@ -96,29 +96,29 @@ export class Network {
   private connect({ from, to, minutes }: Track, track: string | null): void {
     const a = this.links.get(from);
     const b = this.links.get(to);
-    if (!a || !b) throw new Error(`找不到车站：${a ? to : from}`);
-    if (!(minutes >= 0)) throw new Error(`${from} 至 ${to} 的时间不对：${minutes}`);
+    if (!a || !b) throw new Error(`Station not found: ${a ? to : from}`);
+    if (!(minutes >= 0)) throw new Error(`Bad travel time from ${from} to ${to}: ${minutes}`);
     a.push({ to, minutes, track });
     b.push({ to: from, minutes, track });
   }
 
   gateOf(platform: string): string {
     const s = this.stations.get(platform);
-    if (!s) throw new Error(`找不到月台：${platform}`);
+    if (!s) throw new Error(`Platform not found: ${platform}`);
     return s.gate;
   }
 
   platformsAt(gate: string): readonly string[] {
     const p = this.platforms.get(gate);
-    if (!p) throw new Error(`找不到闸口：${gate}`);
+    if (!p) throw new Error(`Gate not found: ${gate}`);
     return p;
   }
 
-  /** 两条线共用的轨道会一起断 */
+  /** Tracks shared by two lines are cut together */
   close(pairs: readonly Pair[]): Closure {
     const gates = new Set<string>();
     for (const [a, b] of pairs) {
-      if (!this.tracks.has(trackKey(a, b))) throw new Error(`${a} 和 ${b} 之间没有轨道`);
+      if (!this.tracks.has(trackKey(a, b))) throw new Error(`No track between ${a} and ${b}`);
       gates.add(trackKey(this.gateOf(a), this.gateOf(b)));
     }
     const out = new Set<string>();
@@ -128,7 +128,7 @@ export class Network {
     return out;
   }
 
-  /** 从一个闸口出发，到每个月台的最短时间 */
+  /** Shortest time from one gate to every platform */
   tree(gate: string, closed: Closure = NO_CLOSURE): Tree {
     if (closed.size > 0) return this.search(gate, closed);
     let t = this.normalTrees.get(gate);
@@ -163,7 +163,7 @@ export class Network {
     return { minutes, previous };
   }
 
-  /** 到某个闸口的时间和经过的月台。去不到就是 Infinity 和空路径。 */
+  /** Time to a gate and the platforms passed. Infinity and an empty path if it cannot be reached. */
   path(tree: Tree, gate: string): { minutes: number; platforms: string[] } {
     let end: string | undefined;
     let best = Infinity;
@@ -181,13 +181,13 @@ export class Network {
 }
 
 /**
- * 把行程分成三类。
+ * Sorts trips into three kinds.
  *
- * 需要接驳的人，算在原本路径上断口前的最后一站，不是算在进站的地方。
- * limit：多花不超过几分钟，算可以转线。
+ * People who need a shuttle are counted at the last station before the break on their usual path, not where they entered.
+ * limit: up to this many extra minutes counts as being able to switch lines.
  */
 export function splitTrips(net: Network, trips: readonly Trip[], closed: Closure, limit: number): Split {
-  if (!(limit >= 0)) throw new Error(`转线上限不能是 ${limit}`);
+  if (!(limit >= 0)) throw new Error(`The limit for switching lines cannot be ${limit}`);
   const kinds: Kind[] = [];
   const totals: Record<Kind, number> = { ok: 0, reroute: 0, bridge: 0 };
   const legs = new Map<string, Leg>();
@@ -226,7 +226,7 @@ export function splitTrips(net: Network, trips: readonly Trip[], closed: Closure
   return { kinds, legs: [...legs.values()], totals };
 }
 
-/** 每个站有多少人等着上接驳车 */
+/** How many people wait for a shuttle at each station */
 export function boardings(legs: readonly Leg[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const l of legs) out.set(l.from, (out.get(l.from) ?? 0) + l.count);
@@ -235,7 +235,7 @@ export function boardings(legs: readonly Leg[]): Map<string, number> {
 
 type Item = readonly [minutes: number, platform: string];
 
-/** 时间一样时按月台编号排，确保每次结果一样 */
+/** Break ties by platform id, so the result is always the same */
 const before = (a: Item, b: Item): boolean => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
 
 class Heap {

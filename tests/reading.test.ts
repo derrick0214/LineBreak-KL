@@ -19,47 +19,47 @@ const current = { ...day.defaults, buses: [{ count: 6, arrivesAt: 0 }, { count: 
 const apply = (d: Partial<typeof EMPTY_SPEECH>) => applySpeech({ ...EMPTY_SPEECH, ...d }, current, day.limits.busCycleMin);
 
 const reading: SpeechReading = {
-  now: 9, now_quote: "只剩 12 辆", arriving: [{ buses: 3, in_min: 20, quote: "3 辆 20 分钟后才到" }],
+  now: 9, now_quote: "Tinggal 12 bas", arriving: [{ buses: 3, in_min: 20, quote: "3 bas sampai dalam 20 minit" }],
   duration_min: null, duration_quote: null, round_trip_min: null, round_trip_quote: null, unsure: null,
 };
 
-describe("调度员的话", () => {
-  it("确认后才变成面板的数字", () => {
+describe("what the controller says", () => {
+  it("changes the panel only after it is confirmed", () => {
     const { settings } = applySpeech(draftOf(reading), current, day.limits.busCycleMin);
     expect(settings).toEqual({ ...current, buses: [{ count: 9, arrivesAt: 0 }, { count: 3, arrivesAt: 20 }] });
   });
 
-  it("没说的沿用现在的数字，不当成 0", () => {
+  it("anything not said keeps its current number and is not treated as 0", () => {
     expect(apply({}).settings).toEqual(current);
     expect(apply({ duration: "90" }).settings).toEqual({ ...current, durationMin: 90 });
-    expect(apply({ now: "0" }).settings!.buses[0]).toEqual({ count: 0, arrivesAt: 0 }); // 真的说没有车
+    expect(apply({ now: "0" }).settings!.buses[0]).toEqual({ count: 0, arrivesAt: 0 }); // really said there are no buses
   });
 
-  it("晚到的不知道几辆或几时到，就不给确认", () => {
+  it("a later batch without a number or an arrival time cannot be confirmed", () => {
     expect(apply({ arriving: [{ buses: "3", inMin: "" }] })).toMatchObject({ settings: null });
     expect(apply({ arriving: [{ buses: "", inMin: "20" }] }).errors.join()).toContain("how many buses? Ask");
   });
 
-  it("乱填的数字会挡下来", () => {
-    for (const bad of ["-1", "3.5", "很多", "9999"]) expect(apply({ now: bad }).settings).toBeNull();
+  it("nonsense numbers are stopped", () => {
+    for (const bad of ["-1", "3.5", "many", "9999"]) expect(apply({ now: bad }).settings).toBeNull();
     expect(apply({ roundTrip: "5" }).errors.join()).toContain("20 to 120");
   });
 
-  it("AI 引的原话要真的出现过", () => {
-    expect(reallySaid("现在  只剩 12 辆", "只剩 12 辆")).toBe(true);
+  it("the words the AI quotes must really have been said", () => {
+    expect(reallySaid("Sekarang  tinggal 12 bas", "Tinggal 12 bas")).toBe(true);
     expect(reallySaid("We got 15 Buses", "we got 15 buses")).toBe(true);
-    expect(reallySaid("现在只剩 12 辆", "还有 15 辆")).toBe(false);
-    expect(reallySaid("现在只剩 12 辆", " ")).toBe(false);
+    expect(reallySaid("Sekarang tinggal 12 bas", "Ada 15 bas lagi")).toBe(false);
+    expect(reallySaid("Sekarang tinggal 12 bas", " ")).toBe(false);
   });
 });
 
-describe("公告", () => {
-  it("站名对得上 stations.csv 的月台", () => {
+describe("notices", () => {
+  it("station names match platforms in stations.csv", () => {
     expect(KJ_STATIONS).toHaveLength(37);
     for (const name of KJ_STATIONS) expect(base.net.stations.get(platformOf(name))!.name.toLowerCase()).toContain(name.toLowerCase());
   });
 
-  it("两端折返站都知道，方向也对，才点得断", () => {
+  it("a cut needs both turn-back stations, in the right order", () => {
     const d = (x: Partial<NoticeDraft>) => sectionOfNotice({ status: "split", fromGombak: "Lembah Subang", fromPutra: "Subang Jaya", ...x });
     expect(d({})).toEqual({ section: ["KJ25", "KJ28"], problem: null });
     expect(d({ fromPutra: "" }).section).toBeNull();
@@ -68,40 +68,40 @@ describe("公告", () => {
   });
 });
 
-describe("考试", () => {
+describe("exam", () => {
   const want: SpeechAnswer = { now: 5, arriving: [{ buses: 2, in_min: 10 }, { buses: 4, in_min: 30 }], duration_min: null, round_trip_min: null };
 
-  it("全部栏位都对才算对，几批车不分先后", () => {
+  it("only counts as right if every field is right, and batches can be in any order", () => {
     expect(wrongInSpeech({ ...want, arriving: [...want.arriving].reverse() }, want)).toEqual([]);
-    expect(wrongInSpeech({ ...want, duration_min: 0 }, want)).toEqual(["duration_min"]); // 不知道填成 0 就是错
+    expect(wrongInSpeech({ ...want, duration_min: 0 }, want)).toEqual(["duration_min"]); // unknown filled in as 0 is wrong
     expect(wrongInSpeech({ ...want, arriving: [] }, want)).toEqual(["arriving"]);
     const notice = { status: "split", from_gombak: "Kelana Jaya", from_putra: null, bus: ["Ara Damansara", "Kelana Jaya"] as const };
     expect(wrongInNotice({ ...notice, bus: ["Kelana Jaya", "Ara Damansara"] }, notice)).toEqual([]);
     expect(wrongInNotice({ ...notice, bus: null, status: "slow" }, notice)).toEqual(["status", "bus"]);
   });
 
-  it("提示词改一个字，指纹就不同", () => {
+  it("changing one character of the prompt changes the fingerprint", () => {
     expect(fingerprint("speech")).toMatch(/^[0-9a-f]{64}$/);
     expect(fingerprint("speech", `${instructions("speech")} `)).not.toBe(fingerprint("speech"));
     expect(fingerprint("speech")).not.toBe(fingerprint("notice"));
   });
 
-  it("提示词里没有练习题的原句", () => {
+  it("the prompts contain no practice sentence", () => {
     const { items } = JSON.parse(readFileSync("exam/speech_practice.json", "utf8")) as { items: { text: string }[] };
     for (const { text } of items) expect(SPEECH_SYSTEM + NOTICE_SYSTEM).not.toContain(text);
   });
 
-  it("没冻结就不给盲测，也不会留下结果", () => {
+  it("without freezing there is no blind test and no result", () => {
     const run = () => execFileSync("node", ["scripts/exam.ts", "blind", "speech"], { env: { ...process.env, ILMU_API_KEY: "test" }, stdio: "pipe" });
     if (!existsSync("exam/frozen.json") && !existsSync("exam/results/speech_blind.json")) {
-      expect(run).toThrow(/还没冻结/);
+      expect(run).toThrow(/Not frozen yet/);
       expect(existsSync("exam/results/speech_blind.json")).toBe(false);
     }
   });
 
 });
 
-describe("问 ILMU（假的回答，不花钱）", () => {
+describe("asking ILMU (fake answers, no cost)", () => {
   afterEach(() => vi.unstubAllGlobals());
   const answer = (content: string, finish_reason = "stop") =>
     Response.json({ model: "ilmu-test", choices: [{ finish_reason, message: { content } }], usage: { prompt_tokens: 5, completion_tokens: 7 } });
@@ -111,30 +111,30 @@ describe("问 ILMU（假的回答，不花钱）", () => {
     return f;
   };
 
-  it("送对的格式，也请它不要保存内容", async () => {
+  it("sends the right format and asks it not to store the content", async () => {
     const f = serve(answer(`\`\`\`json\n${JSON.stringify(reading)}\n\`\`\``));
-    expect(await ask("speech", "只剩 12 辆")).toEqual({ reading, model: "ilmu-test", tokens: [5, 7] });
+    expect(await ask("speech", "Tinggal 12 bas")).toEqual({ reading, model: "ilmu-test", tokens: [5, 7] });
     const [url, init] = f.mock.calls[0]!;
     expect(url).toBe("https://api.ilmu.ai/v1/chat/completions");
     expect(init!.headers).toMatchObject({ "x-ilmu-no-capture": "true" });
     const body = JSON.parse(init!.body as string);
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages[0].content).toContain(JSON.stringify(schemaOf("speech")));
-    expect(body.messages[1]).toEqual({ role: "user", content: "<speech>\n只剩 12 辆\n</speech>" });
+    expect(body.messages[1]).toEqual({ role: "user", content: "<speech>\nTinggal 12 bas\n</speech>" });
   });
 
-  it("格式不对就再问一次，还是不对就请人填", async () => {
+  it("asks once more if the format is wrong, then leaves it to a person", async () => {
     const good = JSON.stringify(reading);
-    expect((await (serve(answer("乱写"), answer(good)), ask("speech", "x"))).reading).toEqual(reading);
-    for (const bad of ["{}", good.replace('"now":9', '"now":"九"')]) {
+    expect((await (serve(answer("nonsense"), answer(good)), ask("speech", "x"))).reading).toEqual(reading);
+    for (const bad of ["{}", good.replace('"now":9', '"now":"nine"')]) {
       serve(answer(bad), answer(bad));
       await expect(ask("speech", "x")).rejects.toThrow("could not read it");
     }
-    serve(answer(good, "length"), answer(good, "length")); // 话没说完
+    serve(answer(good, "length"), answer(good, "length")); // did not finish its answer
     await expect(ask("speech", "x")).rejects.toThrow("could not read it");
   });
 
-  it("出错时说得出原因", async () => {
+  it("gives a reason when something goes wrong", async () => {
     for (const [status, words] of [[401, "key is wrong"], [402, "no credit"], [403, "does not include"], [429, "busy"], [503, "503"]] as const) {
       serve(new Response("secret detail", { status }));
       await expect(ask("speech", "x")).rejects.toThrow(words);
@@ -142,7 +142,7 @@ describe("问 ILMU（假的回答，不花钱）", () => {
   });
 });
 
-describe("本机服务", () => {
+describe("local server", () => {
   beforeEach(() => vi.stubEnv("ILMU_API_KEY", "test-only"));
   afterEach(() => vi.unstubAllEnvs());
 
@@ -154,13 +154,13 @@ describe("本机服务", () => {
     return { handled, status: res.statusCode, body: text ? (JSON.parse(text) as Record<string, unknown>) : null, text, reader };
   }
 
-  it("读得出来", async () => {
-    const r = await call({ kind: "speech", text: "只剩 12 辆" });
+  it("reads it", async () => {
+    const r = await call({ kind: "speech", text: "Tinggal 12 bas" });
     expect(r).toMatchObject({ handled: true, status: 200, body: { reading } });
-    expect(r.reader).toHaveBeenCalledWith("speech", "只剩 12 辆");
+    expect(r.reader).toHaveBeenCalledWith("speech", "Tinggal 12 bas");
   });
 
-  it("别的网站、空的、太长的、乱来的都挡下，不会花钱", async () => {
+  it("other sites, empty text, very long text and nonsense are all stopped at no cost", async () => {
     const bad = [
       await call({ kind: "speech", text: "x" }, { origin: "https://evil.example" }),
       await call({ kind: "speech", text: "  " }),
@@ -172,14 +172,14 @@ describe("本机服务", () => {
     for (const r of bad) expect(r.reader).not.toHaveBeenCalled();
   });
 
-  it("AI 出错时给人看得懂的原因，不漏出内部细节", async () => {
-    const known = await call({ kind: "speech", text: "x" }, {}, vi.fn(async () => { throw new ReadError("AI 现在太忙，请自己填。"); }));
-    expect(known).toMatchObject({ status: 502, body: { error: "AI 现在太忙，请自己填。" } });
+  it("when the AI fails, gives a reason people understand and leaks no internal details", async () => {
+    const known = await call({ kind: "speech", text: "x" }, {}, vi.fn(async () => { throw new ReadError("The AI is too busy, please fill it in yourself."); }));
+    expect(known).toMatchObject({ status: 502, body: { error: "The AI is too busy, please fill it in yourself." } });
     const unknown = await call({ kind: "speech", text: "x" }, {}, vi.fn(async () => { throw new Error("test-only secret"); }));
     expect(unknown.text).not.toContain("secret");
   });
 
-  it("问太多次就挡下，不会花钱；没到上限不受影响", async () => {
+  it("too many questions are stopped at no cost, and below the limit nothing changes", async () => {
     let now = 0;
     const allow = limiter({ perVisitor: 2, perDay: 3 }, () => now);
     expect([allow("a"), allow("a")]).toEqual([null, null]);
@@ -192,12 +192,12 @@ describe("本机服务", () => {
     const reader = vi.fn(async () => ({ reading }));
     const req = Object.assign(Readable.from([JSON.stringify({ kind: "speech", text: "x" })]), { url: "/api/read", method: "POST", headers: { host: "h", origin: "https://h", "content-type": "application/json" } });
     const res = { statusCode: 200, setHeader() {}, end() {} };
-    await handle(req as unknown as IncomingMessage, res as unknown as ServerResponse, reader, () => "太多次");
+    await handle(req as unknown as IncomingMessage, res as unknown as ServerResponse, reader, () => "too often");
     expect(res.statusCode).toBe(429);
     expect(reader).not.toHaveBeenCalled();
   });
 
-  it("其他网址不管", async () => {
+  it("leaves other URLs alone", async () => {
     expect((await call({}, { url: "/index.html", method: "GET" })).handled).toBe(false);
   });
 });

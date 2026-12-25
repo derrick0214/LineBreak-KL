@@ -1,4 +1,4 @@
-/** 90 秒故事的画面。空白键开始和暂停，左右键跳一段，Esc 离开。 */
+/** The 90-second story. Space plays and pauses, the arrow keys jump a chapter, Esc leaves. */
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { Network } from "../engine/network";
 import type { Route } from "../scene/geometry";
@@ -19,12 +19,12 @@ interface Props {
   routes: ReadonlyMap<string, Route>;
   days: TalkDays;
   theme: Theme;
-  /** 按按钮进来的，准备好就开始播 */
+  /** Opened with the button, so start as soon as it is ready */
   autoplay: boolean;
   onLeave: () => void;
 }
 
-/** 录像程序用这个事件指定第几秒，一格一格录 */
+/** The recorder uses this event to set the second and records frame by frame */
 export const SEEK = "linebreak:seek";
 
 export function Talk({ net, routes, days, theme, autoplay, onLeave }: Props) {
@@ -92,7 +92,7 @@ const Line = ({ title, more }: { title: ReactNode; more?: ReactNode }) => (
   </>
 );
 
-/** 每一段的字。数字先算好，播放时才不会卡。 */
+/** The words of each part. Numbers are worked out first so playback stays smooth. */
 function wordsOf({ A, B }: TalkDays, { said, six, enough }: ReturnType<typeof talkSettings>): (now: TalkFrame) => ReactNode {
   const aboard = people(Math.round([...A.usual.values()].reduce((a, b) => a + b, 0) / 1000) * 1000);
   const entries = Math.round(A.entryShare * 100);
@@ -153,7 +153,7 @@ function wordsOf({ A, B }: TalkDays, { said, six, enough }: ReturnType<typeof ta
   };
 }
 
-/** 话先出现，表格再一格一格填，最后才确认 */
+/** The sentence appears first, then the form fills in row by row, and it is confirmed last */
 function Heard({ since, left }: { since: number; left: number }) {
   const letters = Math.round(SAID.length * Math.min(1, since / 1.6));
   const rows: [string, string, string | null][] = [

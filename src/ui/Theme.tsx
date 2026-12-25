@@ -1,10 +1,10 @@
-/** 白天和夜晚切换。打开时是夜晚；选过就记在这台电脑的浏览器里。 */
+/** Switches between day and night. Opens at night, and remembers the choice in this browser. */
 import { useCallback, useLayoutEffect, useState } from "react";
 import { DAY, NIGHT, type Tone } from "../scene/palette";
 
 const KEY = "linebreak-theme";
 
-/** 有些浏览器不给存东西，那就每次都从夜晚开始 */
+/** Some browsers do not allow storage, so start at night every time */
 function saved(): Tone {
   try {
     return localStorage.getItem(KEY) === "day" ? DAY : NIGHT;
@@ -28,7 +28,7 @@ export function useTheme(): Theme {
     try {
       localStorage.setItem(KEY, next.name);
     } catch {
-      // 记不住也能切换
+      // Switching still works without remembering
     }
     setTone(next);
   }, [tone]);

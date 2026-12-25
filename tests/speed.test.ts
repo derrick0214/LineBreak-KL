@@ -5,9 +5,9 @@ import { makePlan } from "../src/engine/plan";
 import { assumedValues } from "../src/engine/scenarios";
 import { limit, read } from "./helpers";
 
-it("点断任何一段都算得出，而且少于 1 秒", async () => {
+it("any segment can be worked out, in under 1 second", async () => {
   const trips = await loadTypicalTrips(read);
-  const { net, hourShare, assumptions } = await loadBase(read); // 新的路网，第一次点断没有缓存
+  const { net, hourShare, assumptions } = await loadBase(read); // A new network, so the first cut has nothing cached
   let slowest = 0;
   for (const pair of net.tracks.values()) {
     const start = performance.now();
@@ -21,6 +21,6 @@ it("点断任何一段都算得出，而且少于 1 秒", async () => {
     expect(Number.isFinite(plan.backlogAtEnd)).toBe(true);
     expect(plan.busesNeeded.min).toBeLessThanOrEqual(plan.busesNeeded.max);
   }
-  console.log(`${net.tracks.size} 段，最慢一次 ${slowest.toFixed(0)} 毫秒`);
+  console.log(`${net.tracks.size} segments, the slowest took ${slowest.toFixed(0)} ms`);
   expect(slowest).toBeLessThan(1000);
 }, 60_000);

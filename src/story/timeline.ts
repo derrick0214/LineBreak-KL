@@ -1,14 +1,14 @@
 /**
- * 重播的时间轴。画面上的一切都只由「第几秒」决定，
- * 所以暂停、拖动、重播，同一秒永远是同一个画面。
+ * The timeline of the replay. Everything on screen depends only on the second,
+ * so pausing, dragging or replaying always shows the same picture at the same second.
  */
 import type { Plan } from "../engine/plan";
 import type { Pillar } from "./moment";
 import type { Notice } from "./notices";
 
 /**
- * usual：平常　break：断了　setdown：列车掉头放人（一小时）
- * reroute：谁能转线　notices：公告一直改　dispatch：派巴士
+ * usual: ordinary day. break: the line is cut. setdown: trains turn back and let people off (one hour).
+ * reroute: who can switch lines. notices: the story keeps changing. dispatch: buses go out
  */
 export type ChapterKind = "usual" | "break" | "setdown" | "reroute" | "notices" | "dispatch";
 
@@ -19,19 +19,19 @@ export interface Chapter {
   end: number;
 }
 
-/** 放人的一小时走 20 秒，之后停住 */
+/** The hour of letting people off takes 20 seconds, then stops */
 const HOUR_SECONDS = 20;
 const MINUTES_PER_SECOND = 60 / HOUR_SECONDS;
-/** 派巴士：先淡入 2 秒，走完预计时长，最后停 3 秒 */
+/** Buses: fade in for 2 seconds, run the expected time, then hold for 3 seconds */
 const BUSES_IN = 2;
 const BUSES_HOLD = 3;
-/** 公告：镜头先飞 5 秒，每份公告留 3 秒，互相矛盾的那份留久一点 */
+/** Notices: the camera flies for 5 seconds, each notice stays for 3, and the ones that disagree stay longer */
 const NOTICE_IN = 5;
 const noticeSeconds = (n: Notice): number => (n.state === "conflict" ? 7 : 3);
 
-/** 一班车的人几秒内全部落下 */
+/** Seconds for one train's people to land */
 export const LANDING = 1;
-/** 接驳列车开走：等人落下一半才开始，0.8 秒内载完 */
+/** Shuttle trains: start once half the people have landed, done in 0.8 seconds */
 const LEAVING_AFTER = 0.4;
 const LEAVING = 0.8;
 
@@ -49,7 +49,7 @@ export function chaptersOf(list: readonly { kind: ChapterKind; title: string }[]
 
 export const durationOf = (chapters: readonly Chapter[]): number => chapters.at(-1)!.end;
 
-/** 打开时停在哪一秒：人最多、最看得懂的那一刻 */
+/** Which second to open at: the moment with the most people, the easiest to understand */
 export function openingOf(chapters: readonly Chapter[]): number {
   const down = chapters.find((c) => c.kind === "setdown");
   return down ? down.end - 0.1 : durationOf(chapters);
@@ -57,36 +57,36 @@ export function openingOf(chapters: readonly Chapter[]): number {
 
 export interface Frame {
   t: number;
-  /** 第几章 */
+  /** Which chapter */
   index: number;
   kind: ChapterKind;
-  /** 镜头：0 = 整个 KL，1 = 断口 */
+  /** Camera: 0 = all of KL, 1 = the break */
   fly: number;
-  /** 1 = 看整个半岛，0 = 已经到 KL。只有开头几秒。 */
+  /** 1 = the whole peninsula, 0 = already at KL. Only in the first few seconds. */
   far: number;
-  /** 断口变黑了几成，从中间往两边 */
+  /** How much of the break has gone black, from the middle outwards */
   cut: number;
-  /** 车上的人：0 = 平常，1 = 断线后 */
+  /** People on trains: 0 = usual, 1 = after the cut */
   broken: number;
-  /** 掉头列车的透明度 */
+  /** Opacity of the trains that turn back */
   trains: number;
-  /** 放人那一小时的第几分钟。之前是负数，最多 60。 */
+  /** Which minute of the hour when people are let off. Negative before it, 60 at most. */
   minute: number;
-  /** 放人那一小时从第几秒开始 */
+  /** The second when that hour begins */
   hourStart: number;
-  /** 光点沿路线走了几分钟。放人时跟时钟同速。 */
+  /** Minutes the dots have travelled. Same speed as the clock while people are let off. */
   ride: number;
-  /** 放人的人柱：1 = 看得到，派巴士前淡出 */
+  /** Columns of people let off: 1 = visible, faded out before the buses */
   replay: number;
-  /** 改搭其他线的人淡入 */
+  /** Fade-in of people taking other lines */
   reroute: number;
-  /** 派巴士的画面淡入 */
+  /** Fade-in of the bus chapter */
   dispatch: number;
-  /** 派巴士的时钟：开始后几分钟 */
+  /** Clock of the bus chapter: minutes since the start */
   busMinute: number;
-  /** 停住时，列车和光点另外又走了几分钟。柱子和时钟不受影响。 */
+  /** Extra minutes trains and dots moved while paused. Columns and clock are not affected. */
   idle: number;
-  /** 公告的时钟：从午夜算起几分钟。不在公告那一章就是 null。 */
+  /** Clock of the notices, in minutes from midnight. null outside that chapter. */
   noticeMinute: number | null;
 }
 
@@ -94,7 +94,7 @@ export const clamp01 = (x: number): number => Math.min(1, Math.max(0, x));
 const between = (t: number, from: number, to: number): number => clamp01((t - from) / (to - from));
 export const ease = (x: number): number => x * x * x * (x * (6 * x - 15) + 10);
 
-/** durationMin：调度员预计要修多久 */
+/** durationMin: the expected repair time */
 export function frameAt(second: number, chapters: readonly Chapter[], notices: readonly Notice[], durationMin: number): Frame {
   const t = Math.min(durationOf(chapters), Math.max(0, second));
   const index = chapters.findLastIndex((c) => t >= c.start);
@@ -111,7 +111,7 @@ export function frameAt(second: number, chapters: readonly Chapter[], notices: r
   const busEnd = buses ? buses.end - BUSES_HOLD : Infinity;
   const afterHour = down ? (reroute ?? buses) : null;
 
-  // 时钟停住时，车上的人也停住
+  // When the clock stops, people on trains stop too
   const stops: [number, number][] = [
     ...(down ? [[hourStart + HOUR_SECONDS, down.end] as [number, number]] : []),
     ...(buses ? ([[busesAt, busStart], [busEnd, buses.end]] as [number, number][]) : []),
@@ -138,17 +138,17 @@ export function frameAt(second: number, chapters: readonly Chapter[], notices: r
   };
 }
 
-/** 一份公告出来后，画面用不到一分钟的时钟画完改变 */
+/** After a notice appears, the drawing changes within a minute on the clock */
 export const SETTLE = 0.9;
 
-/** 公告之间的时间长短不一，所以时钟走得快慢不一：每份公告都有时间看 */
+/** Notices are unevenly spaced, so the clock runs unevenly: each one gets time to be read */
 function noticeClock(second: number, notices: readonly Notice[]): number {
   let at = NOTICE_IN;
   if (second < at) return notices[0]!.minute - 1;
   for (let i = 0; i + 1 < notices.length; i++) {
     const [a, b] = [notices[i]!, notices[i + 1]!];
     const length = noticeSeconds(a);
-    // 先停在这份公告上（只走不到一分钟，让断口有时间画完），最后 0.8 秒时钟才走到下一份
+    // Stay on this notice first (under a minute, enough to draw the break), then move to the next in the last 0.8 seconds
     if (second < at + length) {
       const next = between(second, at + length - 0.8, at + length);
       const now = a.minute + SETTLE * between(second, at, at + 1.2);
@@ -159,14 +159,14 @@ function noticeClock(second: number, notices: readonly Notice[]): number {
   return notices.at(-1)!.minute + SETTLE;
 }
 
-/** 从头算起，这个站已经被放下来几人，其中几人被接驳列车载走 */
+/** People let off at this station so far, and how many of them shuttle trains have taken */
 export interface PillarState {
   people: number;
   carried: number;
   waiting: number;
 }
 
-/** 列车一班一班到，接驳列车一班一班走，最后刚好等于计算出来的整小时人数 */
+/** Trains arrive and shuttle trains leave one by one, ending exactly at the calculated total for the hour */
 export function pillarAt(p: Pillar, t: number, hourStart: number): PillarState {
   const second = (minute: number) => hourStart + minute / MINUTES_PER_SECOND;
   const people = p.landings.reduce((n, l) => n + l.people * clamp01((t - second(l.minute)) / LANDING), 0);
@@ -175,29 +175,29 @@ export function pillarAt(p: Pillar, t: number, hourStart: number): PillarState {
   return { people, carried, waiting: people - carried };
 }
 
-/** 一班车在第几秒到 */
+/** The second a train arrives */
 export const secondOf = (minute: number, hourStart: number): number => hourStart + minute / MINUTES_PER_SECOND;
 
-/** minute：从午夜算起几分钟 */
+/** minute: from midnight */
 export function clockText(minute: number): string {
   const m = Math.floor(minute + 1e-6);
   return `${Math.floor(m / 60) % 24}:${String(m % 60).padStart(2, "0")}`;
 }
 
-/** 方案里正在进行的那一步 */
+/** The step of the plan in progress */
 export function stepAt(plan: Plan, minute: number): Plan["steps"][number] {
   return plan.steps.findLast((s) => s.at <= minute + 1e-6) ?? plan.steps[0]!;
 }
 
-/** 这一刻有几辆巴士在跑。用不到的不算。 */
+/** Buses on the road at this moment, not counting unused ones */
 export const busesOut = (plan: Plan, minute: number): number => [...stepAt(plan, minute).buses.values()].reduce((a, b) => a + b, 0);
 
-/** 这一刻每个站几人在等，都是整数，加起来等于总数四舍五入。各自四舍五入的话，加起来会差一两个人。 */
+/** Whole numbers of people waiting at each station, adding up to the rounded total. Rounding each one alone would be off by one or two. */
 export function wholeWaiting(plan: Plan, minute: number): Map<string, number> {
   const exact = [...stepAt(plan, minute).backlog.keys()].map((gate) => ({ gate, n: waitingAt(plan, gate, minute) }));
   const out = new Map(exact.map(({ gate, n }) => [gate, Math.floor(n)]));
   let left = Math.round(exact.reduce((a, { n }) => a + n, 0)) - [...out.values()].reduce((a, b) => a + b, 0);
-  // 零头最大的先补上一个人
+  // Give the largest fractions the missing person first
   for (const { gate } of exact.sort((a, b) => (b.n % 1) - (a.n % 1))) {
     if (left-- <= 0) break;
     out.set(gate, out.get(gate)! + 1);
@@ -205,7 +205,7 @@ export function wholeWaiting(plan: Plan, minute: number): Map<string, number> {
   return out;
 }
 
-/** 这一刻某个站还有几人在等。每一步之间照直线变化。 */
+/** People still waiting at a station at this moment, changing in a straight line between steps. */
 export function waitingAt(plan: Plan, gate: string, minute: number): number {
   const i = plan.steps.indexOf(stepAt(plan, minute));
   const { at, backlog } = plan.steps[i]!;

@@ -1,15 +1,15 @@
-# 给没看过的人试看
+# Trying it on someone new
 
-找一个没听过这个项目的人。只放给他看，**不要先解释**，看完才问。
+Find someone who has never heard of the project. Only show it, **do not explain first**, and ask afterwards.
 
-1. 打开网站或离线版，点左上角的“26 Nov”（11 月 26 日）。先让他自己看打开的画面 10 秒，再按播放，从头播到“整车人被放下来”那段结束（约 45 秒）。
-2. 停住，问这四题，照他的原话写下来：
+1. Open the website or the offline version. Point at "Past disruptions" in the top bar and choose "26 Nov". Let them look at the opening picture for 10 seconds, then press play and let it run until everyone has been let off (about 45 seconds).
+2. Stop, ask these four questions and write down exactly what they say:
 
-| 问题 | 他说 | 过关 |
+| Question | They said | Pass if |
 |---|---|---|
-| 哪里断了？ | | 说得出 Lembah Subang 和 Subang Jaya 之间，或指得对 |
-| 人在哪里被放下来？ | | 指得出两根最高的人柱 |
-| 为什么那里会有这么多人？ | | 大概说到“列车过不去，要掉头” |
-| 哪里看不懂？ | | 照写，不要跟他争 |
+| Where did the line break? | | They name the stretch between Lembah Subang and Subang Jaya, or point at it |
+| Where are people let off? | | They point at the two tallest columns |
+| Why are there so many people there? | | Roughly "trains cannot get through and have to turn back" |
+| What was hard to understand? | | Write it down, do not argue |
 
-前两题答对，阶段 2 才算过关。答不出来，把他的原话告诉 Claude 来改画面，再找另一个人试。
+Stage 2 only passes if the first two are right. If not, give Claude their exact words, change the picture and try it on someone else.

@@ -1,26 +1,26 @@
-/** 每场断线怎么讲：章节、文字、镜头。数字都从资料算，不写在这里。 */
+/** How each disruption is told: chapters, text and camera. Numbers come from the data and are not written here. */
 import type { IncidentId } from "../engine/scenarios";
 import type { ChapterKind } from "./timeline";
 
 export interface Story {
-  /** 网址用 */
+  /** Used in the URL */
   slug: string;
   date: string;
   usual: { title: string; when: string };
   chapters: readonly { kind: ChapterKind; title: string }[];
-  /** 放人和派车都从这一分钟开始算（从午夜算起） */
+  /** Letting people off and sending buses both start at this minute (from midnight) */
   startMin: number;
-  /** 预计要修多久，面板一开始的选择 */
+  /** Expected repair time, the panel's first choice */
   durationMin: number;
-  /** 断了的那一章 */
+  /** The chapter where the line is cut */
   broken: { title: string; lines: readonly [string, string] };
-  /** 派巴士那一章，说明这是假设什么。{buses} 会换成「6 buses go out」 */
+  /** The chapter where buses go out, saying what it assumes. {buses} becomes "6 buses go out" */
   ifSent: string;
-  /** 一定要让人看到的提醒 */
+  /** Warnings that must always be seen */
   warnings: readonly string[];
-  /** 断口本身有争议，派车是假设它一直断着 */
+  /** The break itself is disputed, so the plan assumes the line stayed cut */
   disputed?: true;
-  /** 镜头朝哪个方向看（度） */
+  /** Which way the camera looks (degrees) */
   bearing: number;
 }
 
@@ -43,7 +43,7 @@ export const STORIES: Record<IncidentId, Story> = {
     },
     ifSent: "If {buses} at 8:00",
     warnings: [],
-    // 从西边望过去：Lembah Subang 在左，Subang Jaya 在右，市中心在远处
+    // Seen from the west: Lembah Subang on the left, Subang Jaya on the right, downtown in the distance
     bearing: 90,
   },
   B: {
@@ -61,7 +61,7 @@ export const STORIES: Record<IncidentId, Story> = {
     ifSent: "If the line stays cut from 10:20 and {buses} at once",
     disputed: true,
     warnings: ["The 11:06 statement says service was restored at 10:00. If that is true, these buses are not needed. This follows the turn-back notices."],
-    // 从南边望过去：Lembah Subang 在左，Taman Jaya 在右
+    // Seen from the south: Lembah Subang on the left, Taman Jaya on the right
     bearing: 8,
   },
   C: {
@@ -82,7 +82,7 @@ export const STORIES: Record<IncidentId, Story> = {
     },
     ifSent: "If {buses} at 18:34",
     warnings: [],
-    // 从东南边望过去：Bangsar 在左，KL Sentral 在右
+    // Seen from the south-east: Bangsar on the left, KL Sentral on the right
     bearing: 318,
   },
   D: {
@@ -104,7 +104,7 @@ export const STORIES: Record<IncidentId, Story> = {
     },
     ifSent: "If {buses} at 8:00",
     warnings: ["The day before was a holiday, so the usual numbers are rough.", "This is the morning break. By the afternoon a shuttle train ran from Maluri to Chan Sow Lin."],
-    // 从东南边望过去，市中心在后面
+    // Seen from the south-east, with downtown behind
     bearing: 300,
   },
 };

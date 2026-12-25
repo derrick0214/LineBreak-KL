@@ -1,36 +1,36 @@
 /**
- * 放人那一小时的数字：每个站有多少人被放下来，路网上有多少人在车上。
- * 全部是模拟：平常人数 × 那个小时的比例，再走一遍 src/engine 的计算。
+ * Numbers for the hour when people are let off: how many at each station, and how many on trains across the network.
+ * All of it is simulated: usual numbers × that hour's share, then the calculations in src/engine.
  */
 import { type Closure, type Network, type Split, trackKey, type Trip } from "../engine/network";
 import type { Plan } from "../engine/plan";
 
-/** 第几分钟，几个人 */
+/** How many people at which minute */
 export interface Wave {
   minute: number;
   people: number;
 }
 
-/** 一个站这一小时要接驳的人 */
+/** People who need a shuttle at one station in this hour */
 export interface Pillar {
   gate: string;
   name: string;
-  /** 折返站 = 列车在这里掉头，把整车人放下来 */
+  /** A turn-back station is where trains reverse and everyone has to get off */
   turnback: boolean;
   people: number;
-  /** 接驳列车载走的 */
+  /** Carried by shuttle trains */
   byTrain: number;
-  /** 载不走，要等巴士的 */
+  /** Not carried by trains, so waiting for a bus */
   waiting: number;
-  /** 每班掉头列车放下几人 */
+  /** People let off by each train that turns back */
   landings: Wave[];
-  /** 每班接驳列车载走几人 */
+  /** People carried by each shuttle train */
   departures: Wave[];
 }
 
 /**
- * plan：没有巴士的一小时。arrivals：掉头列车几分钟到，最后一班要在第 60 分钟。
- * departures：接驳列车几分钟开，也是最后一班在第 60 分钟；没有接驳列车就是空的。
+ * plan: one hour without buses. arrivals: when the trains that turn back arrive, the last one at minute 60.
+ * departures: when shuttle trains leave, also ending at minute 60. Empty if there are none.
  */
 export function pillarsOf(
   net: Network,
@@ -40,14 +40,14 @@ export function pillarsOf(
   departures: readonly number[],
 ): Pillar[] {
   const step = 60 / plan.steps.length;
-  /** 从头到第几分钟，一共几人 */
+  /** Total people from the start to a given minute */
   const upTo = (minute: number, perHour: (s: Plan["steps"][number]) => number) =>
     plan.steps.reduce((n, s) => n + (perHour(s) * Math.min(step, Math.max(0, minute - s.at))) / 60, 0);
   const waves = (times: readonly number[], perHour: (s: Plan["steps"][number]) => number): Wave[] =>
     times.map((minute, i) => ({ minute, people: upTo(minute, perHour) - upTo(times[i - 1] ?? 0, perHour) }));
   return [...plan.steps[0]!.demand.keys()].map((gate) => {
     const all = (s: Plan["steps"][number]) => s.demand.get(gate)!;
-    // 列车有空位时会补载在等的人，所以可能是负数
+    // With spare room, trains also take people already waiting, so this can be negative
     const left = (s: Plan["steps"][number]) => s.need.get(gate)! - (s.caughtUp.get(gate)! * 60) / step;
     const people = upTo(60, all);
     const waiting = upTo(60, left);
@@ -64,20 +64,20 @@ export function pillarsOf(
   });
 }
 
-/** 资料里 CGC 的大小写不对 */
+/** CGC has the wrong case in the data */
 export const nameOf = (net: Network, gate: string): string =>
   net.stations.get(net.platformsAt(gate)[0]!)!.name.replace("Cgc", "CGC");
 
-/** 一小时里几分钟有一班车。班次照当时的间隔，最后一班算在第 60 分钟，人数才加得齐。 */
+/** Minutes in the hour when a train comes, at the interval of that time. The last one counts as minute 60, so the numbers add up. */
 export function runTimes(startMin: number, everyMin: (minute: number) => number): number[] {
   const out: number[] = [];
   for (let m = everyMin(startMin); m < 60 - 1e-6; m += everyMin(startMin + m)) out.push(m);
-  // 最后一班太靠近第 60 分钟就合成一班
+  // If the last train is too close to minute 60, merge the two
   if (out.length > 1 && 60 - out.at(-1)! < everyMin(startMin + 59) / 2) out.pop();
   return [...out, 60];
 }
 
-/** 这些站占受影响各站进站人数的几成 */
+/** Share of entries at the affected stations that are at these stations */
 export function entryShare(trips: readonly Trip[], some: readonly string[], all: readonly string[]): number {
   let part = 0;
   let total = 0;
@@ -89,10 +89,10 @@ export function entryShare(trips: readonly Trip[], some: readonly string[], all:
 }
 
 /**
- * 某一刻，每段轨道、每个方向有多少人坐在车里。key 是「月台>月台」。
+ * How many people are sitting in trains on each track in each direction at one moment. The key is "platform>platform".
  *
- * 人数 = 每小时经过的人 × 那段车程。断口上不画人。
- * 需要接驳的人，过了断口之后只算接驳列车载得走的部分（crossed，0 至 1）。
+ * People = people passing per hour × travel time on that track. Nobody is drawn on the break.
+ * Past the break, only the part that shuttle trains can carry still counts (crossed, 0 to 1).
  */
 export function peopleOnTracks(
   net: Network,

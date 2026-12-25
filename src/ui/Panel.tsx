@@ -13,17 +13,17 @@ interface Props {
   stations: readonly Pillar[];
   settings: Settings;
   dispatch: Dispatch;
-  /** 开始派车后几分钟；还没讲到派巴士是 null */
+  /** Minutes since the buses started. null before that chapter */
   minute: number | null;
-  /** 跳去看巴士怎么派 */
+  /** Jump to where the buses go */
   onBuses: () => void;
   onChange: (s: Settings) => void;
   onClose: () => void;
-  /** 放在最上面，例如选哪一段 */
+  /** Goes at the top, for example the segment picker */
   children?: ReactNode;
 }
 
-/** 自己点断时，接驳列车可以选几分钟一班：11 月 26 日是 12，5 月 12 日是 6 */
+/** For your own cut, choices of minutes between shuttle trains: 12 on 26 November, 6 on 12 May */
 const TRAIN_CHOICES = [null, 12, 6];
 
 export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, minute, onBuses, onChange, onClose, children }: Props) {
@@ -177,10 +177,10 @@ export function Panel({ day, stations, settings: s, dispatch: { plan, rivals }, 
   );
 }
 
-/** 最多时有几人在等，画成长短。百分比只比最多的那一刻，照现在的设定算，比较差时也照写；最后剩几人写在旁边。 */
+/** The most people waiting, drawn as bars. The percentage compares that peak only, with the current settings, and is shown even when ours is worse. People left at the end are listed beside it. */
 function Rivals({ rivals, end }: { rivals: Dispatch["rivals"]; end: string }) {
   const longest = Math.max(1, ...rivals.map((r) => r.most));
-  // 画面上写的数字一样才叫平手；差不到 1 人的是四舍五入，说「差不多」
+  // Only a tie if the numbers on screen match. Within 1 person it is only rounding, so say that instead
   const off = (of: "most" | "atEnd") => Math.max(...rivals.map((r) => Math.abs(r[of] - rivals[0]![of])));
   const near = off("most") <= 1 && off("atEnd") <= 1;
   const same = rivals.every((r) => people(r.most) === people(rivals[0]!.most) && people(r.atEnd) === people(rivals[0]!.atEnd));
@@ -216,7 +216,7 @@ interface SendingProps {
   clock: (after: number) => string;
 }
 
-/** 这十分钟，每个站派几辆 */
+/** Buses sent to each station in these ten minutes */
 function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
   const step = stepAt(plan, minute);
   const next = plan.steps[plan.steps.indexOf(step) + 1]?.at ?? s.durationMin;
@@ -243,7 +243,7 @@ function Sending({ plan, stations, settings: s, minute, clock }: SendingProps) {
   );
 }
 
-/** 闸机真的录到的变化，不是派车方案的效果 */
+/** Changes actually recorded by the gates, not an effect of the plan */
 function Real({ day: { id, change } }: { day: Day }) {
   if (id === "A") {
     return (
@@ -276,7 +276,7 @@ function Count({ label, value, max, step = 1, onChange }: { label: string; value
       <input type="number" inputMode="numeric" aria-label={label} min={0} max={max} value={value} onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
         const typed = e.currentTarget.valueAsNumber;
         change(typed);
-        if (Number.isFinite(typed)) e.currentTarget.value = String(typed); // 0 后面打 6，不要变成 06
+        if (Number.isFinite(typed)) e.currentTarget.value = String(typed); // Typing 6 after 0 should not give 06
       }} />
       <button type="button" aria-label={`${label}: more`} disabled={value >= max} onClick={() => change(value + step)}>+</button>
     </span>

@@ -1,48 +1,50 @@
 export type Rgb = [number, number, number];
 
-/** 一套颜色。夜晚是原本的设计，白天是同样的意思换成浅底看得清楚的颜色。 */
+/** A set of colours. Night is the original design. Day means the same things in colours that read well on a light background. */
 export interface Tone {
   name: "night" | "day";
   ground: string;
-  /** 看整个半岛时，陆地要跟海分得开 */
+  /** When showing the whole peninsula, land must stand out from the sea */
   groundFar: string;
   water: string;
   border: string;
   street: string;
   highway: string;
   building: string;
+  /** The city-centre towers on the cutting page, slightly brighter than their surroundings */
+  skyline: string;
   sun: string;
-  /** 底图地名：吉隆坡、其他城市、地区 */
+  /** Base map names: Kuala Lumpur, other cities, areas */
   capital: string;
   town: string;
   area: string;
-  /** 等巴士的人：路灯的琥珀色 */
+  /** People waiting for a bus: the amber of street lamps */
   waiting: Rgb;
-  /** 柱顶 */
+  /** Top of a column */
   crown: Rgb;
-  /** 被接驳列车载走的人 */
+  /** People carried by shuttle trains */
   carried: Rgb;
-  /** 车上的人 */
+  /** People on trains */
   riding: Rgb;
-  /** 俯冲之后，其他路线上的人退到背景里 */
+  /** People on other lines, faded into the background after the dive */
   far: Rgb;
-  /** 改搭其他线的人 */
+  /** People taking another line */
   rerouted: Rgb;
-  /** 人工驾驶、列车慢的路段 */
+  /** Sections driven manually, with slow trains */
   slow: Rgb;
-  /** 没有资料的线 */
+  /** Lines without data */
   unknown: Rgb;
-  /** 车站的小点 */
+  /** The small station dots */
   station: Rgb;
-  /** 巴士 */
+  /** Buses */
   bus: Rgb;
-  /** 指着的轨道、列车到站的涟漪 */
+  /** The track pointed at, and the ripple of an arriving train */
   mark: Rgb;
-  /** 红色只留给断口 */
+  /** Red is only for the break */
   break: Rgb;
   void: Rgb;
   train: { body: Rgb; frame: Rgb; glass: Rgb; window: Rgb; roof: Rgb };
-  /** 载着人的巴士，车窗的颜色 */
+  /** Window colour of buses carrying people */
   busWindow: Rgb;
 }
 
@@ -55,6 +57,7 @@ export const NIGHT: Tone = {
   street: "#16253a",
   highway: "#1d3049",
   building: "#2a4266",
+  skyline: "#46699a",
   sun: "#a9c1dc",
   capital: "#edf1f5",
   town: "#a9b9cb",
@@ -85,6 +88,7 @@ export const DAY: Tone = {
   street: "#d9e1e9",
   highway: "#c5d1dd",
   building: "#d3dde7",
+  skyline: "#b4c4d5",
   sun: "#ffffff",
   capital: "#17273b",
   town: "#4a5f77",
@@ -106,12 +110,12 @@ export const DAY: Tone = {
   busWindow: [220, 240, 236],
 };
 
-/** 列车身上那条线的颜色 */
+/** The line's colour on the side of a train */
 export const vivid = (hex: string): Rgb => [0, 1, 2].map((i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)) as Rgb;
 
 const lightness = (c: Rgb): number => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
 
-/** 路线的颜色，跟底色太接近的调一点：夜里太暗的（Sri Petaling 的深红）提亮，白天太亮的（Putrajaya 的黄）压暗 */
+/** The line's colour, adjusted when too close to the background: dark ones brighter at night (Sri Petaling's deep red), light ones darker by day (Putrajaya's yellow) */
 export function lit(hex: string, tone: Tone): Rgb {
   const c = vivid(hex);
   if (tone.name === "day") return c.map((x) => Math.round(x * Math.min(1, 138 / lightness(c)))) as Rgb;
@@ -119,10 +123,10 @@ export function lit(hex: string, tone: Tone): Rgb {
   return c.map((x) => Math.round(x + (255 - x) * by)) as Rgb;
 }
 
-/** 往另一个颜色靠近几成 */
+/** Move part of the way towards another colour */
 export const toward = (from: Rgb, hex: string, by: number): Rgb => vivid(hex).map((c, i) => Math.round(from[i]! + (c - from[i]!) * by)) as Rgb;
 
-/** 官方颜色变淡：先褪一半颜色，再混进底色里 */
+/** A paler official colour: take out half the colour, then mix it into the background */
 export function dimmed(hex: string, keep: number, tone: Tone): Rgb {
   const [c, ground] = [vivid(hex), vivid(tone.ground)];
   const grey = lightness(c);

@@ -12,7 +12,7 @@ async function open(page: Page) {
 }
 
 for (const offline of [false, true]) {
-  test(offline ? "断网也能重播" : "从平常播到人柱最高", async ({ page }) => {
+  test(offline ? "replay works offline" : "plays from an ordinary day to the tallest columns", async ({ page }) => {
     if (offline) await page.route((url) => url.hostname !== "localhost", (r) => r.abort());
     const crashes = await open(page);
     await slider(page).fill("5");
@@ -31,21 +31,21 @@ for (const offline of [false, true]) {
   });
 }
 
-test("打开时停在高峰，不自动播放，但画面一直在动", async ({ page }) => {
+test("opens at the peak without playing, but the picture keeps moving", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("9:00, whole trains emptied");
   await expect(page.locator(".turnback", { hasText: "Lembah Subang" })).toContainText("2,780people");
   await expect(page.locator(".turn-mark").first()).toContainText("Turnback");
-  await page.waitForTimeout(2800); // 等俯冲完
+  await page.waitForTimeout(2800); // Wait for the dive to finish
   const before = await page.locator(".map").screenshot();
   await page.waitForTimeout(400);
   expect((await page.locator(".map").screenshot()).equals(before)).toBe(false);
   expect(await second(page)).toBe(44.9);
 });
 
-test("可以暂停、继续和跳到任何一段", async ({ page }) => {
+test("pause, resume and jump to any chapter", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Play" }).click(); // 第一次按，从头讲起
+  await page.getByRole("button", { name: "Play" }).click(); // The first press starts from the beginning
   await expect.poll(() => second(page)).toBeLessThan(5);
   await expect.poll(() => second(page)).toBeGreaterThan(0.5);
   await page.keyboard.press("Space");
@@ -60,13 +60,13 @@ test("可以暂停、继续和跳到任何一段", async ({ page }) => {
   await expect.poll(() => second(page)).toBeGreaterThan(20.5);
 
   await slider(page).fill("71.8");
-  await expect(page.getByRole("button", { name: "Play" })).toBeVisible(); // 播完自己停
+  await expect(page.getByRole("button", { name: "Play" })).toBeVisible(); // Stops by itself at the end
   expect(await second(page)).toBe(72);
-  await page.getByRole("button", { name: "Play" }).click(); // 再按就从头来
+  await page.getByRole("button", { name: "Play" }).click(); // Pressing again starts over
   await expect.poll(() => second(page)).toBeLessThan(5);
 });
 
-test("要求减少动画时，画面完全不动", async ({ page }) => {
+test("nothing moves at all when less motion is requested", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page);
   await page.waitForTimeout(300);

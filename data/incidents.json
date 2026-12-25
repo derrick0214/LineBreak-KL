@@ -1,21 +1,21 @@
 {
-  "note": "时间为马来西亚时间。confidence: official = 官方公告或声明；news = 新闻；post = 乘客帖子；unknown = 找不到。",
+  "note": "Times are Malaysian time. confidence: official = official notice or statement; news = news report; post = passenger post; unknown = not found. Notices are summarised here in our own words, see sources for the originals.",
   "incidents": [
     {
       "id": "A",
       "date": "2026-11-26",
-      "title": "Subang Jaya 至 Lembah Subang 轨道断电",
-      "role": "开场。两个折返站同时放人",
+      "title": "Subang Jaya to Lembah Subang, track loses power",
+      "role": "The opening. Both turn-back stations let people off at the same time",
       "closed_edges": [["KJ25", "KJ26"], ["KJ26", "KJ27"], ["KJ27", "KJ28"]],
       "turnback": {"from_gombak": "KJ25", "from_putra_heights": "KJ28"},
-      "start": {"time": null, "confidence": "unknown", "note": "6.33am 已有乘客发帖；重播可从 6.00am 开始，但要标明是假设"},
+      "start": {"time": null, "confidence": "unknown", "note": "Passengers were posting by 6.33am. A replay may start at 6.00am if marked as an assumption"},
       "end": {"time": "10:09", "confidence": "official"},
-      "shuttle_train": {"every_min": 12, "stations": ["KJ25", "KJ26", "KJ27", "KJ28"], "confidence": "official", "capacity_note": "车型不明，一列 472 至 976 人"},
-      "buses": {"count": 6, "confidence": "official", "note": "公告列出 6 个车牌，每个方向 3 辆，每 15 至 20 分钟一班"},
-      "advice": "官方建议在 Putra Heights 转 Ampang/Sri Petaling 线，或在 Glenmarie 转 Shah Alam 线",
+      "shuttle_train": {"every_min": 12, "stations": ["KJ25", "KJ26", "KJ27", "KJ28"], "confidence": "official", "capacity_note": "Train type unknown, 472 to 976 people per train"},
+      "buses": {"count": 6, "confidence": "official", "note": "the notice lists 6 number plates, 3 each way, every 15 to 20 minutes"},
+      "advice": "Official advice: change to the Ampang/Sri Petaling line at Putra Heights, or to the Shah Alam line at Glenmarie",
       "timeline": [
-        {"time": "06:33", "what": "乘客发帖说 4 个站受影响", "confidence": "post"},
-        {"time": "10:09", "what": "全线恢复，接驳列车和巴士停止", "confidence": "official"}
+        {"time": "06:33", "what": "Passengers post that 4 stations are affected", "confidence": "post"},
+        {"time": "10:09", "what": "Full line restored. Shuttle trains and buses stop", "confidence": "official"}
       ],
       "sources": [
         "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-85/",
@@ -27,26 +27,26 @@
     {
       "id": "B",
       "date": "2026-12-08",
-      "title": "Lembah Subang 至 Taman Jaya 信号故障",
-      "role": "公告一直改变，而且公告里只有巴士。用来展示读公告和派车",
+      "title": "Lembah Subang to Taman Jaya, signal fault",
+      "role": "The notices keep changing and mention only buses. Shows reading notices and sending buses",
       "closed_edges": [["KJ20", "KJ21"], ["KJ21", "KJ22"], ["KJ22", "KJ23"], ["KJ23", "KJ24"], ["KJ24", "KJ25"]],
       "turnback": {"from_gombak": "KJ20", "from_putra_heights": "KJ25"},
       "start": {"time": "09:16", "confidence": "official"},
       "end": {"time": "14:12", "confidence": "official"},
       "shuttle_train": null,
-      "buses": {"count": 6, "confidence": "official", "note": "先有 2 辆，后来增加到 6 辆，每个方向 3 辆"},
+      "buses": {"count": 6, "confidence": "official", "note": "2 buses at first, later 6, 3 each way"},
       "timeline": [
-        {"time": "09:16", "what": "信号故障", "state": "slow", "confidence": "official"},
-        {"time": "09:29", "what": "公告：Kelana Jaya 至 Asia Jaya 改为人工驾驶", "state": "slow", "confidence": "official"},
-        {"time": "10:13", "what": "公告：Taman Paramount 至 Asia Jaya 人工驾驶；2 辆巴士预计 10.00am 到", "state": "slow", "confidence": "official"},
-        {"time": "10:20", "what": "公告：列车在 Taman Jaya 和 Lembah Subang 折返；6 辆巴士，到达时间写 10.07am 至 10.30am", "state": "split", "confidence": "official", "note": "发布时间是估计，介于 10.13am 和 11.06am 之间"},
-        {"time": "11:06", "what": "媒体声明说 10.00am 已恢复，但 Taman Paramount 至 Asia Jaya 仍是人工驾驶", "state": "conflict", "confidence": "official"},
-        {"time": "12:34", "what": "公告仍写列车在 Taman Jaya 和 Lembah Subang 折返", "state": "split", "confidence": "official"},
-        {"time": "13:30", "what": "同样的折返公告", "state": "split", "confidence": "official"},
-        {"time": "14:12", "what": "恢复，接驳巴士停止", "state": "restored", "confidence": "official"},
-        {"time": "14:24", "what": "恢复公告", "state": "restored", "confidence": "official"}
+        {"time": "09:16", "what": "Signal fault", "state": "slow", "confidence": "official"},
+        {"time": "09:29", "what": "Notice: trains driven manually from Kelana Jaya to Asia Jaya", "state": "slow", "confidence": "official"},
+        {"time": "10:13", "what": "Notice: trains driven manually from Taman Paramount to Asia Jaya. 2 buses expected at 10.00am", "state": "slow", "confidence": "official"},
+        {"time": "10:20", "what": "Notice: trains turn back at Taman Jaya and Lembah Subang. 6 buses, listed as arriving 10.07am to 10.30am", "state": "split", "confidence": "official", "note": "Time of posting is estimated, between 10.13am and 11.06am"},
+        {"time": "11:06", "what": "Media statement: service restored at 10.00am, but trains still driven manually from Taman Paramount to Asia Jaya", "state": "conflict", "confidence": "official"},
+        {"time": "12:34", "what": "Notice still says trains turn back at Taman Jaya and Lembah Subang", "state": "split", "confidence": "official"},
+        {"time": "13:30", "what": "Same turn-back notice again", "state": "split", "confidence": "official"},
+        {"time": "14:12", "what": "Service restored. Shuttle buses stop", "state": "restored", "confidence": "official"},
+        {"time": "14:24", "what": "Restoration notice", "state": "restored", "confidence": "official"}
       ],
-      "warning": "11.06am 的声明和 12.34pm 的公告互相矛盾。画面要显示这个矛盾，不能自己选一个当真相。",
+      "warning": "The 11.06am statement and the 12.34pm notice contradict each other. The page must show this and must not pick one as the truth.",
       "sources": [
         "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-91/",
         "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-92/",
@@ -59,16 +59,16 @@
     {
       "id": "C",
       "date": "2026-05-12",
-      "title": "Bangsar 至 KL Sentral，列车停在 Pasar Seni",
-      "role": "市中心、下班时间，受影响的人最多",
+      "title": "Bangsar to KL Sentral, a train stops at Pasar Seni",
+      "role": "Downtown in the evening rush, with the most people affected",
       "closed_edges": [["KJ15", "KJ16"]],
       "turnback": {"from_gombak": "KJ15", "from_putra_heights": "KJ16"},
       "start": {"time": "18:34", "confidence": "official"},
-      "end": {"time": null, "confidence": "official", "note": "接驳安排维持到当天收车"},
-      "shuttle_train": {"every_min": 6, "stations": ["KJ15", "KJ16"], "confidence": "official", "capacity_note": "车型不明，一列 472 至 976 人"},
-      "buses": {"count": null, "confidence": "unknown", "note": "当天的公告没找到巴士；第二天的公告有 Bangsar 至 KL Sentral 巴士，每 15 至 20 分钟一班"},
+      "end": {"time": null, "confidence": "official", "note": "Shuttles ran until the end of service that day"},
+      "shuttle_train": {"every_min": 6, "stations": ["KJ15", "KJ16"], "confidence": "official", "capacity_note": "Train type unknown, 472 to 976 people per train"},
+      "buses": {"count": null, "confidence": "unknown", "note": "no buses found in that day's notices. The next day's notice has Bangsar to KL Sentral buses every 15 to 20 minutes"},
       "timeline": [
-        {"time": "18:34", "what": "72 号列车停在 Pasar Seni", "confidence": "official"}
+        {"time": "18:34", "what": "Train 72 stops at Pasar Seni", "confidence": "official"}
       ],
       "sources": [
         "https://myrapid.com.my/kelewatan-tren-laluan-kelana-jaya-9/",
@@ -79,19 +79,19 @@
     {
       "id": "D",
       "date": "2026-05-28",
-      "title": "Chan Sow Lin 列车出轨",
-      "role": "展示转线：可转线的人少了 26%，没得转的人少了 55%",
+      "title": "Derailment at Chan Sow Lin",
+      "role": "Shows switching lines: trips that could switch fell 26%, trips that could not fell 55%",
       "closed_edges": [["AG10", "AG11"], ["AG11", "AG12"], ["AG12", "AG13"], ["AG13", "AG14"], ["SP11", "SP12"]],
       "turnback": {"from_sentul_timur": "AG10", "from_ampang": "AG14", "from_putra_heights": "SP15"},
       "start": {"time": "06:15", "confidence": "post"},
-      "end": {"time": null, "confidence": "news", "note": "6 月 3 日起分阶段恢复"},
-      "shuttle_train": {"every_min": 8, "stations": ["SP12", "SP15"], "confidence": "official", "capacity_note": "只到 Cheras，没有穿过断开的路段"},
-      "buses": {"count": 8, "confidence": "official", "note": "Hang Tuah 至 Pandan Jaya 4 辆；Hang Tuah 至 Cheras 每个方向 2 辆"},
+      "end": {"time": null, "confidence": "news", "note": "Restored in phases from 3 June"},
+      "shuttle_train": {"every_min": 8, "stations": ["SP12", "SP15"], "confidence": "official", "capacity_note": "Only as far as Cheras, it did not cross the break"},
+      "buses": {"count": 8, "confidence": "official", "note": "4 buses from Hang Tuah to Pandan Jaya, and 2 each way from Hang Tuah to Cheras"},
       "timeline": [
-        {"time": "06:15", "what": "乘客说在 Chan Sow Lin 附近遇到事故", "confidence": "post"},
-        {"time": "16:54", "what": "新闻：Maluri 至 Chan Sow Lin 已有接驳列车，每 8 分钟一班", "confidence": "news"}
+        {"time": "06:15", "what": "Passengers report an accident near Chan Sow Lin", "confidence": "post"},
+        {"time": "16:54", "what": "News: a shuttle train now runs from Maluri to Chan Sow Lin every 8 minutes", "confidence": "news"}
       ],
-      "warning": "前一天是假期，平常值较难估计。closed_edges 是早上的情况，下午已经改变。",
+      "warning": "The day before was a holiday, so usual numbers are harder to estimate. closed_edges is the situation in the morning, it changed in the afternoon.",
       "sources": [
         "https://myrapid.com.my/kelewatan-tren-laluan-ampang-sri-petaling-15/",
         "https://www.nst.com.my/amp/news/nation/2026/05/1450390/repair-works-ampangsri-petaling-lrt-line-under-way",

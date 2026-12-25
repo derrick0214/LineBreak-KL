@@ -1,4 +1,4 @@
-"""用 12 月 8 日（只有巴士）比较三种派车方法。单层巴士 58 人。来回 42、70、95 分钟来自 data/bus_drive_times.csv 加上下客。"""
+"""Compares three ways to dispatch on 8 December (buses only). Single-deckers with 58 people. Round trips of 42, 70 and 95 minutes come from data/bus_drive_times.csv plus boarding time."""
 import csv
 import json
 from collections import defaultdict
@@ -19,7 +19,7 @@ for o, _, n in od:
     ent[o] += n
 for cyc in (42, 70, 95):
     cap = 58 * 60 / cyc
-    print("来回", cyc, "分钟  每小时要接驳", round(sum(need.values())), {net.name[g]: round(n) for g, n in need.items()})
+    print("Round trip", cyc, "minutes, people per hour needing a shuttle", round(sum(need.values())), {net.name[g]: round(n) for g, n in need.items()})
     for b in (6, 12, 18, 24, 30, 36, 42):
         a = [D.split_by_weight({g: 1 for g in need}, b), D.split_by_weight({g: ent[g] for g in need}, b), D.split_ours(need, b, cap)]
         print(b, [round(D.left_behind(need, x, cap)) for x in a], dict(a[2]))

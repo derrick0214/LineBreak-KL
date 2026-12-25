@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { loadIncidentTrips } from "../src/data/load";
-import { inEnglish } from "../src/story/english";
 import { loadDay, REAL_TRIPS } from "../src/story/incident";
 import { metresBetween, parseRoutes, seeded, trackStretches } from "../src/scene/geometry";
 import { base, IDS, incident, KINDS, read, readAnswer, sum } from "./helpers";
@@ -11,24 +10,24 @@ const day = days.A!;
 const m = { ...day, ...day.peak(day.defaults) };
 const stretches = trackStretches(net, parseRoutes(await read("lines.geojson")));
 
-describe("11 月 26 日 8 点至 9 点", () => {
-  it("两个折返站的人柱最高", () => {
+describe("26 November, 8 am to 9 am", () => {
+  it("the columns at the two turn-back stations are the tallest", () => {
     const tallest = [...m.pillars].sort((a, b) => b.people - a.people).slice(0, 2);
     expect(tallest.map((p) => p.gate).sort()).toEqual(["KJ25", "KJ28"]);
     expect(tallest.every((p) => p.turnback)).toBe(true);
   });
 
-  it("画面上的占比跟 docs/FINDINGS.md 一致", () => {
+  it("the shares on screen match docs/FINDINGS.md", () => {
     expect(Math.round(m.entryShare * 100)).toBe(36);
     expect(Math.round(m.demandShare * 100)).toBe(68);
   });
 
-  it("四根人柱加起来 = 全天接驳人数 × 那个小时的比例", () => {
+  it("the four columns add up to the day's shuttle demand × that hour's share", () => {
     expect(sum(m.pillars.map((p) => p.people))).toBeCloseTo(50747 * base.hourShare[8]!, -1);
     for (const p of m.pillars) expect(p.byTrain + p.waiting).toBeCloseTo(p.people, 6);
   });
 
-  it("断口上不画车上的人", () => {
+  it("nobody is drawn in a train on the break", () => {
     for (const key of m.closed) {
       const [a, b] = net.tracks.get(key)!;
       for (const way of [`${a}>${b}`, `${b}>${a}`]) {
@@ -39,8 +38,8 @@ describe("11 月 26 日 8 点至 9 点", () => {
   });
 });
 
-describe("路线图", () => {
-  it("每个站都贴在自己的路线上，差不超过 150 米", () => {
+describe("route map", () => {
+  it("every station sits on its own route, within 150 metres", () => {
     for (const [key, [a, b]] of net.tracks) {
       const s = stretches.get(key)!;
       for (const [id, at] of [[a, s.from], [b, s.to]] as const) {
@@ -50,38 +49,38 @@ describe("路线图", () => {
     }
   });
 
-  it("同一个种子，每次的随机数一样", () => {
+  it("the same seed gives the same random numbers every time", () => {
     const [a, b] = [seeded(26), seeded(26)];
     expect(Array.from({ length: 5 }, a)).toEqual(Array.from({ length: 5 }, b));
   });
 });
 
-describe("四场断线", () => {
-  it("当天真实的变化，跟 reference/fair_check.json 一致", async () => {
+describe("four disruptions", () => {
+  it("the real change that day matches reference/fair_check.json", async () => {
     const fair = await readAnswer<Record<string, Record<string, number>>>("fair_check.json");
     for (const id of IDS) for (const kind of KINDS) expect(Math.abs(100 * days[id]!.change![kind] - fair[id]![kind]!), `${id} ${kind}`).toBeLessThanOrEqual(0.1);
   });
 
-  it("人柱放在对的站，折返站也对", () => {
+  it("columns stand at the right stations, and so do the turn-back stations", () => {
     const at = (id: string) => days[id]!.peak(days[id]!.defaults).pillars;
     expect(at("B").filter((p) => p.turnback).map((p) => p.gate)).toEqual(["KJ20", "KJ25"]);
     expect(at("C").map((p) => p.gate)).toEqual(["KJ15", "KJ16"]);
-    // 从 Putra Heights 来的列车停在 SP15，但人在 SP12 等接驳
+    // Trains from Putra Heights stop at SP15, but people wait for a shuttle at SP12
     expect(at("D").filter((p) => p.turnback).map((p) => p.gate)).toEqual(["AG10", "AG14", "SP12"]);
   });
 
-  it("5 月 28 日的接驳列车没有穿过断口，不能算它载人过去", () => {
+  it("The shuttle train on 28 May did not cross the break, so it must not count as carrying people over", () => {
     expect(days.D!.shuttle).toMatchObject({ crosses: false });
     for (const p of days.D!.peak(days.D!.defaults).pillars) expect(p.byTrain).toBe(0);
   });
 
-  it("巴士数量找不到时说不知道，不当成知道是 0", () => {
+  it("if the number of buses was not found, say unknown and do not pretend it is 0", () => {
     expect(incident("C").buses.count).toBeNull();
     expect(days.C!.knownBuses).toBeNull();
     expect([days.A!, days.B!, days.D!].map((d) => d.knownBuses)).toEqual([6, 6, 8]);
   });
 
-  it("没有资料的线要标出来，也不画人", () => {
+  it("lines without data are marked, and nobody is drawn on them", () => {
     expect([days.A!, days.B!].map((d) => d.missingLines)).toEqual([[], []]);
     for (const d of [days.C!, days.D!]) {
       expect(d.missingLines).toEqual(["SA"]);
@@ -89,7 +88,7 @@ describe("四场断线", () => {
     }
   });
 
-  it("巴士去的站都在同一条线上", () => {
+  it("buses only drive to stations on the same line", () => {
     for (const d of Object.values(days)) {
       for (const [gate, { line, to }] of d.mainStop) {
         for (const g of [gate, to]) expect(net.platformsAt(g).some((p) => net.stations.get(p)!.line === line)).toBe(true);
@@ -98,16 +97,16 @@ describe("四场断线", () => {
   });
 });
 
-describe("派车面板", () => {
+describe("dispatch panel", () => {
   const people = (s = day.defaults) => day.dispatch(s).plan.backlogAtEnd;
 
-  it("一开始用公告的 6 辆巴士和原本的假设", () => {
+  it("starts with the 6 buses in the notice and the original assumptions", () => {
     expect(day.defaults).toEqual({
       buses: [{ count: 6, arrivesAt: 0 }], durationMin: 120, busCycleMin: 30, busSeats: 58, cityShare: 0.5, trainCapacity: 472, trainEveryMin: 12,
     });
   });
 
-  it("改任何一个数字，结果都会跟着变", () => {
+  it("changing any number changes the result", () => {
     const busy = { ...day.defaults, cityShare: 0.8, durationMin: 60 };
     const start = people(busy);
     expect(people({ ...busy, buses: [{ count: 12, arrivesAt: 0 }] })).toBeLessThan(start);
@@ -118,8 +117,8 @@ describe("派车面板", () => {
     expect(people({ ...busy, cityShare: 0.5 })).toBeLessThan(start);
   });
 
-  it("最多人在等的那一刻，我们的方法不会输；最后剩几人，只在巴士很少时可能输一点", () => {
-    // 派车时没有预计列车等一下会帮哪个站，所以巴士很少时不一定最好。docs/FINDINGS.md 有写。
+  it("our method never loses at the peak. People left at the end may be slightly worse, only with very few buses", () => {
+    // The plan does not foresee which station the trains will help next, so with very few buses it is not always best. See docs/FINDINGS.md.
     const worse: string[] = [];
     let behind = 0;
     for (const cityShare of [0.2, 0.35, 0.5, 0.65, 0.8]) {
@@ -138,7 +137,7 @@ describe("派车面板", () => {
     expect(behind).toBeLessThan(65);
   });
 
-  it("当天真实的趟数，跟 data/ 重算的一样", async () => {
+  it("the real trips that day match a recount of data/", async () => {
     const trips = await loadIncidentTrips(read, "A");
     const number = (gate: string) => (gate.startsWith("KJ") ? Number(gate.slice(2)) : NaN);
     const used = trips.filter((t) => {
@@ -149,7 +148,7 @@ describe("派车面板", () => {
   });
 });
 
-it("data/ 里会显示的中文都有英文", () => {
-  const shown = Object.values(days).flatMap((d) => [d.busNote, d.cycleNote, ...d.notices.flatMap((n) => [inEnglish(n.what), n.note ? inEnglish(n.note) : ""])]);
+it("everything shown from data/ is in English", () => {
+  const shown = Object.values(days).flatMap((d) => [d.busNote, d.cycleNote, ...d.notices.flatMap((n) => [n.what, n.note ?? ""])]);
   expect(shown.filter((text) => /[\u4e00-\u9fff]/.test(text))).toEqual([]);
 });

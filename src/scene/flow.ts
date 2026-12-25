@@ -1,22 +1,22 @@
-/** 车上的人：光点沿着自己那段轨道一直走，走到底就从头再来，所以每段的人数不变。 */
+/** People on trains: dots move along their own track and start over at the end, so the number on each track stays the same. */
 import { offset, seeded, type Stretch } from "./geometry";
 
-/** 每段轨道先切成很多小格，播放时只要查表 */
+/** Cut every track into small steps first, so playback only has to look things up */
 const CELLS = 32;
 
 export class Flow {
   readonly count: number;
   private readonly cells: Float32Array;
-  /** 每个光点在哪一段、从哪里开始、那段车程几分钟 */
+  /** For each dot: its track, where it starts, and how many minutes that track takes */
   private readonly stretch: Uint16Array;
   private readonly phase: Float32Array;
   private readonly minutes: Float32Array;
   private readonly aside: Float32Array;
-  /** 人少的时候，先不画号码大的 */
+  /** When there are fewer people, leave out the dots with high numbers first */
   private readonly rank: Float32Array;
   private readonly out: Float32Array;
 
-  /** aboard 的 key 是「月台>月台」 */
+  /** The key of aboard is "platform>platform" */
   constructor(
     aboard: ReadonlyMap<string, number>,
     peoplePerDot: number,
@@ -35,7 +35,7 @@ export class Flow {
       const [from, to] = way.split(">") as [string, string];
       const s = stretchOf(from, to);
       for (let i = 0; i <= CELLS; i++) cells.push(...s.route.path.at(s.from + ((s.to - s.from) * i) / CELLS));
-      // 不够一个光点时按机会画，总数才不会偏
+      // Less than one dot is drawn by chance, so the total stays right
       const dots = Math.floor(people / peoplePerDot + random());
       for (let i = 0; i < dots; i++) {
         stretch.push(index);
@@ -57,7 +57,7 @@ export class Flow {
     this.out = new Float32Array(this.count * 3);
   }
 
-  /** 走了几分钟之后，每个光点的位置：[经度, 纬度, 高度, ...]。busy：人数是原本的几成。 */
+  /** Position of every dot after some minutes: [longitude, latitude, height, ...]. busy: share of the original number of people. */
   at(ride: number, busy: number): Float32Array {
     const { cells, stretch, phase, minutes, aside, rank, out } = this;
     let n = 0;

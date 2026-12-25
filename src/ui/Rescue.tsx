@@ -1,20 +1,20 @@
 import { Component, type ReactNode } from "react";
 
 interface Props {
-  /** 换了这个就再试一次 */
+  /** Tries again when this changes */
   page: string;
   onBack: () => void;
   children: ReactNode;
 }
 
-/** 画面算到一半出错时，不要只剩黑屏：说明一声，给一个按钮走回去 */
+/** If drawing breaks halfway, do not leave a black screen: say so and offer a way back */
 export class Rescue extends Component<Props, { broken: string | null }> {
   state = { broken: null as string | null };
 
   static getDerivedStateFromProps = ({ page }: Props, { broken }: { broken: string | null }) => (broken !== null && broken !== page ? { broken: null } : null);
 
   componentDidCatch(error: unknown) {
-    console.error(error); // 细节给开发的人看
+    console.error(error); // Details for developers
     this.setState({ broken: this.props.page });
   }
 
@@ -28,7 +28,7 @@ export class Rescue extends Component<Props, { broken: string | null }> {
     return (
       <div className="failed" role="alert">
         <p>This view could not be drawn.</p>
-        <button type="button" onClick={this.back}>Back to Cut a segment</button>
+        <button type="button" onClick={this.back}>Back to Cut a line</button>
       </div>
     );
   }

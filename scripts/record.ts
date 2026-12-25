@@ -1,7 +1,7 @@
 /**
- * 把 90 秒故事录成 MP4：npm run record
+ * Records the 90-second story as an MP4: npm run record
  *
- * 用离线版一格一格拍，再合成。电脑慢也不会卡，每次录出来都一样。没有声音，讲的人自己讲。
+ * Shoots the offline version frame by frame and then puts it together, so a slow computer never stutters and every recording is the same. No sound, the speaker talks over it.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { cpus } from "node:os";
@@ -15,13 +15,13 @@ const FPS = 30;
 const SECONDS = 90;
 const SIZE = { width: 1920, height: 1080 };
 
-if (!existsSync(PAGE)) throw new Error("先跑 npm run offline");
+if (!existsSync(PAGE)) throw new Error("Run npm run offline first");
 const total = FPS * SECONDS;
 const frameFile = (i: number) => `${FRAMES}/${String(i).padStart(5, "0")}.jpg`;
 rmSync(FRAMES, { recursive: true, force: true });
 mkdirSync(FRAMES, { recursive: true });
 
-/** 拍第 from 到 to 格 */
+/** Shoot frames from up to to */
 async function shoot(browser: Browser, from: number, to: number) {
   const page = await browser.newPage({ viewport: SIZE });
   await page.goto(`${pathToFileURL(PAGE).href}#talk`);
@@ -37,7 +37,7 @@ async function shoot(browser: Browser, from: number, to: number) {
         }),
       i / FPS,
     );
-  await seek(from); // 第一格先等字体和底图
+  await seek(from); // Wait for fonts and the base map before the first frame
   await page.waitForTimeout(1500);
   for (let i = from; i < to; i++) {
     await seek(i);
@@ -56,7 +56,7 @@ await Promise.all(
     await browser.close();
   }),
 );
-console.log(`拍了 ${total} 格，${Math.round((Date.now() - started) / 1000)} 秒`);
+console.log(`Shot ${total} frames in ${Math.round((Date.now() - started) / 1000)} seconds`);
 
 const browser = await chromium.launch({ channel: "msedge" });
 const page = await browser.newPage();
@@ -94,4 +94,4 @@ await (await saving).saveAs(OUT);
 await browser.close();
 rmSync(FRAMES, { recursive: true, force: true });
 writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet. Choose \"90-second story\" at the top and it starts playing. Press Space to pause.\r\nLineBreak-KL-90s.mp4 is a silent recording of the same story.\r\n");
-console.log(`做好了：${OUT}，${(readFileSync(OUT).length / 1e6).toFixed(1)} MB，共 ${Math.round((Date.now() - started) / 1000)} 秒`);
+console.log(`Done: ${OUT}, ${(readFileSync(OUT).length / 1e6).toFixed(1)} MB, took ${Math.round((Date.now() - started) / 1000)} seconds`);

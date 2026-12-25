@@ -1,32 +1,32 @@
 /**
- * 一列 LRT：四节车厢沿着轨道转弯，头尾两节是斜车头，车窗亮着灯。
- * 只画大概的样子，没有用营运公司的标志和涂装。画得比真车大，远处才看得到。
+ * An LRT train: four cars that bend along the track, slanted noses at both ends, lit windows.
+ * Only roughly the right look, without the operator's logo or livery. Larger than a real train so it can be seen from far away.
  */
 import { type Block, heading, onVehicle } from "./block";
 import type { LngLat, RoutePath } from "./geometry";
 import { NIGHT, type Rgb, type Tone } from "./palette";
 
-/** 列车在路线上哪里 */
+/** Where the train is on its route */
 export interface Train {
   path: RoutePath;
-  /** 离路线起点几米 */
+  /** Metres from the start of the route */
   from: number;
   length: number;
-  /** 往哪边开：1 = 离起点越来越远。两个方向各走一边，才不会叠在一起。 */
+  /** Which way it runs: 1 = away from the start. Each direction keeps to its own side so they do not overlap. */
   way: 1 | -1;
-  /** 离断口几米。远的看不清，画简单一点，画面才不会卡。 */
+  /** Metres from the break. Distant trains are hard to see, so draw them simply and keep playback smooth. */
   away: number;
 }
 
 const CARS = 4;
-/** 几米以外画简单的（断口 3 公里时） */
+/** Beyond this many metres use the simple version (for a 3 km break) */
 const NEAR = 5500;
-/** 车厢之间的缝，是一节车厢的几成 */
+/** Gap between cars, as a share of a car */
 const GAP = 0.05;
-/** 每节车厢三段亮着的车窗，中间是车门 */
+/** Three lit windows per car with doors in between */
 const WINDOWS = [-0.52, 0, 0.52];
 
-/** 从下往上：高度占车高几成、颜色。stripe 是那条线的颜色 */
+/** From the bottom up: share of the height, and colour. stripe is the colour of the line */
 const layersOf = (stripe: Rgb, { body, frame, glass, roof }: Tone["train"]): { from: number; to: number; color: Rgb; inset: number }[] => [
   { from: 0, to: 0.14, color: frame, inset: 0.12 },
   { from: 0.14, to: 0.36, color: body, inset: 0 },
@@ -39,7 +39,7 @@ const layersOf = (stripe: Rgb, { body, frame, glass, roof }: Tone["train"]): { f
 export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale: number, tone: Tone = NIGHT): Block[] {
   const { body, frame, glass, window, roof } = tone.train;
   const width = 60 * scale;
-  /** 靠自己方向的左边走 */
+  /** Runs on the left in its own direction */
   const aside = way * 36 * scale;
   const tall = 72 * scale;
   const plain = away > NEAR * scale;
@@ -51,7 +51,7 @@ export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale
     const middle: LngLat = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     const at = onVehicle(middle, heading(a, b), car, width, aside);
     const [back, front] = [i === 0, i === CARS - 1];
-    /** lean：斜车头，越高缩得越多 */
+    /** lean: the slanted nose, further back the higher it gets */
     const outline = (inset: number, lean: number, up: number) => {
       const w = 1 - inset;
       const tip = 1 - inset * 0.4 - lean * 0.2;
@@ -69,7 +69,7 @@ export function lrt({ path, from, length, way, away }: Train, stripe: Rgb, scale
       const half = 0.19;
       blocks.push({ outline: [at(x - half, -0.99, 0.5 * tall), at(x + half, -0.99, 0.5 * tall), at(x + half, 0.99, 0.5 * tall), at(x - half, 0.99, 0.5 * tall)], height: 0.23 * tall, color: window });
     }
-    // 车头的挡风玻璃，和车顶的冷气
+    // The windscreen, and the air conditioning on the roof
     for (const [is, way] of [[front, 1], [back, -1]] as const) {
       if (is) blocks.push({ outline: [at(way * 0.7, -0.99, 0.46 * tall), at(way * 0.93, -0.6, 0.46 * tall), at(way * 0.93, 0.6, 0.46 * tall), at(way * 0.7, 0.99, 0.46 * tall)], height: 0.31 * tall, color: glass });
     }

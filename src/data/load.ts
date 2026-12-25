@@ -1,16 +1,16 @@
 /**
- * 读取 data/ 里的资料，跟计算分开。
- * read 由外面传入：测试读硬盘，网页用 fetch。
+ * Reads the files in data/, kept apart from the calculations.
+ * read is passed in: tests read from disk, the page uses fetch.
  */
 import { Network, type Track, type Trip } from "../engine/network";
 import type { Assumptions, Incident, IncidentId } from "../engine/scenarios";
 
 export type Read = (file: string) => Promise<string>;
 
-/** 平常人数，加上当天真实人数。from 和 to 是闸口编号 */
+/** Usual number of people plus the real number that day. from and to are gate ids */
 export interface IncidentTrip extends Trip {
   actual: number;
-  /** true = 平常人数是用反方向代替的 */
+  /** true = the usual number was filled in from the opposite direction */
   estimated: boolean;
 }
 
@@ -41,7 +41,7 @@ export async function loadBase(read: Read): Promise<BaseData> {
   );
   const hourShare = new Array<number>(24).fill(NaN);
   for (const r of parseCsv(hours!, ["hour", "share_percent"])) hourShare[toNumber(r.hour)] = toNumber(r.share_percent) / 100;
-  if (hourShare.length !== 24 || hourShare.some(Number.isNaN)) throw new Error("每小时比例没有齐 24 个小时");
+  if (hourShare.length !== 24 || hourShare.some(Number.isNaN)) throw new Error("The hourly shares do not cover all 24 hours");
   return {
     net,
     hourShare,
@@ -50,7 +50,7 @@ export async function loadBase(read: Read): Promise<BaseData> {
   };
 }
 
-/** 平常工作日 */
+/** An ordinary weekday */
 export async function loadTypicalTrips(read: Read): Promise<Trip[]> {
   return parseCsv(await read("od_typical_weekday.csv"), ["from", "to", "normal"]).map((r) => ({
     from: r.from,
@@ -69,7 +69,7 @@ export async function loadIncidentTrips(read: Read, id: IncidentId): Promise<Inc
   }));
 }
 
-/** 平常工作日，某条线在某一分钟（从午夜算起）几分钟一班车 */
+/** On an ordinary weekday, minutes between trains on a line at a given minute (counted from midnight) */
 export async function loadHeadway(read: Read, line: string): Promise<(minute: number) => number> {
   const minutes = (s: string) => toNumber(s.split(":")[0]!) * 60 + toNumber(s.split(":")[1]!);
   const table = parseCsv(await read("headways_weekday.csv"), ["line", "start_time", "end_time", "headway_secs"])
@@ -77,30 +77,30 @@ export async function loadHeadway(read: Read, line: string): Promise<(minute: nu
     .map((r) => ({ from: minutes(r.start_time), to: minutes(r.end_time), every: toNumber(r.headway_secs) / 60 }));
   return (minute) => {
     const row = table.find((r) => r.from <= minute && minute < r.to);
-    if (!row) throw new Error(`找不到 ${line} 线第 ${minute} 分钟的班次`);
+    if (!row) throw new Error(`No headway found for line ${line} at minute ${minute}`);
     return row.every;
   };
 }
 
-/** 只支持没有引号的 CSV。格式不对就报错，不会静静读错。 */
+/** Only supports CSV without quotes. Throws on a bad format instead of quietly misreading it. */
 export function parseCsv<K extends string>(text: string, columns: readonly K[]): Record<K, string>[] {
   const [head, ...lines] = text.replace(/^\uFEFF/, "").trim().split(/\r?\n/);
   const names = head!.split(",");
   const at = columns.map((c) => {
     const i = names.indexOf(c);
-    if (i < 0) throw new Error(`CSV 少了 ${c} 这一栏`);
+    if (i < 0) throw new Error(`The CSV is missing the column ${c}`);
     return i;
   });
   return lines.map((line, n) => {
     const cells = line.split(",");
-    if (cells.length !== names.length || line.includes('"')) throw new Error(`CSV 第 ${n + 2} 行格式不对：${line}`);
+    if (cells.length !== names.length || line.includes('"')) throw new Error(`CSV line ${n + 2} has the wrong format: ${line}`);
     return Object.fromEntries(columns.map((c, i) => [c, cells[at[i]!]!])) as Record<K, string>;
   });
 }
 
-/** 空格子不能当成 0 */
+/** An empty cell must not become 0 */
 function toNumber(s: string): number {
   const n = s.trim() === "" ? NaN : Number(s);
-  if (!Number.isFinite(n)) throw new Error(`不是数字：「${s}」`);
+  if (!Number.isFinite(n)) throw new Error(`Not a number: "${s}"`);
   return n;
 }

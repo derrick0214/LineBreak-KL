@@ -16,24 +16,24 @@ const contrast = (a: readonly number[], b: readonly number[]) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-it("夜晚有的颜色，白天都有", () => {
+it("every night colour also has a day colour", () => {
   const colours = [...night].filter(([name]) => !["chinese", "mono"].includes(name)).map(([name]) => name);
   expect(colours.length).toBeGreaterThan(30);
   expect(colours.filter((name) => !day.has(name))).toEqual([]);
 });
 
-it("两种颜色的字都看得清楚（对比至少 4.5）", () => {
+it("text is easy to read in both sets (contrast of at least 4.5)", () => {
   for (const [name, vars] of [["night", night], ["day", day]] as const) {
     for (const back of ["night", "panel", "pop"]) {
       for (const word of ["text", "quiet", "waiting", "bus", "soft", "small-name"]) {
         expect(contrast(rgbOf(vars.get(word)!), rgbOf(vars.get(back)!)), `${name}: ${word} on ${back}`).toBeGreaterThanOrEqual(4.5);
       }
     }
-    expect(contrast(rgbOf(vars.get("text")!), rgbOf(vars.get("raised")!)), `${name}: 选中的按钮`).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(rgbOf(vars.get("text")!), rgbOf(vars.get("raised")!)), `${name}: selected button`).toBeGreaterThanOrEqual(4.5);
   }
 });
 
-it("地图上的线、人和巴士跟底色分得开", () => {
+it("lines, people and buses on the map stand out from the background", () => {
   for (const tone of [NIGHT, DAY]) {
     const ground = rgbOf(tone.ground);
     for (const key of ["waiting", "carried", "riding", "rerouted", "bus", "break", "mark"] as const) {

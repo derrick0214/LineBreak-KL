@@ -1,8 +1,8 @@
 /**
- * npm run dev 和 npm run preview 时，本机多两个网址：
- *   GET  /api/ai    AI 能不能用、考过试没有
- *   POST /api/read  { kind, text } -> 填好的表
- * 只给同一个网页用。没有 key 时网页照样能手动填。
+ * npm run dev and npm run preview get two more local URLs:
+ *   GET  /api/ai    whether the AI can be used and has passed its test
+ *   POST /api/read  { kind, text } -> the filled form
+ * Only for this page. Without a key the page still works by hand.
  */
 import { existsSync, readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -12,13 +12,13 @@ import { read, ReadError } from "./read.ts";
 
 const MOST_LETTERS = 6000;
 
-/** key 只从 .env 或环境变量来 */
+/** The key comes only from .env or an environment variable */
 export function hasKey(): boolean {
   if (!process.env.ILMU_API_KEY && existsSync(".env")) process.loadEnvFile(".env");
   return Boolean(process.env.ILMU_API_KEY);
 }
 
-/** 盲测结果：true 赢过规则，false 没赢，null 还没考 */
+/** Blind test result: true = beat the rules, false = did not, null = not taken */
 export function examResult(kind: Kind): boolean | null {
   const file = `exam/results/${kind}_blind.json`;
   if (!existsSync(file)) return null;
@@ -28,7 +28,7 @@ export function examResult(kind: Kind): boolean | null {
 
 type Reader = (kind: Kind, text: string) => Promise<{ reading: unknown }>;
 
-/** refuse：正式网站用来挡掉问太多次的人，回 null 就是可以问 */
+/** refuse: the live site uses it to stop people who ask too often. null means go ahead */
 export async function handle(req: IncomingMessage, res: ServerResponse, reader: Reader = read, refuse: () => string | null = () => null): Promise<boolean> {
   const send = (status: number, body: unknown) => {
     res.statusCode = status;
@@ -39,12 +39,12 @@ export async function handle(req: IncomingMessage, res: ServerResponse, reader: 
   const path = req.url?.split("?")[0];
   if (path === "/api/ai" && req.method === "GET") {
     const ready = hasKey();
-    // 考输给规则的就不用 AI
+    // Do not use the AI if it lost to the rules
     return send(200, Object.fromEntries((["speech", "notice"] as const).map((k) => [k, { ready: ready && examResult(k) !== false, examined: examResult(k) !== null }])));
   }
   if (path !== "/api/read") return false;
   if (req.method !== "POST") return send(405, { error: "POST only." });
-  // 别的网站不能借这台电脑的 key
+  // Other sites must not borrow this computer's key
   const origin = req.headers.origin;
   if (!origin || new URL(origin).host !== req.headers.host || !req.headers["content-type"]?.startsWith("application/json")) {
     return send(403, { error: "Only this site can use it." });

@@ -1,38 +1,47 @@
 /**
- * 马来西亚半岛：海、主要道路、建筑，还有小小的地名。镜头平常只看 KL。
- * 底图来自 OpenFreeMap。下载不到时只剩底色，路线和人柱照样显示。
+ * The Malaysian peninsula: sea, main roads, buildings and small place names. The camera normally shows only KL.
+ * The base map comes from OpenFreeMap. If it cannot load, only the background is left and the lines and columns still show.
  */
 import type { GeoJSONSource, Map as MapView, StyleSpecification } from "maplibre-gl";
 import type { LngLat } from "./geometry";
 import { PACKED } from "./pack";
+import skyline from "./skyline.json";
 import type { Tone } from "./palette";
 
 const roads = (classes: string[]) => ["in", ["get", "class"], ["literal", classes]] as never;
 
 const place = (...classes: string[]) => ["in", ["get", "class"], ["literal", classes]];
 
-/** 地名先放正中间，会撞到别的东西就往旁边移 */
+/** Place names go in the middle first and step aside if they touch something */
 const SIDES: ("center" | "bottom" | "top" | "left" | "right")[] = ["center", "bottom", "top", "left", "right"];
 const AREAS = ["town", "suburb"];
 const QUARTERS = ["quarter", "neighbourhood"];
 
-/** 西马大概的范围：只写自己国家的城市，不写泰国、印尼和新加坡的 */
+/** Rough outline of Peninsular Malaysia: only its own cities, none from Thailand, Indonesia or Singapore */
 const PENINSULA = {
   type: "Polygon",
   coordinates: [[[99.6, 6.5], [100.1, 6.75], [100.4, 6.52], [101, 5.72], [101.8, 5.75], [102.1, 6.26], [102.6, 6.3], [103.9, 4.5], [104.5, 2.5], [104.35, 1.3], [104.05, 1.38], [103.85, 1.47], [103.65, 1.42], [103.4, 1.2], [102, 1.95], [101.1, 2.6], [100.4, 3.7], [99.9, 5.2], [99.6, 6.5]]],
 };
 
-/** 字用网页自己的字体画，所以没有网络也写得出来 */
+/** Text uses the page's own font, so it works without a network */
 const lettering = { "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]] as never, "text-font": ["IBM Plex Sans Variable"], "text-max-width": 8 };
 
-/** 离车站几米以内算路网附近 */
+/** How many times taller the city-centre towers are drawn from far away */
+const TALLER = 2.2;
+
+/** Show or hide the city-centre towers */
+export function showSkyline(map: MapView, on: boolean): void {
+  map.setPaintProperty("skyline", "fill-extrusion-opacity", on ? 0.92 : 0);
+}
+
+/** Within this many metres of a station counts as near the network */
 const NEARBY = 3500;
 
-/** 小方块多大，和隔多远放一个。远处的会缩小，所以要叠着放。 */
+/** Size of the small tiles and how far apart to put them. Distant ones shrink, so they overlap. */
 const TILE = 40;
 const EVERY = 22;
 
-/** 这些地方（画面上的 [左, 上, 右, 下]）不写底图的地名；跟我们写的站名一样的地名也不写，才不会出现两次。tracks：轨道上的点，地名会往旁边移开。 */
+/** No base map names in these places ([left, top, right, bottom] on screen), and none that repeat a station name of ours. tracks: points along the lines, which names step away from. */
 export function keepOut(map: MapView, stations: readonly LngLat[], tracks: readonly LngLat[], boxes: readonly (readonly number[])[], names: readonly string[], ground: (x: number, y: number) => LngLat, fromZoom: number) {
   for (const [name, size] of [["blank", TILE], ["thin", 10]] as const) {
     if (!map.hasImage(name)) map.addImage(name, { width: size, height: size, data: new Uint8Array(size * size * 4) });
@@ -49,7 +58,7 @@ export function keepOut(map: MapView, stations: readonly LngLat[], tracks: reado
     features: [["blank", coordinates], ["thin", tracks]].map(([icon, at]) => ({ type: "Feature", properties: { icon }, geometry: { type: "MultiPoint", coordinates: at as LngLat[] } })),
   });
   map.setLayerZoomRange("busy", fromZoom, 24);
-  // 远看时只写路网附近的地名；Serendah、Rawang 这些远郊，拉近了才写
+  // From far away only show names near the network. Outer suburbs such as Serendah and Rawang appear when closer
   const close = ["any", [">=", ["zoom"], 12], ["<", ["distance", { type: "MultiPoint", coordinates: stations }], NEARBY]];
   for (const [id, classes] of [["areas", AREAS], ["quarters", QUARTERS]] as const) {
     map.setFilter(id, ["all", place(...classes), close, ["!", ["in", ["coalesce", ["get", "name:latin"], ["get", "name"], ""], ["literal", names]]]] as never);
@@ -66,8 +75,10 @@ export function basemap(tone: Tone): StyleSpecification {
         ...(PACKED ? { tiles: ["pack://{z}/{x}/{y}"], maxzoom: 14 } : { url: "https://tiles.openfreemap.org/planet" }),
         attribution: "© OpenStreetMap contributors, OpenFreeMap",
       },
-      // 我们自己的字和柱子在哪里，见 keepOut
+      // Where our own labels and columns are, see keepOut
       busy: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      // Taller buildings in the city centre. The base map has none from far away, so we bring our own (scripts/skyline.ts)
+      skyline: { type: "geojson", data: skyline as GeoJSON.FeatureCollection },
     },
     light: { anchor: "map", position: [1.2, 250, 50], color: tone.sun, intensity: 0.35 },
     layers: [
@@ -104,6 +115,19 @@ export function basemap(tone: Tone): StyleSpecification {
         },
       },
       {
+        // Only on the cutting page. Drawn taller from far away so they can be seen, back to their real height up close
+        id: "skyline",
+        type: "fill-extrusion",
+        source: "skyline",
+        maxzoom: 13,
+        paint: {
+          "fill-extrusion-color": tone.skyline,
+          "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 11, ["*", TALLER, ["get", "h"]], 13, ["get", "h"]],
+          "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 11, ["*", TALLER, ["get", "b"]], 13, ["get", "b"]],
+          "fill-extrusion-opacity": 0,
+        },
+      },
+      {
         id: "borders",
         type: "line",
         source: "city",
@@ -124,12 +148,12 @@ export function basemap(tone: Tone): StyleSpecification {
           "text-size": ["match", ["get", "name:latin"], "Kuala Lumpur", 17, 12] as never,
           "symbol-sort-key": ["match", ["get", "name:latin"], "Kuala Lumpur", -1, ["get", "rank"]] as never,
           "text-padding": 6,
-          // KL 的字写在轨道上面，不要压在一起
+          // Put KL above the tracks so they do not overlap
           "text-offset": ["match", ["get", "name:latin"], "Kuala Lumpur", ["literal", [0, -1.7]], ["literal", [0, 0]]] as never,
         },
         paint: { ...ink, "text-color": ["match", ["get", "name:latin"], "Kuala Lumpur", tone.capital, tone.town] as never },
       },
-      // 地区：Setapak、Bukit Bintang、Kuchai Lama……拉近了才写更小的花园和住宅区
+      // Areas: Setapak, Bukit Bintang, Kuchai Lama and so on. Smaller neighbourhoods appear only up close
       ...([
         ["areas", 10.5, AREAS, 11, 14, ["interpolate", ["linear"], ["zoom"], 10.5, 0.55, 12.5, 1]],
         ["quarters", 13.4, QUARTERS, 10, 22, 0.72],
@@ -143,17 +167,17 @@ export function basemap(tone: Tone): StyleSpecification {
         layout: { ...lettering, "text-variable-anchor": SIDES, "text-radial-offset": 0.7, "text-size": size, "text-padding": padding, "symbol-sort-key": ["get", "rank"] as never },
         paint: { ...ink, "text-color": tone.area, "text-opacity": opacity as never },
       })),
-      // 看不见的小方块，排在最上面，所以先占位；底图的地名就会让开
+      // Invisible tiles in the top layer, placed first, so the base map's names make way
       { id: "busy", type: "symbol", source: "busy", layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-padding": 0 } },
     ],
   };
 }
 
-/** 白天和夜晚切换：只换颜色，镜头、地名和占位都不动 */
+/** Switches between day and night: only the colours change, not the camera, names or reserved places */
 export function repaint(map: MapView, tone: Tone) {
   const { layers, light } = basemap(tone);
   for (const { id, ...layer } of layers) {
-    for (const [name, value] of Object.entries("paint" in layer ? layer.paint! : {})) map.setPaintProperty(id, name as never, value as never);
+    for (const [name, value] of Object.entries("paint" in layer ? layer.paint! : {})) if (name !== "fill-extrusion-opacity") map.setPaintProperty(id, name as never, value as never);
   }
   map.setLight(light!);
 }

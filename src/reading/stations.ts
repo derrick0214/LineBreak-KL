@@ -1,4 +1,4 @@
-/** Kelana Jaya 线的站名，照公告的写法。第一个是 KJ01，依次到 KJ37。 */
+/** Kelana Jaya line stations, spelled as in the notices. The first is KJ01, and so on to KJ37. */
 export const KJ_STATIONS = [
   "Gombak", "Taman Melati", "Wangsa Maju", "Sri Rampai", "Setiawangsa", "Jelatek", "Dato' Keramat", "Damai", "Ampang Park",
   "KLCC", "Kampung Baru", "Dang Wangi", "Masjid Jamek", "Pasar Seni", "KL Sentral", "Bangsar", "Abdullah Hukum", "Kerinchi",

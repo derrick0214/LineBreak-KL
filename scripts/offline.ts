@@ -1,10 +1,10 @@
 /**
- * 做离线版：一个 HTML 文件，双击就能开，不用网络、不用安装任何东西。
+ * Builds the offline version: one HTML file that opens with a double click, no network and nothing to install.
  *
- *   npm run offline          做出 offline/LineBreak-KL.html
- *   npm run offline tiles    重新下载街道底图（要上网），再做
+ *   npm run offline          makes offline/LineBreak-KL.html
+ *   npm run offline tiles    downloads the street map again (needs a network), then builds
  *
- * 底图来自 OpenFreeMap / OpenStreetMap（ODbL），只存这几场重播看得到的格子。
+ * The base map is from OpenFreeMap / OpenStreetMap (ODbL). Only tiles seen in these replays are kept.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
@@ -15,14 +15,14 @@ const OUT = "offline";
 const TILES = `${OUT}/tiles`;
 const FILE = `${OUT}/LineBreak-KL.html`;
 
-/** 把每一场从头走一遍，记下用到哪些格子 */
+/** Walk through every day from the start and note which tiles are used */
 async function saveTiles() {
   rmSync(TILES, { recursive: true, force: true });
   mkdirSync(TILES, { recursive: true });
   const server = await createServer({ server: { port: 5199, strictPort: true }, logLevel: "error" });
   await server.listen();
   const browser = await chromium.launch({ channel: "msedge" });
-  /** 格子的名字 -> 网址 */
+  /** Tile name -> URL */
   const wanted = new Map<string, string>();
   const visit = async (slug: string, width: number, height: number) => {
     const page = await browser.newPage({ viewport: { width, height } });
@@ -34,7 +34,11 @@ async function saveTiles() {
     await page.waitForSelector("[data-ready]");
     const slider = page.getByRole("slider", { name: "Timeline" });
     const end = (await slider.count()) ? Number(await slider.getAttribute("max")) : 0;
-    if (slug !== "talk") await page.waitForSelector("[data-arrived]"); // 从半岛飞到 KL，路上经过的底图也存下来
+    if (slug !== "talk") await page.waitForSelector("[data-arrived]"); // Also keep the tiles seen while flying from the peninsula to KL
+    if (slug === "pick") {
+      await page.waitForFunction(() => document.querySelector<HTMLElement>(".map")?.dataset.settled === "true", null, { timeout: 15_000 });
+      await page.getByRole("button", { name: "Choose from a list" }).click(); // The camera differs while the list is open
+    }
     await page.waitForTimeout(500);
     for (let t = 0; t <= end; t += t > 10 && t < 16 ? 0.5 : 2) {
       if (end) await slider.fill(String(t));
@@ -46,7 +50,7 @@ async function saveTiles() {
   for (const [w, h] of [[1920, 1080], [1366, 768], [2560, 1440], [390, 844]] as const) await Promise.all(slugs.map((s) => visit(s, w, h)));
   await browser.close();
   await server.close();
-  // 整个半岛的粗底图：离线时也可以拉远来看
+  // Coarse tiles for the whole peninsula, so zooming out works offline too
   const [sample] = [...wanted.values()];
   const column = (lng: number, z: number) => Math.floor(((lng + 180) / 360) * 2 ** z);
   const row = (lat: number, z: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
@@ -55,21 +59,21 @@ async function saveTiles() {
       for (let y = row(6.9, z); y <= row(1.1, z); y++) wanted.set(`${z}-${x}-${y}`, sample!.replace(/\/\d+\/\d+\/\d+\.pbf$/, `/${z}/${x}/${y}.pbf`));
     }
   }
-  // 走完再下载：镜头动得快时，浏览器可能来不及留住内容
+  // Download after the walk: when the camera moves fast the browser may not keep the content
   const list = [...wanted];
   await Promise.all(
     Array.from({ length: 8 }, async () => {
       for (let next = list.pop(); next; next = list.pop()) {
         const response = await fetch(next[1]);
-        if (!response.ok) throw new Error(`底图 ${next[0]} 下载不到：${response.status}`);
+        if (!response.ok) throw new Error(`Could not download base map tile ${next[0]}: ${response.status}`);
         writeFileSync(`${TILES}/${next[0]}.gz`, gzipSync(Buffer.from(await response.arrayBuffer()), { level: 9 }));
       }
     }),
   );
-  console.log(`存了 ${wanted.size} 格底图`);
+  console.log(`Saved ${wanted.size} tiles`);
 }
 
-/** 打包成一个可以直接放进 <script> 的档 */
+/** Bundle into one file that can go straight into a <script> */
 async function bundle(input: string) {
   const result = await build({
     mode: "offline",
@@ -80,17 +84,17 @@ async function bundle(input: string) {
   const files = (Array.isArray(result) ? result : [result]).flatMap((r) => ("output" in r ? r.output : []));
   return (what: string, ending: string): string => {
     const found = files.filter((f) => f.fileName.endsWith(ending));
-    if (found.length !== 1) throw new Error(`${what} 应该刚好一个，现在有：${files.map((f) => f.fileName).join("、")}`);
+    if (found.length !== 1) throw new Error(`Expected exactly one ${what}, got: ${files.map((f) => f.fileName).join(", ")}`);
     const f = found[0]!;
     return f.type === "chunk" ? f.code : Buffer.from(f.source).toString("utf8");
   };
 }
 
 async function pack() {
-  const worker = (await bundle("node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"))("后台程序", ".js");
+  const worker = (await bundle("node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs"))("map worker", ".js");
   const only = await bundle("index.html");
-  const app = only("主程序", ".js");
-  const css = only("样式", ".css");
+  const app = only("main program", ".js");
+  const css = only("stylesheet", ".css");
   const tiles = Object.fromEntries(readdirSync(TILES).map((n) => [n.replace(".gz", "").replaceAll("-", "/"), readFileSync(`${TILES}/${n}`).toString("base64")]));
   const safe = (code: string) => code.replaceAll("</script", "<\\/script").replaceAll("<!--", "<\\!--");
   const html = `<!doctype html>
@@ -111,9 +115,9 @@ async function pack() {
 </html>
 `;
   writeFileSync(FILE, html);
-  console.log(`做好了：${FILE}，${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB，底图 ${Object.keys(tiles).length} 格`);
+  console.log(`Done: ${FILE}, ${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB, ${Object.keys(tiles).length} tiles`);
 }
 
-rmSync(FILE, { force: true }); // 做失败时不要留下旧的，免得拿去录像
+rmSync(FILE, { force: true }); // If the build fails, do not leave an old file that might get recorded
 if (process.argv[2] === "tiles" || !existsSync(TILES)) await saveTiles();
 await pack();

@@ -1,58 +1,58 @@
-# 贴给 Claude Code 的提示词
+# Prompts for Claude Code
 
-## 第一次贴这段
-
-```
-我要做一个 hackathon 项目，叫《KL 断线》。资料都在这个文件夹里。
-
-先不要写代码。请依次读 CLAUDE.md、docs/PLAN.md、docs/FINDINGS.md，再看 data/ 和 reference/。
-读完后先跑 reference/ 里的测试，确认数据没有问题。
-
-然后用简单的中文告诉我：
-1. 你理解的项目是什么，三句话以内
-2. 你发现资料里有没有矛盾或缺漏
-3. 阶段 1 你打算怎么做，会有哪些文件
-
-等我说可以，才开始写阶段 1。
-
-规则：
-- 一次只做一个阶段。没达到 docs/PLAN.md 的过关标准，不要进下一个。
-- 计算结果必须跟 reference/expected.json 和 expected_plan.json 一致。不一致就修你的程序，不要改答案。
-- 每个阶段做完，自己打开画面截图检查，再告诉我怎么看、哪里还不行。
-- 不确定的事先问我，不要自己编数据。
-- 每完成一个阶段就 git commit 一次。没有我同意，不要 push。
-```
-
-## 之后每个阶段贴这段
+## Paste this the first time
 
 ```
-阶段 1 我看过了，可以。现在做阶段 2。
-先告诉我你的做法，再开始写。做完对照 docs/PLAN.md 的过关标准，一项一项告诉我有没有达到。
+I want to build a hackathon project called LineBreak KL. All the material is in this folder.
+
+Do not write code yet. Read CLAUDE.md, docs/PLAN.md and docs/FINDINGS.md in that order, then look at data/ and reference/.
+After reading, run the tests in reference/ first to make sure the data is fine.
+
+Then tell me in simple words:
+1. What you understand the project to be, in at most three sentences
+2. Whether you found contradictions or gaps in the material
+3. How you plan to do stage 1, and which files there will be
+
+Start stage 1 only after I agree.
+
+Rules:
+- One stage at a time. Do not go on before the pass mark in docs/PLAN.md is met.
+- Results must match reference/expected.json and expected_plan.json. If they differ, fix your program, not the answers.
+- After every stage, open the page, check a screenshot, then tell me how to see it and what is still lacking.
+- Ask me first when unsure. Do not make up data.
+- One git commit per finished stage. Do not push without my consent.
 ```
 
-把数字换成当时的阶段。
-
-## 阶段 6 要多贴这段
+## Paste this for every later stage
 
 ```
-先只用 exam/speech_practice.json 写提示词和调整。
-写好后冻结，不要再改，然后才打开 exam/speech_blind.json 考一次。
-照实告诉我 AI 和规则各对几题，错在哪里。不要看了答案再回头改提示词重考。
+I have looked at stage 1, it is fine. Now do stage 2.
+Tell me your approach first, then start. When done, go through the pass marks in docs/PLAN.md one by one and tell me whether each is met.
 ```
 
-## 阶段 2 要多贴这段
+Change the numbers to the current stage.
+
+## Add this for stage 6
 
 ```
-这个阶段决定整个项目够不够震撼，画面比功能重要。
-先做一张静止的画面给我看：断口变黑，两个折返站的人柱最高的那一刻。
-我满意了，你才做动画。
-不要做成普通的仪表板，也不要用现成模板的样子。
+First use only exam/speech_practice.json to write and tune the prompt.
+Then freeze it, change nothing more, and only then open exam/speech_blind.json and take the test once.
+Tell me honestly how many the AI and the rules got right, and where they went wrong. Do not look at the answers and then change the prompt for another try.
 ```
 
-## 觉得画面不够好时
+## Add this for stage 2
 
 ```
-截图给我看，然后你当一个很挑剔的评委：
-第一眼看到什么？3 秒内看得懂哪里断了吗？哪个地方像普通模板？
-列出最严重的 3 个问题，修好再给我看。
+This stage decides whether the project is striking enough. The picture matters more than features.
+First make one still picture for me: the break has gone black and the columns at the two turn-back stations are at their tallest.
+Animate it only once I am happy with it.
+Do not make an ordinary dashboard, and do not make it look like a ready-made template.
+```
+
+## When the picture is not good enough
+
+```
+Show me a screenshot, then act as a very picky judge:
+What do you see first? Is it clear within 3 seconds where the line broke? Which part looks like an ordinary template?
+List the 3 worst problems, fix them and show me again.
 ```

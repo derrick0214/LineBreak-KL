@@ -1,9 +1,10 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openDay } from "./helpers";
 
 const theme = (page: Page) => page.locator("html").getAttribute("data-theme");
 const toDay = (page: Page) => page.getByRole("button", { name: "Switch to day colours" });
 
-/** 地图左边空的地方有多亮，0 至 255 */
+/** How bright the empty left part of the map is, 0 to 255 */
 async function brightness(page: Page) {
   const shot = (await page.screenshot({ clip: { x: 6, y: 300, width: 40, height: 200 } })).toString("base64");
   return page.evaluate(async (data) => {
@@ -15,7 +16,7 @@ async function brightness(page: Page) {
   }, shot);
 }
 
-test("打开是夜晚；切到白天，地图也变亮，而且记得住", async ({ page }) => {
+test("opens at night, switching to day brightens the map, and it is remembered", async ({ page }) => {
   const crashes: string[] = [];
   page.on("pageerror", (e) => crashes.push(e.message));
   await page.goto("/#2026-11-26");
@@ -26,8 +27,8 @@ test("打开是夜晚；切到白天，地图也变亮，而且记得住", async
   await toDay(page).click();
   expect(await theme(page)).toBe("day");
   await expect.poll(() => brightness(page)).toBeGreaterThan(200);
-  // 换一场、重新打开、进故事，都还是白天
-  await page.getByRole("button", { name: "8 Dec" }).click();
+  // Still day after changing the day, reloading and opening the story
+  await openDay(page, "8 Dec");
   await expect.poll(() => brightness(page)).toBeGreaterThan(200);
   await page.reload();
   await page.waitForSelector("[data-arrived]");
@@ -39,7 +40,7 @@ test("打开是夜晚；切到白天，地图也变亮，而且记得住", async
   expect(crashes).toEqual([]);
 });
 
-test("播放到一半切换，不会停下来，也不会跳回开头", async ({ page }) => {
+test("switching while playing neither stops nor restarts it", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-arrived]");
   const slider = page.getByRole("slider", { name: "Timeline" });
@@ -51,18 +52,23 @@ test("播放到一半切换，不会停下来，也不会跳回开头", async ({
 });
 
 for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [1024, 768], [390, 844]] as const) {
-  test(`最上面一排放得下，切换按钮按得到：${width}×${height}`, async ({ page }) => {
+  test(`the top bar fits and the switch can be pressed: ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const slug of ["pick", "2026-11-26"]) {
-      await page.goto("about:blank"); // 只换网址后半段的话，旧面板还在换，会量错
+      await page.goto("about:blank"); // Changing only the end of the URL leaves the old panel mid-change and gives wrong measurements
       await page.goto(`/#${slug}`);
       await page.waitForSelector("[data-arrived]");
       const panel = page.locator(".panel");
       const edge = (await panel.count()) ? (await panel.boundingBox())!.x : width;
-      for (const part of await page.locator(".days > :visible").all()) {
+      if (width >= 900) await page.getByRole("button", { name: "Past disruptions" }).hover(); // widest when the dates are out
+      else await page.getByRole("button", { name: "Past disruptions" }).dispatchEvent("click");
+      await page.waitForTimeout(400);
+      for (const part of await page.locator(".days > :visible, .dates button").all()) {
         const box = (await part.boundingBox())!;
         expect(box.x + box.width, `${slug}: ${await part.innerText()}`).toBeLessThanOrEqual(edge);
       }
+      await page.mouse.move(3, height / 2);
+      await page.waitForTimeout(300);
       await page.locator(".theme").click({ trial: true });
     }
   });

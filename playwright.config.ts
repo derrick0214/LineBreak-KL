@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-/** 用 Windows 自带的 Edge，不用另外下载浏览器 */
+/** Uses the Edge that comes with Windows, so no browser download */
 export default defineConfig({
   testDir: "e2e",
   use: { baseURL: "http://localhost:5173", channel: "msedge", viewport: { width: 1920, height: 1080 } },

@@ -1,136 +1,137 @@
-# KL 断线：计划书
+# LineBreak KL: the plan
 
-## 1. 摘要
+## 1. Summary
 
-- **用户**：营运调度员，只服务这一种人
-- **范围**：显示 KL 7 条 LRT、MRT 和 Monorail 路线，重播 4 场真实断线，也可以自己点断一段
-- **一句话**：LRT 一断，人会在折返站被整车放下来。我们马上告诉调度员，巴士该去哪里，还差几辆。
+- **User**: the operations controller, and nobody else
+- **Scope**: shows KL's 7 LRT, MRT and Monorail lines, replays 4 real disruptions, and lets you cut any segment yourself
+- **In one sentence**: when the LRT breaks, whole trains are emptied at the turn-back stations. We tell the controller at once where buses should go and how many are missing.
 
-## 2. 为什么现在的做法会派错车
+## 2. Why buses go to the wrong place today
 
-列车在断口两端折返，把整车人放下来，但他们没有在那里刷卡进站。只看进站人数，就看不到他们。
+Trains turn back at both ends of the break and let everyone off. Those people never tapped in there, so looking only at entries misses them.
 
-11 月 26 日的两个折返站只占 4 个站进站人数的约 36%，却占接驳需求的 60% 至 69%。
+On 26 November the two turn-back stations had only about 36% of the entries at the 4 stations, but 60% to 69% of the shuttle demand.
 
-## 3. 已有的项目
+## 3. Existing projects
 
-| 项目 | 做什么 | 差别 |
+| Project | What it does | How it differs |
 |---|---|---|
-| Metropolis（github.com/kiankyars/metropolis） | 旧金山湾区 3D 模拟，可断轨、加派巴士 | 不是 KL；说明里没有真实断线重播和多语公告 |
-| LRT Companion（github.com/direenvy/lrtcompanion） | APU 学生的毕业项目，发现故障并帮乘客改道 | 帮乘客，不帮调度员 |
-| Lintas（github.com/5hadowblaze/lintas-klang-valley） | Klang Valley 的 3D 交通模拟 | 说明里没提到断线模拟 |
-| LRT Kelana Jaya Monitor（github.com/DNIMUZ/lrt-kelana-jaya-monitor） | 分析乘客量和 Threads 抱怨 | 只分析，不派车 |
-| Mini Tokyo 3D（github.com/nagix/mini-tokyo-3d） | 东京公共交通的实时 3D 地图 | 看车在哪里、有没有晚点；说明里没提到等车的人和派巴士 |
+| Metropolis (github.com/kiankyars/metropolis) | 3D simulation of the San Francisco Bay Area where you can cut tracks and add buses | Not KL. Its description mentions no replays of real disruptions and no multilingual notices |
+| LRT Companion (github.com/direenvy/lrtcompanion) | A final-year project at APU that spots faults and helps passengers find another route | Helps passengers, not controllers |
+| Lintas (github.com/5hadowblaze/lintas-klang-valley) | 3D traffic simulation of the Klang Valley | Its description mentions no disruptions |
+| LRT Kelana Jaya Monitor (github.com/DNIMUZ/lrt-kelana-jaya-monitor) | Analyses ridership and complaints on Threads | Analysis only, no dispatch |
+| Mini Tokyo 3D (github.com/nagix/mini-tokyo-3d) | Live 3D map of public transport in Tokyo | Shows where trains are and whether they are late. Its description mentions no waiting passengers and no buses to send |
 
-可以看它们怎么做，**不要复制代码**。
+Look at how they work, but **do not copy code**.
 
-## 4. 做和不做
+## 4. In and out of scope
 
-**做**：7 条线的路网、4 场重播、点断一段、转线计算、滚动积压、派车、缺车范围、三语口语输入。
+**In**: the network of 7 lines, 4 replays, cutting a segment, switching lines, rolling backlog, dispatch, range of missing buses, spoken input in three languages.
 
-**不做**：预测何时故障、同时断两段以上、乘客通知、聊天机器人、实时位置、KTM、ERL、BRT。
+**Out**: predicting faults, cutting two or more places at once, notifying passengers, chatbots, live positions, KTM, ERL, BRT.
 
-## 5. 调度员怎么用
+## 5. How a controller uses it
 
-1. 贴上公告，系统读出停驶路段和折返站。
-2. 调度员核对，错了直接改。
-3. 调度员说出手上的巴士，例如"现在只剩 12 辆，3 辆 20 分钟后才到"。
-4. 选预计时长：1、2 或 3 小时。
-5. 系统显示：谁能转线、谁卡在哪个折返站、每个时段的派车和积压、还差几辆。
-6. 情况改变就重算。
+1. Paste the notice. The system reads out the closed section and the turn-back stations.
+2. The controller checks it and corrects mistakes directly.
+3. The controller says which buses are on hand, for example "only 12 left, 3 of them 20 minutes away".
+4. Choose the expected time: 1, 2 or 3 hours.
+5. The system shows who can switch lines, who is stuck at which station, the buses and backlog for every period, and how many are missing.
+6. When things change, it is worked out again.
 
-## 6. 功能
+## 6. Features
 
-| 编号 | 功能 | 优先级 |
+| No. | Feature | Priority |
 |---|---|---|
-| F1 | 从公告读出停驶路段和折返站 | 必做 |
-| F2 | 从调度员的话读出巴士数量和到达时间 | 必做 |
-| F3 | 每站每小时要接驳几人 | 必做 |
-| F4 | 分配巴士，有需求的站至少一辆 | 必做 |
-| F5 | 还差几辆，用范围表示 | 必做 |
-| F6 | 全路网计算：谁能转线，谁需要接驳 | 必做 |
-| F7 | 3D 路网，重播 11 月 26 日 | 必做 |
-| F8 | 重播另外三场 | 应做 |
-| F9 | 点断任何一段 | 应做 |
-| F10 | 调整巴士数量和时长 | 应做 |
-| F11 | 显示当天真实损失 | 应做 |
-| F12 | 每 10 分钟滚动计算积压 | 必做 |
+| F1 | Read the closed section and the turn-back stations from a notice | Must |
+| F2 | Read the number of buses and arrival times from what the controller says | Must |
+| F3 | People per hour who need a shuttle at each station | Must |
+| F4 | Assign buses, at least one for every station with demand | Must |
+| F5 | How many are missing, as a range | Must |
+| F6 | Whole-network calculation: who can switch lines, who needs a shuttle | Must |
+| F7 | 3D network, replay of 26 November | Must |
+| F8 | Replays of the other three | Should |
+| F9 | Cut any segment | Should |
+| F10 | Change the number of buses and the time | Should |
+| F11 | Show the real loss of the day | Should |
+| F12 | Rolling backlog every 10 minutes | Must |
 
-## 7. 计算
+## 7. Calculation
 
-1. 每个闸口跑一次最短路径，找出会经过断口的行程。
-2. 拿掉断口再跑一次。多花不超过 15 分钟算可转线，否则算需要接驳。
-3. 需要接驳的人，算在他们原本路径上断口前的最后一站。
-4. 每小时需求 = 全天人数 × 那个小时的比例。
-5. 先扣掉接驳列车的运力，剩下的才给巴士。列车载完新到的人还有空位，就载已经在等的人。
-6. 每站先派一辆，之后每次派去能多载最多人的站。已经在等的人也算进去：还有人在等，就不能有巴士闲着。
-7. 每 10 分钟：积压 = max(0, 上一步积压 + 新到的人 − 已到岗运力)。
-8. 缺车范围：最少 = 来回都载满；最多 = 只有一边载满。
+1. Run a shortest path from every gate and find the trips that pass the break.
+2. Remove the break and run it again. Up to 15 extra minutes counts as able to switch lines, anything more needs a shuttle.
+3. People who need a shuttle are counted at the last station before the break on their usual path.
+4. Demand per hour = people per day × that hour's share.
+5. Take off what the shuttle trains carry first. Only the rest is for buses. A train with room left after the new arrivals takes people already waiting.
+6. Every station gets one bus first, then each next bus goes where it carries the most extra people. People already waiting count: no bus may be idle while someone waits.
+7. Every 10 minutes: backlog = max(0, backlog before + new arrivals − capacity in place).
+8. Range of missing buses: lowest = full both ways, highest = full one way only.
 
-参考程序：`network.py` 算转线，`plan.py` 算接驳列车、派车、积压和缺车。`dispatch.py` 是较早的单线版本，`plan.py` 只用它的派车函数 `split_ours`。
+Reference programs: `network.py` works out switching lines, `plan.py` the shuttle trains, dispatch, backlog and shortage. `dispatch.py` is an earlier single-line version, and `plan.py` only uses its dispatch function `split_ours`.
 
-标准答案：转线看 `expected.json`，派车看 `expected_plan_train.json`，一共 10 个情况。`expected_plan.json` 和 `expected_plan_backlog.json` 是旧算法，只留给对照。
+Reference answers: `expected.json` for switching lines, `expected_plan_train.json` for dispatch, 10 cases in all. `expected_plan.json` and `expected_plan_backlog.json` are old methods kept only to compare.
 
-## 8. 画面
+## 8. The look
 
-**感觉**：深夜的城市，安静、精准，像控制中心。不要紫色渐变，不要一堆卡片，不要霓虹字。
+**Feeling**: a city late at night, quiet and precise, like a control room. No purple gradients, no wall of cards, no neon text.
 
-- 整个画面是地图，倾斜约 50 度。面板只放在右边一条，可以收起。
-- 7 条线用 `lines.geojson` 里的官方颜色，平时调暗。红色只留给断口。
-- 一个光点代表固定人数，图例要写明。
-- **主角是折返站的人柱**：高度等于积压人数，旁边直接写数字。
-- 巴士是断口之间移动的小方块。
+- The whole screen is the map, tilted by about 50 degrees. The panel is a single strip on the right and can be closed.
+- The 7 lines use the official colours in `lines.geojson`, toned down. Red is only for the break.
+- One dot stands for a fixed number of people, stated in the legend.
+- **The main character is the column of people at a turn-back station**: its height is the backlog, with the number right beside it.
+- Buses drive back and forth across the break. Only buses that are running are drawn.
+- Night is the main look. A day version means the same things in light colours.
 
-**90 秒故事**
+**The 90-second story**
 
-| 秒 | 画面 | 字 |
+| Sec | Picture | Text |
 |---|---|---|
-| 0–10 | 整个 KL 路网亮着，光点流动 | 平常的星期四 |
-| 10–20 | 镜头飞向 Subang Jaya 至 Lembah Subang，那段变黑 | 11 月 26 日，轨道断电 |
-| 20–40 | 两边列车折返，人倒下来，两根人柱同时上升 | 两个站只占进站 36%，却占接驳需求六成以上 |
-| 40–60 | 调度员说出巴士数量，方案出现，巴士出动 | 派去哪里，还差几辆 |
-| 60–75 | 切到 12 月 8 日：只有 6 辆巴士，积压一直升；一开始就有 52 辆，人柱才不会升 | 6 辆远远不够，第一时间就该求增援 |
-| 75–90 | 所有动画停下，显示真实数字 | 那天少了约 8,600 趟行程 |
+| 0–10 | KL's whole network lit up, dots moving | An ordinary Thursday |
+| 10–20 | The camera flies to Subang Jaya and Lembah Subang, that stretch goes black | 26 November, the track loses power |
+| 20–40 | Trains turn back on both sides, people pour out, two columns rise together | Two stations have 36% of entries but over 60% of the shuttle demand |
+| 40–60 | The controller says how many buses there are, the plan appears, buses go out | Where to send them, and how many are missing |
+| 60–75 | 8 December: only 6 buses and the backlog keeps rising. With 52 from the start the columns do not rise | 6 are far too few, so call for help first |
+| 75–90 | Everything stops and the real number appears | About 8,600 fewer trips that day |
 
-故事用固定时间轴，可以暂停、拖动、跳到任何一段。支持 `prefers-reduced-motion`。
+The story runs on a fixed timeline that can be paused, dragged and jumped. It respects `prefers-reduced-motion`.
 
-## 9. 阶段
+## 9. Stages
 
-每个阶段做完都能单独展示。**没过关不要进下一个。**
+Every stage can be shown on its own. **Do not go on before it passes.**
 
-| 阶段 | 做什么 | 过关标准 |
+| Stage | What | Pass mark |
 |---|---|---|
-| 1 | 把 F3、F4、F5、F6、F12 写成 TypeScript | 跟 `expected.json` 和 `expected_plan.json` 一致；点断一次少于 1 秒 |
-| 2 | 3D 路网和 11 月 26 日重播 | 没看过的人能说出哪里断了、人在哪里被放下来；断网也能播 |
-| 3 | 派车面板：巴士数量、时长、来回时间、三种派法比较、真实损失 | 改数字，画面和方案一起变；假设值看得到 |
-| 4 | 另外三场重播，12 月 8 日显示公告互相矛盾 | 矛盾照实显示，不自己选真相 |
-| 5 | 点断任何一段 | Putrajaya 和 Shah Alam 线自动显示数据警告 |
-| 6 | AI 读口语和特别写法的公告，跟规则同场考试 | AI 分数高过规则才保留；没有 key 时可以手动填 |
-| 7 | 录像、离线版、演讲 | 90 秒讲完；关掉网络也能展示 |
+| 1 | Write F3, F4, F5, F6 and F12 in TypeScript | Matches `expected.json` and `expected_plan.json`, one cut takes under 1 second |
+| 2 | 3D network and the replay of 26 November | Someone new can say where the line broke and where people are let off. Plays without a network |
+| 3 | Dispatch panel: buses, time, round trip, three methods compared, real loss | Changing a number changes the picture and the plan. Assumptions are visible |
+| 4 | The other three replays, with the contradicting notices of 8 December | The contradiction is shown as it is, without choosing a truth |
+| 5 | Cut any segment | Putrajaya and Shah Alam show a data warning by themselves |
+| 6 | The AI reads speech and unusual notices, tested side by side with the rules | Kept only if the AI scores higher than the rules. Can be filled in by hand without a key |
+| 7 | Video, offline version, talk | Told in 90 seconds, and can be shown without a network |
 
-阶段 6 的考试：
-- 规则用 `reference/notice_rules.py`。它看过 `exam/notices_seen.json` 的全部题目，那 22 题不能当盲测。
-- 盲测用 `exam/unseen_notices.csv`。标准答案由用户和另一个人先写好，再让 AI 考。
-- 口语盲测用 `exam/speech_blind.json`，18 句。规则只对 1 句。`speech_practice.json` 只能练习。
-- 盲测题不能放进提示词当例子。要先冻结提示词，再考一次，照实记录分数。
-- 口语要读出四样：现在几辆、每一批几时到、还要修多久、巴士来回几分钟。没说的填"不知道"，不能填 0。
-- 第 17、18 题有另一种读法，按标准答案计分，但确认画面要让调度员容易改。
-- 不确定时 AI 要回答"不知道"，不能猜。
+The exam in stage 6:
+- The rules are in `reference/notice_rules.py`. They have seen every question in `exam/notices_seen.json`, so those 22 are not a blind test.
+- The blind test on notices uses `exam/unseen_notices.csv`. The user and one other person write the answers first, then the AI is tested.
+- The blind test on speech uses the 18 sentences in `exam/speech_blind.json`. The rules got only 1 right. `speech_practice.json` is only for practice.
+- Blind questions must not be used as examples in the prompt. Freeze the prompt, take the test once and record the score honestly.
+- Four things are read from speech: buses now, when each batch arrives, time until repaired, and minutes for a bus round trip. Anything not said is "unknown", never 0.
+- Questions 17 and 18 can be read another way. They are marked by the reference answers, but the confirmation must be easy to change.
+- When unsure, the AI answers "unknown". It must not guess.
 
-## 10. 评分标准
+## 10. Judging criteria
 
-| 标准 | 我们拿什么证明 |
+| Criterion | What we show |
 |---|---|
-| Problem/Research Value | 一天少了约 8,600 趟行程 |
-| Reasoning & Method | 把乘客算在折返站，不只看进站人数 |
-| Evidence | 官方乘客数据、官方公告、4 场真实断线 |
-| AI Use | 把多语、会改变的公告和口语变成经人确认的状态 |
-| Verification | 路网模型跟真实闸机比较；规则和 AI 同场考试 |
-| Originality | KL 真实断线重播，加上折返站派车 |
-| Feasibility & Impact | 只用公开数据，不需要新硬件；真实影响还要访谈 |
-| Communication | 90 秒故事 |
+| Problem/Research Value | About 8,600 fewer trips in one day |
+| Reasoning & Method | Counts passengers at the turn-back stations, not only entries |
+| Evidence | Official passenger data, official notices, 4 real disruptions |
+| AI Use | Turns multilingual, changing notices and speech into a state confirmed by a person |
+| Verification | The network model compared with real gates, and rules and AI in the same exam |
+| Originality | Replays of real KL disruptions, plus dispatch from the turn-back stations |
+| Feasibility & Impact | Public data only, no new hardware. The real impact still needs interviews |
+| Communication | The 90-second story |
 
-## 11. 还缺的，用户会补
+## 11. Still missing, to be filled in by the user
 
-- 还没查的车程：Subang Jaya 至 Lembah Subang、Bangsar 至 KL Sentral、Hang Tuah 至 Pandan Jaya
-- 2 至 3 位业内人士或讲师的意见
+- Drive times not checked yet: Subang Jaya to Lembah Subang, Bangsar to KL Sentral, Hang Tuah to Pandan Jaya
+- Opinions from 2 or 3 people in the industry or lecturers

@@ -1,21 +1,21 @@
-/** 鼠标指着哪一段轨道：直接算距离，不靠显卡，所以每次都一样。 */
+/** Which track the mouse points at: worked out from distances, not by the graphics card, so the result is always the same. */
 import type { Network } from "../engine/network";
 import { type LngLat, type Route, trackStretches } from "./geometry";
 
-/** 可以点的一段轨道 */
+/** A track that can be clicked */
 export interface Segment {
   track: string;
   path: LngLat[];
 }
 
-/** 离轨道几格以内都算点中 */
+/** Within this many pixels of a track counts as on it */
 export const REACH = 14;
 
 export function segmentsOf(net: Network, routes: ReadonlyMap<string, Route>): Segment[] {
   return [...trackStretches(net, routes)].map(([track, s]) => ({ track, path: s.route.path.slice(s.from, s.to) }));
 }
 
-/** project：经纬度变成画面上的位置。太远就是 null。 */
+/** project: from longitude and latitude to a position on screen. null if too far away. */
 export function nearestTrack(
   segments: readonly Segment[],
   project: (at: LngLat) => readonly number[],

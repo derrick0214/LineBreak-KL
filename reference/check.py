@@ -1,4 +1,4 @@
-"""跑四场断线，并跟当天真实闸机数据比较。"""
+"""Runs the four disruptions and compares them with the real gate counts of the day."""
 import json
 from network import Network, boardings, rows, split
 from scenarios import SCENARIOS

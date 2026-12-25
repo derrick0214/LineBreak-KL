@@ -1,13 +1,13 @@
-/** 某条线的站到站资料齐不齐。从资料算，不写死是哪条线。 */
+/** Whether a line's station-to-station data is complete. Worked out from the data, no line is hard-coded. */
 import type { Network, Trip } from "../engine/network";
 
-/** 线内的站对，少过几成有资料就要警告 */
+/** Warn when less than this share of station pairs on the line has data */
 const ENOUGH = 0.5;
 
 export interface Quality {
-  /** 线内的站对，几成有资料 */
+  /** Share of station pairs on the line that have data */
   inside: number;
-  /** 有没有跟其他线之间的行程 */
+  /** Whether there are trips to or from other lines */
   crossing: boolean;
 }
 
@@ -32,7 +32,7 @@ export function qualityOf(net: Network, trips: readonly Trip[]): Map<string, Qua
   );
 }
 
-/** 要警告什么；资料够用就是空的 */
+/** What to warn about. Empty if the data is good enough */
 export function warningsFor(name: string, q: Quality): string[] {
   const out: string[] = [];
   if (q.inside < ENOUGH) {

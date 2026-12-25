@@ -1,22 +1,22 @@
 {
-  "note": "全部是假设或推算，不是测量值。画面上要能看到，也要能调整。",
+  "note": "All of these are assumptions or estimates, not measurements. The page must show them and let people change them.",
   "bus_single_seats": {
     "value": 58,
-    "why": "2015 年报道说双层巴士载 108 人，比单层多 50 人"
+    "why": "A 2015 report says double-deckers carry 108 people, 50 more than single-deckers"
   },
   "bus_double_seats": {
     "value": 108,
-    "why": "2015 年报道"
+    "why": "2015 report"
   },
   "train_capacity_range": {
     "value": [
       472,
       976
     ],
-    "why": "472 为两节车厢，800 为 Innovia 四节，976 为改装四节；2016 至 2017 年报道"
+    "why": "472 = two cars, 800 = four-car Innovia, 976 = refitted four-car train. Reports from 2016 to 2017"
   },
   "bus_cycle_min": {
-    "note": "巴士来回一趟，含上下客。车程由用户从 Google Maps 查得，查询时间没有记录；上下客 6 至 10 分钟是估计。车程是两端直达，中途每站都停会更久。",
+    "note": "One bus round trip including boarding. Drive times were looked up on Google Maps, the time of the lookup was not recorded. Boarding of 6 to 10 minutes is an estimate. Drive times are end to end, stopping at every station takes longer.",
     "range": [
       20,
       120
@@ -26,39 +26,39 @@
         "value": 30,
         "low": null,
         "high": null,
-        "why": "还没查过车程，纯假设"
+        "why": "Drive time not checked, pure assumption"
       },
       "B": {
         "value": 70,
         "low": 42,
         "high": 95,
-        "why": "Taman Jaya 至 Lembah Subang，纯行车来回 36 至 85 分钟"
+        "why": "Taman Jaya to Lembah Subang, 36 to 85 min of driving"
       },
       "C": {
         "value": 30,
         "low": null,
         "high": null,
-        "why": "还没查过车程，纯假设"
+        "why": "Drive time not checked, pure assumption"
       },
       "D": {
         "value": 45,
         "low": 26,
         "high": 67,
-        "why": "Hang Tuah 至 Cheras，纯行车来回 20 至 57 分钟；Hang Tuah 至 Pandan Jaya 还没查"
+        "why": "Hang Tuah to Cheras, 20 to 57 min of driving. Hang Tuah to Pandan Jaya not checked"
       }
     }
   },
   "transfer_min": {
     "value": 6,
-    "why": "同站转线的假设"
+    "why": "Assumed for changing lines within a station"
   },
   "walk_transfer_min": {
     "value": 10,
-    "why": "要走去另一个车站的假设"
+    "why": "Assumed for walking to another station"
   },
   "reroute_limit_min": {
     "value": 15,
-    "why": "多花不超过 15 分钟就算可转线",
+    "why": "Up to 15 extra minutes counts as being able to switch lines",
     "range": [
       0,
       30
@@ -66,15 +66,15 @@
   },
   "step_min": {
     "value": 10,
-    "why": "滚动计算的时间步长"
+    "why": "Time step of the rolling calculation"
   },
   "min_bus_per_station": {
     "value": 1,
-    "why": "有需求的站至少一辆，避免完全放弃某个站"
+    "why": "At least one bus for every station with demand, so no station is abandoned"
   },
   "direction_share": {
     "value": 0.5,
-    "why": "没有 LRT 每小时方向数据；早上往市中心的人通常较多",
+    "why": "No hourly LRT data by direction. In the morning more people usually head downtown",
     "range": [
       0.2,
       0.8

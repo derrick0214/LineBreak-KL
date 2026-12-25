@@ -1,22 +1,22 @@
-/** 接驳巴士：在断口里来回。样子只是一般的单层巴士，没有用官方涂装。实际走哪条路不知道，所以画在轨道旁边。 */
+/** Shuttle buses going back and forth across the break. They look like an ordinary single-decker without any official livery. The real route is unknown, so they are drawn beside the track. */
 import { type Block, heading, onVehicle } from "./block";
 import { type LngLat, offset, type RoutePath } from "./geometry";
 import { NIGHT, type Rgb, type Tone, toward } from "./palette";
 
-/** 去程和回程各走一边，离轨道几米 */
+/** Outbound and return buses keep to their own side, this many metres from the track */
 const LANES = { full: 150, empty: 235 };
 
 export interface BusSpot {
   at: LngLat;
-  /** 车头朝哪里 */
+  /** Which way the bus faces */
   facing: [number, number];
-  /** 去程载着人，回程是空的 */
+  /** Outbound buses carry people, returning ones are empty */
   full: boolean;
 }
 
 /**
- * 一个站派出的巴士，平均分布在一趟来回里。
- * bearing：镜头方向，巴士画在靠近镜头那一边；scale：镜头近就靠轨道近一点
+ * The buses sent by one station, spread evenly over a round trip.
+ * bearing: camera direction, buses are drawn on the side near the camera. scale: closer to the track when the camera is close
  */
 export function busesOn(
   path: RoutePath, from: number, to: number, count: number, minute: number, cycleMin: number, bearing: number, scale: number,
@@ -28,7 +28,7 @@ export function busesOn(
     const along = full ? trip : 2 - trip;
     const aside = (full ? LANES.full : LANES.empty) * scale;
     const here = from + (to - from) * along;
-    // 往前后各看一点，轨道转弯时车头才不会突然跳
+    // Look slightly ahead and behind, so the bus does not turn suddenly in a curve
     const ahead = (full ? 1 : -1) * Math.sign(to - from) * 60 * scale;
     return { at: offset(path.at(here), -aside * Math.sin(angle), -aside * Math.cos(angle)), facing: heading(path.at(here - ahead), path.at(here + ahead)), full };
   });
@@ -38,11 +38,11 @@ const GLASS: Rgb = [22, 34, 48];
 const TYRE: Rgb = [16, 20, 28];
 const LAMP: Rgb = [255, 250, 225];
 
-/** 一辆巴士：车轮、车身、车窗、挡风玻璃、车头灯和冷气。空车的颜色暗，车窗不亮。 */
+/** A bus: wheels, body, windows, windscreen, headlights and air conditioning. Empty buses are darker with unlit windows. */
 export function busBody({ at: middle, facing, full }: BusSpot, scale: number, tone: Tone = NIGHT): Block[] {
   const tall = 86 * scale;
   const at = onVehicle(middle, facing, 165 * scale, 64 * scale);
-  /** 一个长方块：前后、左右、上下的范围，都是几成 */
+  /** A box: its range front to back, side to side and bottom to top, as fractions */
   const box = (back: number, front: number, right: number, left: number, low: number, high: number, color: Rgb): Block => ({
     outline: [at(back, right, low * tall), at(front, right, low * tall), at(front, left, low * tall), at(back, left, low * tall)],
     height: (high - low) * tall,

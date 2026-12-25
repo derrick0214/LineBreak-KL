@@ -1,10 +1,10 @@
-/** 考试用：提示词的指纹，和怎样算对。全部栏位都对才算对一题。 */
+/** For the exam: the fingerprint of a prompt, and what counts as right. Every field must be right. */
 import { createHash } from "node:crypto";
 import type { NoticeReading } from "../src/reading/notice.ts";
 import type { SpeechReading } from "../src/reading/speech.ts";
 import { EFFORT, instructions, type Kind, MODEL } from "./prompts.ts";
 
-/** 提示词、表格、模型、思考深度，改了任何一样，指纹就不同 */
+/** Changing the prompt, the form, the model or the effort changes the fingerprint */
 export const fingerprint = (kind: Kind, words = instructions(kind)): string =>
   createHash("sha256").update(JSON.stringify([MODEL, EFFORT, words])).digest("hex");
 
@@ -15,7 +15,7 @@ export interface SpeechAnswer {
   round_trip_min: number | null;
 }
 
-/** 哪几格错了；空的就是全对 */
+/** Which fields are wrong. Empty means all right */
 export function wrongInSpeech(got: SpeechAnswer | SpeechReading, want: SpeechAnswer): string[] {
   const batches = (a: SpeechAnswer["arriving"]) => JSON.stringify(a.map((b) => [b.in_min, b.buses]).sort((x, y) => (x[0] ?? -1) - (y[0] ?? -1) || (x[1] ?? -1) - (y[1] ?? -1)));
   const wrong: string[] = [];
@@ -35,7 +35,7 @@ export const noticeAnswerOf = (r: NoticeReading): NoticeAnswer => ({
   status: r.status, from_gombak: r.from_gombak, from_putra: r.from_putra, bus: r.bus && [r.bus.from, r.bus.to],
 });
 
-/** 巴士两端不分先后 */
+/** The two ends of the bus can be in either order */
 export function wrongInNotice(got: NoticeAnswer, want: NoticeAnswer): string[] {
   const wrong = (["status", "from_gombak", "from_putra"] as const).filter((k) => got[k] !== want[k]) as string[];
   const ends = (b: NoticeAnswer["bus"]) => JSON.stringify(b && [...b].sort());

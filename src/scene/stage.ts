@@ -1,21 +1,21 @@
-/** 一场断线的舞台：断口有多长，柱子要画多高，镜头要看到哪些点。 */
+/** The stage for one disruption: how long the break is, how tall to draw the columns, and which points the camera must see. */
 import type { Network } from "../engine/network";
 import type { Day } from "../story/incident";
 import type { Point } from "./camera";
 import { type LngLat, metresBetween, type Route, trackStretches } from "./geometry";
 
-/** 最高的柱子是断口长度的几成；断口很长时，不高过这么多米 */
+/** The tallest column as a share of the break's length, and no taller than this many metres for long breaks */
 const TALL = 0.75;
 const TALLEST = 2400;
 
 export interface Stage {
-  /** 镜头一定要看到的点：断口、每根柱子的底和顶 */
+  /** Points the camera must see: the break, and the foot and top of every column */
   points: Point[];
-  /** 每根柱子最高时的顶 */
+  /** The top of each column at its tallest */
   tops: ReadonlyMap<string, Point>;
-  /** 柱子里一个人占几米高。一场只用一个比例，所以同一场的柱子可以比高低。 */
+  /** Metres of column per person. One scale per day, so columns of the same day can be compared. */
   metresPerPerson: number;
-  /** 列车、柱子、巴士画多大：断口 3 公里是 1 */
+  /** Size of trains, columns and buses: 1 for a 3 km break */
   scale: number;
 }
 
@@ -31,7 +31,7 @@ export function stageOf(net: Network, routes: ReadonlyMap<string, Route>, day: D
   });
   const length = Math.max(...ground.flatMap((a) => ground.map((b) => metresBetween(a, b))));
 
-  // 方向比例可以调，所以三种都看，柱子变高时也不会出界
+  // The share heading downtown can be changed, so look at all three and columns never leave the screen
   const { cityShare } = day.limits;
   const heights = [day.defaults.cityShare, ...cityShare].map((share) => tallest(day, share));
   const metresPerPerson = Math.min(TALL * length, TALLEST) / Math.max(1, ...heights[0]!.values());
@@ -41,7 +41,7 @@ export function stageOf(net: Network, routes: ReadonlyMap<string, Route>, day: D
   return { points, tops, metresPerPerson, scale: Math.min(1.3, Math.max(0.35, (length / 3000) ** 0.75)) };
 }
 
-/** 每个站最多会有几人：有放人那一章就看那一小时，没有就看派车时在等的人 */
+/** The most people at each station: from the hour of letting people off if there is one, otherwise from those waiting while buses run */
 function tallest(day: Day, cityShare: number): Map<string, number> {
   const settings = { ...day.defaults, cityShare };
   if (day.chapters.some((c) => c.kind === "setdown")) return new Map(day.peak(settings).pillars.map((p) => [p.gate, p.people]));

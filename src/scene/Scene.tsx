@@ -6,7 +6,7 @@ import type { Network } from "../engine/network";
 import type { Day } from "../story/incident";
 import type { Pillar } from "../story/moment";
 import { busesOut, type Frame } from "../story/timeline";
-import { basemap, keepOut, repaint } from "./basemap";
+import { basemap, keepOut, repaint, showSkyline } from "./basemap";
 import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
@@ -20,15 +20,20 @@ import { type Stage, stageOf } from "./stage";
 if (PACKED) openPack();
 else setWorkerUrl(workerUrl);
 
-/** 开场时慢慢转，画面才不会死：每秒几度 */
+/** Turn slowly at the start so the picture feels alive: degrees per second */
 const DRIFT = 0.7;
-/** 还没点断时没有柱子 */
+/** The cutting page opens on the stations east and north of here */
+const WEST = 101.56;
+const SOUTH = 3.05;
+/** The city-centre towers. Line names try not to cover them */
+const TOWERS = [[101.68, 3.13], [101.725, 3.13], [101.68, 3.165], [101.725, 3.165]] as const;
+/** No columns before anything is cut */
 const NO_STAGE: Stage = { points: [], tops: new Map(), metresPerPerson: 1, scale: 1 };
 
-/** 看整个 KL 时没有柱子和大数字，所以可以画得更满 */
+/** Without columns or big numbers, the view of all KL can fill more of the screen */
 const wideSafe = (s: Safe): Safe => ({ ...s, top: Math.min(s.top, 100), bottom: s.bottom * 0.62 });
 
-/** 底图太慢时，几毫秒后照样开始 */
+/** Start anyway if the base map takes longer than this many milliseconds */
 const PATIENCE = 4000;
 
 interface Props {
@@ -37,13 +42,13 @@ interface Props {
   day: Day;
   live: Live;
   frame: Frame;
-  /** 白天或夜晚的颜色 */
+  /** Day or night colours */
   tone: Tone;
-  /** 文字和面板占掉哪里。open：右边有没有东西 */
+  /** What the text and the panel cover. open: whether something is on the right */
   safe: (size: Size, open: 0 | 1) => Safe;
-  /** 右边的东西开到几成：0 至 1 */
+  /** How far the right side has opened: 0 to 1 */
   room: number;
-  /** 点选轨道时才有 */
+  /** Only while choosing a track */
   picking: { name: string | null; onPoint: (track: string | null) => void; onPick: (track: string) => void } | null;
   onReady: () => void;
 }
@@ -56,18 +61,21 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   const draw = useMemo(() => buildScene(net, routes, day, stage, tone), [net, routes, day, stage, tone]);
   const picture = useMemo(() => draw(frame, live), [draw, frame, live]);
 
-  // 点选时镜头由用户拖动；点断后从那里飞过去
+  const picks = picking !== null;
+  // While choosing, the user moves the camera. After a cut, fly from there
   const [dragged, setDragged] = useState<Camera>();
   const left = useRef<Camera>(undefined);
   const shots = useMemo(() => {
     const all = [...net.stations.values()].map((p): [number, number, number] => [p.lon, p.lat, 0]);
+    // The cutting page looks at the city centre. The southernmost stations are just below the screen, one drag away. Phones are too narrow, so they still show everything
+    const middle = picks && size.width >= 900 ? all.filter(([lng, lat]) => lng > WEST && lat > SOUTH) : all;
     const low = { pitch: LOW_PITCH, bearing: day.story.bearing };
     return ([0, 1] as const).map((open) => ({
       nation: fitCamera(PENINSULA_TIPS, NATION_LOOK, size, wideSafe(safe(size, open))),
-      city: fitCamera(all, CITY_LOOK, size, wideSafe(safe(size, open))),
+      city: fitCamera(middle, CITY_LOOK, size, middle === all ? wideSafe(safe(size, open)) : { ...safe(size, open), top: 96, bottom: 96 }),
       close: stage.points.length ? fitCamera(stage.points, low, size, safe(size, open)) : null,
     }));
-  }, [net, day, stage, size, safe]);
+  }, [net, day, stage, size, safe, picks]);
   const at = (which: "nation" | "city" | "close") => between(shots[0]![which] ?? shots[0]!.city, shots[1]![which] ?? shots[1]!.city, room);
   const city = at("city");
   const wide = { ...city, bearing: city.bearing + Math.min(frame.t, 15) * DRIFT };
@@ -83,8 +91,8 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       container: box.current!,
       style: basemap(painted.current),
       ...firstCamera.current,
-      interactive: false, // 镜头由时间轴决定
-      attributionControl: false, // 来源写在页脚
+      interactive: false, // The timeline controls the camera
+      attributionControl: false, // Sources are in the footer
       canvasContextAttributes: { antialias: true },
     });
     const overlay = new MapboxOverlay({ interleaved: false, layers: [] });
@@ -93,7 +101,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       const { clientWidth: width, clientHeight: height } = map.getContainer();
       setSize({ width, height });
     });
-    // 录像时要等街道画完才拍下一格
+    // The recorder waits for the streets before taking a frame
     map.on("render", () => (map.getContainer().dataset.settled = String(map.areTilesLoaded())));
     setView({ map, overlay });
     return () => {
@@ -126,23 +134,33 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     };
   }, [view, tone]);
 
-  const pickMode = picking !== null;
+  useEffect(() => {
+    if (!view) return;
+    const { map } = view;
+    const show = () => showSkyline(map, picks);
+    if (map.getSource("busy")) return show();
+    map.once("style.load", show);
+    return () => {
+      map.off("style.load", show);
+    };
+  }, [view, picks]);
+
   const handlers = useRef(picking);
-  const segments = useMemo(() => (pickMode ? segmentsOf(net, routes) : []), [pickMode, net, routes]);
+  const segments = useMemo(() => (picks ? segmentsOf(net, routes) : []), [picks, net, routes]);
   useLayoutEffect(() => {
     handlers.current = picking;
     if (picking) left.current = camera;
   });
   useEffect(() => {
-    if (!view || !pickMode) return;
+    if (!view || !picks) return;
     const { map } = view;
     const moves = [map.dragPan, map.scrollZoom, map.touchZoomRotate, map.doubleClickZoom];
     for (const m of moves) m.enable();
-    // 可以拉远到整个半岛，不会跑到别的国家去
+    // Can zoom out to the whole peninsula, but not wander off to other countries
     map.setMinZoom(5.4);
     map.setMaxBounds([[93, -3], [111, 11]]);
     const follow = (e: { originalEvent?: unknown }) => {
-      if (!e.originalEvent && !map.isZooming() && !map.isMoving()) return; // 程序自己移的不算
+      if (!e.originalEvent && !map.isZooming() && !map.isMoving()) return; // Ignore moves made by the program
       const { lng, lat } = map.getCenter();
       setDragged({ center: [lng, lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
     };
@@ -164,7 +182,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       const track = trackAt(e.point);
       if (track) handlers.current?.onPick(track);
     };
-    const leave = () => handlers.current?.onPoint(null); // 滑鼠去了面板，地图就不用再指着
+    const leave = () => handlers.current?.onPoint(null); // The mouse went to the panel, so the map stops pointing
     map.on("mousemove", point);
     map.on("mouseout", leave);
     map.on("click", click);
@@ -178,7 +196,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       cursor.cursor = "";
       setDragged(undefined);
     };
-  }, [view, pickMode, segments]);
+  }, [view, picks, segments]);
 
   useLayoutEffect(() => {
     if (!view) return;
@@ -187,7 +205,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   });
 
   const screen = viewportOf(camera, size);
-  /** 还在飞的时候，柱子和断口的字会挤成一团，所以到了才出现 */
+  /** During the flight the labels of columns and break would pile up, so show them on arrival */
   const landed = Math.min(1, Math.max(0, (frame.fly - 0.9) / 0.1));
   const spot = new Map(
     picture.anchors.map(({ key, at, metres }) => {
@@ -199,7 +217,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   const settled = room > 0.5 ? 1 : 0;
   const small = size.width < 700 ? 0.55 : size.width < 1500 || size.height < 850 ? 0.75 : 1;
   const nudge = spreadLabels(live.peak.pillars, spot, 225 * small, 112 * small);
-  // 大数字不能跑出画面
+  // Big numbers must stay on screen
   const half = (size.width < 700 ? 84 : 112 * small) + 6;
   const farRight = size.width - (safe(size, settled).right - safe(size, 0).right) - half;
   for (const p of live.peak.pillars) {
@@ -210,7 +228,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   const put = (key: string) => ({ transform: `translate(${spot.get(key)!.x + (nudge.get(key) ?? 0)}px, ${spot.get(key)!.top}px)` });
   const sides = smallNames(live.peak.pillars, spot, small);
 
-  // 路线的名字只算一次，用镜头停下来的位置，才不会一直跳
+  // Place line names once, from where the camera stops, so they do not jump around
   const { names, keep } = useMemo((): { names: LineName[]; keep: number[][] } => {
     const view = shots[settled]!;
     const look = view.close ?? view.city;
@@ -223,13 +241,13 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     });
     const middle = flat.project(look.center) as [number, number];
     const middleOf = (at: readonly [number, number]) => flat.project([...at])[0]!;
-    // 断口的字也要避开
+    // Also avoid the label of the break
     const label = picture.anchors.find((a) => a.key === "break");
     if (label) {
       const [x, y] = flat.project(label.at) as [number, number];
       busy.push([x - 130, y, x + 130, y + 115 * small]);
     }
-    // 名字也不要压在出事的线上
+    // Keep names off the affected line too
     for (const { path } of [...routes.values()].filter((l) => day.lines.includes(l.line))) {
       for (let m = 0; m < path.length; m += 150) {
         const [x, y] = flat.project(path.at(m)) as [number, number];
@@ -237,7 +255,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       }
     }
     const around = safe(size, settled);
-    // 柱子会长高，字跟着柱顶走，所以整根都空出来
+    // Columns grow and their labels ride on top, so keep the whole column clear
     const columns = live.peak.pillars.flatMap((p) => {
       const [x, y, metres] = stage.tops.get(p.gate)!;
       const [at, top] = flat.project([x, y, metres]) as [number, number];
@@ -247,8 +265,18 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       return p.turnback ? [column, [foot - 130, base, foot + 130, base + 40]] : [column];
     });
     busy.push(...columns);
-    const names = lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, around, busy, middle);
-    // 底图的地名要让开的地方。用户自己拖地图时，画面上的位置会变，所以只避开路线的名字。
+    // The cutting page starts with two hub names and the hint in the city centre. Line names avoid them
+    if (picking) {
+      for (const [key, left, right, top, bottom] of [["city", 4, 100, -4, 28], ["trx", 4, 56, -4, 28], ["preview", -170, 170, 10, 90]] as const) {
+        const at = picture.anchors.find((a) => a.key === key)?.at;
+        if (at) busy.push([middleOf(at) + left, flat.project([...at])[1]! + top, middleOf(at) + right, flat.project([...at])[1]! + bottom]);
+      }
+    }
+    const corners = TOWERS.map((at) => flat.project([...at]) as [number, number]);
+    const [xs, ys] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
+    const towers = picking ? [Math.min(...xs), Math.min(...ys) - 40, Math.max(...xs), Math.max(...ys)] : null;
+    const names = lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, around, busy, middle, towers);
+    // Where the base map must leave out place names. When the user moves the map the screen positions change, so then only avoid line names.
     const keep = names.map((n) => [...n.box]);
     if (stage.tops.size) {
       keep.push([0, 0, size.width, 64], [0, size.height - around.bottom * 0.75, size.width - around.right + 60, size.height]);
@@ -256,7 +284,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
       keep.push(...columns);
     }
     return { names, keep };
-    // 断口的位置每场固定，不用跟着每一格重算
+    // The break never moves within a day, so no need to redo this every frame
   }, [shots, settled, size, stage, day, routes, safe, small]);
   const tracks = useMemo(() => [...routes.values()].flatMap(({ path }) => Array.from({ length: Math.ceil(path.length / 250) }, (_, i) => path.at(i * 250))), [routes]);
   useEffect(() => {
@@ -270,16 +298,16 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
     return () => {
       map.off("style.load", tell);
     };
-    // 站名每场固定，改人数时不用重来
+    // Station names never change within a day, so changing numbers does not redo this
   }, [view, keep, tracks]);
-  /** 这个地方会不会碰到折返站的大数字 */
+  /** Whether this spot touches the big number of a turn-back station */
   const onLabel = (left: number, right: number, top: number, bottom: number) =>
     live.peak.pillars.some((p) => {
       const to = spot.get(p.gate)!;
       const x = to.x + (nudge.get(p.gate) ?? 0);
       return p.turnback && left < x + 100 * small && right > x - 100 * small && top < to.top - 24 && bottom > to.top - 125 * small;
     });
-  /** 会不会碰到柱子 */
+  /** Whether it touches a column */
   const onPillar = (left: number, right: number, y: number) => live.peak.pillars.some((p) => {
     const to = spot.get(p.gate)!;
     return left < to.x + 24 && right > to.x - 24 && y > to.top - 10 && y < to.base + 10;
@@ -289,6 +317,7 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   return (
     <div className="scene">
       <div ref={box} className="map" />
+      {picking && <div className="vignette" style={{ opacity: 1 - frame.far }} />}
       <div className="haze" style={{ opacity: picking ? 0.7 * (1 - frame.far) : frame.fly }} />
       {names.map(({ line, name, color, at }) => {
         const [x, y] = screen.project(at);
@@ -303,10 +332,18 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
           <p className="city-label">KL Sentral</p>
         </div>
       )}
+      {picking && (
+        <div className="anchor" style={{ ...put("trx"), opacity: frame.far > 0.02 || !roomBeside(spot.get("city")!, spot.get("trx")!) ? 0 : 1 }}>
+          <p className="city-label">TRX</p>
+        </div>
+      )}
       {spot.has("break") && <BreakLabel day={day} live={live} frame={frame} landed={landed} style={put("break")} />}
       {picking?.name && spot.has("preview") && (
-        <div className="anchor" style={put("preview")}>
-          <p className="pointed">{picking.name}</p>
+        <div className="anchor" style={{ ...put("preview"), opacity: frame.far > 0.02 ? 0 : 1 }}>
+          <p className={roomBeside(spot.get("city")!, spot.get("preview")!) ? "pointed" : "pointed lower"}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2.8" /><circle cx="6" cy="18" r="2.8" /><path d="M8.3 7.7 20 18M8.3 16.3 20 6" /></svg>
+            <span className="do">Click to cut · </span><span className="which">{picking.name}</span>
+          </p>
         </div>
       )}
       {live.peak.pillars.map((p) => {
@@ -334,6 +371,10 @@ export function Scene({ net, routes, day, live, frame, tone, safe, room, picking
   );
 }
 
+/** Whether the labels of two places overlap: the second must be outside the first one's label */
+const roomBeside = (first: { x: number; top: number }, second: { x: number; top: number }): boolean =>
+  second.x > first.x + 104 || second.x < first.x - 180 || Math.abs(second.top - first.top) > 60;
+
 interface Box {
   left: number;
   right: number;
@@ -341,7 +382,7 @@ interface Box {
   bottom: number;
 }
 
-/** 会不会撞到柱子顶的大数字 */
+/** Whether it touches the big number on top of a column */
 function nearLabel({ x, top }: { x: number; top: number }, pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number }>, scale: number): boolean {
   return pillars.some((p) => {
     const at = spot.get(p.gate)!;
@@ -349,7 +390,7 @@ function nearLabel({ x, top }: { x: number; top: number }, pillars: readonly Pil
   });
 }
 
-/** 两个折返站靠得太近时，把大数字往两边推开几格 */
+/** When two turn-back stations are too close, push their big numbers apart */
 function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number }>, gap: number, half: number): Map<string, number> {
   const big = pillars.filter((p) => p.turnback).map((p) => ({ gate: p.gate, ...spot.get(p.gate)! })).sort((a, b) => a.x - b.x);
   const out = new Map<string, number>();
@@ -360,7 +401,7 @@ function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x:
     out.set(a.gate, (out.get(a.gate) ?? 0) - short / 2);
     out.set(b.gate, (out.get(b.gate) ?? 0) + short / 2);
   }
-  // 也不要压在别的柱子上
+  // Keep them off other columns too
   for (const p of big) {
     for (const q of pillars) {
       if (q.gate === p.gate) continue;
@@ -373,14 +414,14 @@ function spreadLabels(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x:
   return out;
 }
 
-/** 站名写在哪里：离柱顶几格，往哪边排 */
+/** Where a station name goes: how far from the top of the column, and which way it is aligned */
 interface NameSpot {
   dx: number;
   dy: number;
   align: "center" | "left" | "right";
 }
 
-/** 站名在画面上有多宽。跟 style.css 的 .pillar-name 用一样的字。 */
+/** Width of a station name on screen. Same font as .pillar-name in style.css. */
 const widths = new Map<string, number>();
 let pen: CanvasRenderingContext2D | null = null;
 function widthOf(name: string): number {
@@ -393,21 +434,21 @@ function widthOf(name: string): number {
   return wide;
 }
 
-/** 中间小站的名字：先试柱顶，再试旁边（从柱顶往下）、柱顶高一行、柱脚下面。都会撞到别的字或柱子，才不显示。 */
+/** Names of the small stations in between: try above the column, then beside it (from the top down), one row higher, then below its foot. Hidden only if every spot touches another label or column. */
 function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: number; top: number; base: number; foot: number }>, scale: number): Map<string, NameSpot> {
   const mid = spot.get("break");
   const taken: (Box & { of?: string })[] = mid ? [{ left: mid.x - 135 * scale, right: mid.x + 135 * scale, top: mid.top + 24, bottom: mid.top + 110 * scale }] : [];
   for (const p of pillars) {
     const { x, top, base, foot } = spot.get(p.gate)!;
-    // 画面边上的柱子看起来是斜的，所以一截一截地占位
+    // Columns near the edge look tilted, so reserve them piece by piece
     for (let i = 0; i < 8; i++) {
       const [a, b] = [i / 8, (i + 1) / 8].map((f) => x + (foot - x) * f) as [number, number];
       const up = base - top;
       taken.push({ left: Math.min(a, b) - 19 * scale, right: Math.max(a, b) + 19 * scale, top: top - 4 + (up * i) / 8, bottom: top + (up * (i + 1)) / 8, of: p.gate });
     }
-    // 「TURNBACK」在柱脚的外侧
+    // TURNBACK sits on the outer side of the foot
     if (p.turnback) taken.push(foot < (mid?.x ?? 0) ? { left: foot - 130, right: foot, top: base + 4, bottom: base + 38 } : { left: foot, right: foot + 130, top: base + 4, bottom: base + 38 });
-    // 每根小柱子的正上方只能写自己的名字，不然会认错站
+    // Only a small column's own name may go right above it, or stations get mixed up
     if (!p.turnback) taken.push({ left: x - 16 * scale, right: x + 16 * scale, top: top - 34, bottom: top, of: p.gate });
     if (p.turnback) taken.push({ left: x - 105 * scale, right: x + 105 * scale, top: top - 140 * scale, bottom: top });
   }
@@ -416,9 +457,9 @@ function smallNames(pillars: readonly Pillar[], spot: ReadonlyMap<string, { x: n
     const { x, top, base, foot } = spot.get(p.gate)!;
     const wide = widthOf(p.name);
     const beside = 21;
-    const line = 14; // 跟 style.css 的 .pillar-name 一样高
+    const line = 14; // Same height as .pillar-name in style.css
     const over = (up: number): NameSpot => ({ dx: 0, dy: -up - line, align: "center" });
-    // 手机上放旁边会像是别根柱子的名字，所以只放柱顶
+    // On phones a name beside a column would look like it belongs to the next one, so only above
     const near = scale < 0.6 ? [] : [0, 0.5, 0.9].flatMap((down): NameSpot[] => {
       const [dx, dy] = [(foot - x) * down, (base - top) * down - line / 2];
       return [{ dx: dx + beside, dy, align: "left" }, { dx: dx - beside, dy, align: "right" }];
@@ -470,7 +511,7 @@ function BreakLabel({ day: { shuttle, story }, live: { status, trainEveryMin, pl
 }
 
 function PillarLabel({ pillar: { name, turnback }, text: { people, waiting }, side }: { pillar: Pillar; text: PillarText; side?: NameSpot }) {
-  // 中间的小站只写站名，人数在面板的表格里
+  // Small stations in between show only their name. The numbers are in the panel's table
   if (!turnback) {
     const { dx, dy, align } = side ?? { dx: 0, dy: 0, align: "center" };
     return <p className="pillar-name" style={{ left: dx, top: dy, transform: `translateX(${{ center: -50, left: 0, right: -100 }[align]}%)` }}>{name}</p>;

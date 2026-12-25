@@ -1,16 +1,16 @@
-"""KL 断线：派车参考计算（F3、F4、F5、F12），四场断线都能用。
+"""LineBreak KL: reference dispatch calculation (F3, F4, F5, F12) for all four disruptions.
 
-步骤：
-1. 每条上车/下车需求 x 那个小时的比例 = 每小时人数，再按方向比例调整
-2. 先让接驳列车载。列车每个方向的运力，用最挤的一段来算
-3. 剩下的给巴士：先保底，再派去能多载最多人的站
-   count_waiting=True 时，已经在等的人也算进去
-   count_waiting=False 是旧算法，只看新到的人，会让巴士闲着、人还在等。只留给测试对照
-   train_waiting=True 时，列车载完新到的人还有空位，就载在等的人（面板和重播两个都开）
-   train_waiting=False 是旧算法，列车有空位也不载在等的人。只留给测试对照
-4. 每 10 分钟滚动一次积压；巴士还没到，就不算运力
+Steps:
+1. Each boarding/alighting demand x that hour's share = people per hour, then adjusted by direction
+2. Shuttle trains load first. Their capacity each way is set by the most crowded track
+3. Buses take the rest: minimums first, then wherever a bus carries the most extra people
+   With count_waiting=True, people already waiting count too
+   count_waiting=False is an old method that only looks at new arrivals and leaves buses idle while people wait. Kept only so tests can compare
+   With train_waiting=True, a train with room left after the new arrivals takes people already waiting (the panel and the replay use both)
+   train_waiting=False is an old method where trains with room do not take people already waiting. Kept only so tests can compare
+4. The backlog rolls forward every 10 minutes. Buses that have not arrived add no capacity
 
-全部是模拟，没有真实的每站排队人数可以核对。
+All simulated. There are no real queue counts per station to check against.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import dispatch as D
 from network import Network, roll, rows, split
 from scenarios import SCENARIOS
 
-HUB = "KJ13"  # Masjid Jamek。离它越来越近 = 往市中心
+HUB = "KJ13"  # Masjid Jamek. Getting closer to it = heading downtown
 
 
 def segment_graph(net, closed):
@@ -35,7 +35,7 @@ def segment_graph(net, closed):
 
 
 def walk(g, a, b):
-    """断口路段里，从 a 到 b 经过的闸口。"""
+    """Inside the break, the gates passed on the way from a to b."""
     todo, seen = [(a, [a])], {a}
     while todo:
         x, p = todo.pop(0)
@@ -44,11 +44,11 @@ def walk(g, a, b):
         for y in sorted(g[x] - seen):
             seen.add(y)
             todo.append((y, p + [y]))
-    raise ValueError(f"{a} 到 {b} 不在断口路段里")
+    raise ValueError(f"{a} to {b} is not inside the break")
 
 
 def loads(legs, g):
-    """每一段、每个方向，有多少人。"""
+    """People on each track in each direction."""
     load = defaultdict(float)
     for (a, b), n in legs.items():
         p = walk(g, a, b)
@@ -58,19 +58,19 @@ def loads(legs, g):
 
 
 def peak_load(legs, g):
-    """最挤的一段、一个方向，有多少人。"""
+    """People on the most crowded track in one direction."""
     return max(loads(legs, g).values(), default=0.0)
 
 
 def city_side(net, legs):
-    """哪些需求是往市中心的。"""
+    """Which demands head downtown."""
     dist, _ = net.tree(HUB)
     far = lambda gate: min(dist[p] for p in net.at_gate[gate])
     return {k: far(k[1]) < far(k[0]) for k in legs}
 
 
 def per_hour(legs, city, share, city_share):
-    """某一小时的需求。share = 那小时占全天的比例。"""
+    """Demand in a given hour. share = that hour's share of the day."""
     total = sum(legs.values())
     side = {c: sum(n for k, n in legs.items() if city[k] == c) for c in (True, False)}
     out = {}
@@ -81,7 +81,7 @@ def per_hour(legs, city, share, city_share):
 
 
 def after_train(hourly, city, g, stations, train_per_hour):
-    """扣掉接驳列车载走的人。只有上车站和下车站都在列车路线上才算。"""
+    """Takes off the people carried by shuttle trains. Counts only if both stations are on the train's route."""
     out = dict(hourly)
     for c in (True, False):
         ride = {k: n for k, n in hourly.items() if city[k] == c and k[0] in stations and k[1] in stations}
@@ -94,9 +94,9 @@ def after_train(hourly, city, g, stations, train_per_hour):
 
 
 def spare_seats(waiting, new, left, city, g, stations, train_per_step):
-    """列车载完新到的人，剩下的空位载多少在等的人。每一段都不能超载，在等的人按比例上车。
+    """After the new arrivals, how many waiting people fit into the trains' spare room. No track may be overloaded, and they board in proportion.
 
-    waiting、new、left 都是这一步里的人数；left = 新到的人里列车没载走的。
+    waiting, new and left are people in this step. left = new arrivals the trains did not take.
     """
     out = {}
     for c in (True, False):
@@ -109,14 +109,14 @@ def spare_seats(waiting, new, left, city, g, stations, train_per_step):
 
 
 def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=58, cycle_min=30.0, city_share=0.5, step=10, count_waiting=False, train_waiting=False):
-    """buses = [(几辆, 开始后几分钟到)]；train = (站, 几分钟一班, 一列载几人) 或 None"""
+    """buses = [(how many, minutes after the start when they arrive)]; train = (stations, minutes between trains, people per train) or None"""
     hour = {int(r["hour"]): float(r["share_percent"]) / 100 for r in rows("hourly_profile_ktm2025.csv")}
     g, city = segment_graph(net, closed), city_side(net, legs)
     cap = seats * 60 / cycle_min
     stations = sorted({a for a, _ in legs})
     steps = range(0, minutes, step)
     need, load, low, high = [], [], 0, 0
-    waiting = {k: 0.0 for k in legs}  # 每条需求还有几人在等
+    waiting = {k: 0.0 for k in legs}  # People still waiting, per demand
     at_gate = lambda x: {s: sum(n for (a, _), n in x.items() if a == s) for s in stations}
     for t in steps:
         h = (start_min + t) // 60 % 24
@@ -131,10 +131,10 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
         b, w = at_gate(x), at_gate(waiting)
         have = sum(n for n, at in buses if at <= t)
         need.append(b)
-        # 在等的人要在这一步内载走，所以换算成每小时
+        # People waiting should be gone within this step, so turn them into a rate per hour
         want = {s: b[s] + w[s] * 60 / step for s in stations} if count_waiting else b
         load.append(D.split_ours(want, have, cap))
-        # 巴士不挑人：同一个站的人，按比例上车
+        # Buses do not choose: people at a station board in proportion
         here = {s: b[s] * step / 60 + w[s] for s in stations}
         stay = {s: roll([here[s]], [load[-1][s] * cap * step / 60])[0] / here[s] if here[s] else 0.0 for s in stations}
         waiting = {k: (x[k] * step / 60 + n) * stay[k[0]] for k, n in waiting.items()}
@@ -155,7 +155,7 @@ def simulate(net, legs, closed, start_min, minutes, buses, *, train=None, seats=
 
 KJ = lambda a, b: [f"KJ{i:02d}" for i in range(a, b + 1)]
 CASES = {
-    # 名字: (断线, 开始分钟, 几分钟, 巴士, 其他)
+    # name: (disruption, start minute, minutes, buses, other)
     "A_no_train": ("A", 360, 240, [(6, 0)], {}),
     "A_train_472": ("A", 360, 240, [(6, 0)], {"train": (KJ(25, 28), 12, 472)}),
     "A_train_472_city80": ("A", 360, 240, [(6, 0)], {"train": (KJ(25, 28), 12, 472), "city_share": 0.8}),
@@ -183,7 +183,7 @@ def run(count_waiting=False, train_waiting=False):
 
 
 if __name__ == "__main__":
-    # 前两个是旧算法，只留给对照；最后一个是面板和重播用的
+    # The first two are old methods, kept only to compare. The last one is used by the panel and the replay
     for name, switches in (
         ("expected_plan.json", {}),
         ("expected_plan_backlog.json", {"count_waiting": True}),

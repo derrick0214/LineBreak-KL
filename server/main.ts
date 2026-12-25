@@ -1,6 +1,6 @@
 /**
- * 正式网站：npm start。放 dist 里的网页，和同一个 AI 接口。
- * key 只从环境变量来，网页拿不到。
+ * The live site: npm start. Serves the page in dist and the same AI endpoints.
+ * The key comes only from an environment variable. The page never gets it.
  */
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
@@ -18,16 +18,16 @@ const TYPES: Record<string, string> = {
 
 const allow = limiter({ perVisitor: 30, perDay: 200 });
 
-/** Cloud Run 会把真正的访客地址加在最后面；前面的可以假造，所以不看 */
+/** Cloud Run adds the real visitor address at the end. Earlier ones can be faked, so ignore them */
 const visitorOf = (req: IncomingMessage): string => String(req.headers["x-forwarded-for"] ?? "").split(",").at(-1)!.trim() || (req.socket.remoteAddress ?? "");
 
 interface Page {
   plain: Buffer;
-  /** 字体已经压过，不用再压 */
+  /** Fonts are already compressed */
   zipped: Buffer | null;
 }
 
-/** 读过一次就留着。Cloud Run 不会帮忙压缩，所以自己压。 */
+/** Keep what was read once. Cloud Run does not compress, so do it here. */
 const pages = new Map<string, Promise<Page | null>>();
 const squeeze = promisify(gzip);
 function pageOf(file: string): Promise<Page | null> {
@@ -38,7 +38,7 @@ function pageOf(file: string): Promise<Page | null> {
       () => null,
     );
     pages.set(file, page);
-    void page.then((p) => p ?? pages.delete(file)); // 不存在的不留，免得被乱问塞满
+    void page.then((p) => p ?? pages.delete(file)); // Do not keep misses, or random requests would fill the memory
   }
   return page;
 }
@@ -66,7 +66,7 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
     "content-length": body.length,
     ...(body === page.zipped && { "content-encoding": "gzip" }),
     vary: "accept-encoding",
-    // assets 里的文件名带内容的指纹，内容变了名字就变
+    // File names in assets contain a fingerprint of the content, so new content has a new name
     "cache-control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
   });
   res.end(req.method === "HEAD" ? undefined : body);

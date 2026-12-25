@@ -1,4 +1,4 @@
-"""四场真实断线。closed = 两端列车折返之间的轨道。"""
+"""The four real disruptions. closed = tracks between the stations where trains turn back."""
 KJ = lambda a, b: [(f"KJ{i:02d}", f"KJ{i+1:02d}") for i in range(a, b)]
 SCENARIOS = {
     "A": ("2026-11-26 Subang Jaya - Lembah Subang", KJ(25, 28)),

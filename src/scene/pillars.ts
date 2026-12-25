@@ -1,23 +1,23 @@
-/** 人柱：由光点从地面一层一层往上堆，所以高度就是人数。 */
+/** Columns of people: dots pile up from the ground layer by layer, so the height is the number of people. */
 import type { Wave } from "../story/moment";
 import { clamp01, LANDING, secondOf } from "../story/timeline";
 import { type LngLat, offset, seeded } from "./geometry";
 
-/** 一个光点代表几人。路线上和人柱里都一样。 */
+/** How many people one dot stands for, the same on lines and in columns. */
 export const PEOPLE_PER_DOT = 2;
 const DOTS_PER_FLOOR = 24;
-/** 每个光点落下要几秒 */
+/** Seconds for one dot to fall */
 const FALL = 0.55;
 
 export interface StackSize {
   metresPerPerson: number;
-  /** 半径几米 */
+  /** Radius in metres */
   radius: number;
-  /** 从多高落下，几米 */
+  /** Height they fall from, in metres */
   fall: number;
 }
 
-/** 一个站的光点位置，由下往上编号。同一个号码永远在同一个位置。 */
+/** Dot positions at one station, numbered from the bottom up. The same number is always in the same place. */
 export class Stack {
   private readonly spots: [number, number, number][] = [];
   private readonly random = seeded(1);
@@ -30,7 +30,7 @@ export class Stack {
   spot(i: number): [number, number, number] {
     const floor = DOTS_PER_FLOOR * PEOPLE_PER_DOT * this.size.metresPerPerson;
     for (let n = this.spots.length; n <= i; n++) {
-      const turn = n * 2.39996; // 黄金角，点不会挤在一起
+      const turn = n * 2.39996; // The golden angle keeps the dots from crowding
       const r = this.size.radius * Math.sqrt(((n % DOTS_PER_FLOOR) + 0.5) / DOTS_PER_FLOOR);
       const [lng, lat] = offset(this.centre, r * Math.cos(turn), r * Math.sin(turn));
       this.spots.push([lng, lat, (n / DOTS_PER_FLOOR + 0.5 * this.random()) * floor]);
@@ -38,15 +38,15 @@ export class Stack {
     return this.spots[i]!;
   }
 
-  /** 还在等的人，直接堆好 */
+  /** People still waiting, stacked straight away */
   addWaiting(people: number, out: number[]): void {
     const count = Math.round(people / PEOPLE_PER_DOT);
     for (let i = 0; i < count; i++) out.push(...this.spot(i));
   }
 
   /**
-   * 重播的第 t 秒：一班一班的人从上面落下。
-   * 下面是接驳列车载走的，上面是还在等的。
+   * Second t of the replay: people fall from above, one trainload after another.
+   * Carried by shuttle trains at the bottom, still waiting on top.
    */
   addFalling(t: number, hourStart: number, landings: readonly Wave[], carriedPeople: number, carried: number[], waiting: number[]): void {
     const gone = Math.round(carriedPeople / PEOPLE_PER_DOT);
@@ -57,9 +57,9 @@ export class Stack {
       people += wave.people;
       const end = Math.round(people / PEOPLE_PER_DOT);
       for (; i < end; i++) {
-        const inRun = (i - first) / (end - first); // 同一班车的人，下面的先落
+        const inRun = (i - first) / (end - first); // Within one trainload, the lower ones fall first
         const fall = clamp01((t - secondOf(wave.minute, hourStart) - inRun * (LANDING - FALL)) / FALL);
-        if (fall === 0) return; // 上面的都还没到
+        if (fall === 0) return; // Nobody above this has arrived yet
         const [lng, lat, z] = this.spot(i);
         (i < gone ? carried : waiting).push(lng, lat, z + this.size.fall * (1 - fall) ** 2);
       }

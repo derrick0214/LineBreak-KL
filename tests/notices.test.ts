@@ -7,25 +7,25 @@ import { base, incident, read } from "./helpers";
 const day = await loadDay(base, read, "B");
 const at = (time: string) => statusAt(day.notices, minuteOf(time));
 
-describe("12 月 8 日的公告", () => {
-  it("公告照原样，一份不少，一字不改", () => {
+describe("notices of 8 December", () => {
+  it("every notice is kept as it is, none missing and no word changed", () => {
     expect(at("23:59").shown.map((n) => [n.time, n.what])).toEqual(incident("B").timeline.map((n) => [n.time, n.what]));
   });
 
-  it("从文字读出路段", () => {
+  it("reads the section out of the text", () => {
     expect(day.notices.map((n) => n.section)).toEqual([
       null, ["KJ21", "KJ24"], ["KJ21", "KJ22"], ["KJ20", "KJ25"], ["KJ21", "KJ22"], ["KJ20", "KJ25"], null, null, null,
     ]);
   });
 
-  it("列车变慢，再到两端折返", () => {
+  it("trains slow down first, then turn back at both ends", () => {
     expect(at("09:00").mode).toBe("none");
-    expect(at("09:16")).toMatchObject({ mode: "slow", slow: null }); // 没说在哪里，就不画
+    expect(at("09:16")).toMatchObject({ mode: "slow", slow: null }); // if no place is given, draw nothing
     expect(at("09:30")).toMatchObject({ mode: "slow", slow: ["KJ21", "KJ24"], split: null });
     expect(at("10:20")).toMatchObject({ mode: "split", split: ["KJ20", "KJ25"], claims: null });
   });
 
-  it("矛盾照实显示，不自己选真相：直到恢复前，两份一直都在", () => {
+  it("a contradiction is shown as it is, without picking a side: both stay until service is restored", () => {
     for (let m = minuteOf("11:06"); m < minuteOf("14:12"); m++) {
       const s = statusAt(day.notices, m);
       expect(s.mode).toBe("conflict");
@@ -33,14 +33,14 @@ describe("12 月 8 日的公告", () => {
       expect(s.split).toEqual(["KJ20", "KJ25"]);
     }
     expect(at("11:06").claims!.map((n) => n.time)).toEqual(["11:06", "10:20"]);
-    expect(at("12:34").claims!.map((n) => n.time)).toEqual(["11:06", "12:34"]); // 另一边换成最新的说法
+    expect(at("12:34").claims!.map((n) => n.time)).toEqual(["11:06", "12:34"]); // The other side is updated to its latest statement
   });
 
-  it("官方宣布恢复后，两份都放下", () => {
+  it("once service is officially restored, both are put away", () => {
     expect(at("14:12")).toMatchObject({ mode: "restored", claims: null, split: null, slow: null });
   });
 
-  it("每份公告都有至少 2 秒可以看", () => {
+  it("every notice stays up for at least 2 seconds", () => {
     const seconds = new Map<string, number>();
     const { start, end } = day.chapters.find((c) => c.kind === "notices")!;
     for (let t = start; t < end; t += 0.1) {

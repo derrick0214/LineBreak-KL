@@ -4,17 +4,17 @@ import { useEffect, useState } from "react";
 type Kind = "speech" | "notice";
 
 export interface Ai {
-  /** 能不能用；还没问到时是 null */
+  /** Whether it can be used. null until we know */
   ready: boolean | null;
-  /** 盲测考过了没有 */
+  /** Whether it passed the blind test */
   examined: boolean;
 }
 
-/** AI 能不能用。断网、没有 key、没有本机服务，都当作不能用。 */
+/** Whether the AI can be used. No network, no key and no local server all count as no. */
 export function useAi(kind: Kind): Ai {
   const [ai, setAi] = useState<Ai>({ ready: null, examined: false });
   useEffect(() => {
-    if (PACKED) return setAi({ ready: false, examined: false }); // 离线版没有服务器
+    if (PACKED) return setAi({ ready: false, examined: false }); // The offline version has no server
     let gone = false;
     fetch("/api/ai")
       .then((r) => r.json() as Promise<Record<Kind, Ai>>)

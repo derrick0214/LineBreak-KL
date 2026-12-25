@@ -1,4 +1,4 @@
-# 先打包网页，再只留下跑得起来要用的东西
+# Build the page first, then keep only what is needed to run it
 FROM node:26-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -14,7 +14,7 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules/zod ./node_modules/zod
 COPY server ./server
 COPY src/reading ./src/reading
-# 盲测成绩：考赢规则才会用 AI
+# Blind test results: the AI is used only if it beat the rules
 COPY exam/results ./exam/results
 USER node
 EXPOSE 8080

@@ -3,7 +3,7 @@ import type { Day, Settings } from "../story/incident";
 import { clockText } from "../story/timeline";
 import { percent } from "./words";
 
-/** 长的说明收在这里；模拟、来源、学生项目这三件事一直看得到 */
+/** The long explanation lives here. That it is a simulation, the sources and that it is a student project are always visible */
 export function About({ day, settings: s }: { day: Day; settings: Settings }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -25,7 +25,7 @@ export function About({ day, settings: s }: { day: Day; settings: Settings }) {
           <h3>This is a simulation, not live counts</h3>
           <p>
             Numbers come from {day.id === "X" ? "an ordinary weekday" : "ordinary days around that date"}, counted from {clockText(day.story.startMin)}.
-            The hourly pattern is borrowed from KTM 2025 data, and trains turning back keep their usual timetable. Trains and buses are drawn larger than life.
+            The hourly pattern is borrowed from KTM 2025 data, and trains turning back keep their usual timetable. Trains and buses are drawn larger than life{day.closed.size === 0 && ", and so are the city-centre towers"}.
           </p>
           <p>Assumes {[train, `${percent(s.cityShare)} of people heading downtown`, `a ${s.busCycleMin} min bus round trip with ${s.busSeats} people per bus`].filter(Boolean).join(", ")}.</p>
           <p>Putrajaya line data is incomplete, so its numbers are too low. {day.missingLines.includes("SA") ? "There is no Shah Alam line data for this day, so it is drawn in grey." : "Shah Alam line data has no trips to or from other lines, so its numbers are too low as well."}</p>

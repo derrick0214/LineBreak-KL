@@ -1,88 +1,88 @@
-# KL 断线：给 Claude Code 的项目包
+# LineBreak KL
 
-**网站**：https://linebreak-kl-579619937477.asia-southeast1.run.app （90 秒故事：https://linebreak-kl-579619937477.asia-southeast1.run.app/#talk ）。怎么更新看 `docs/DEPLOY.md`。
+**Website**: https://linebreak-kl-579619937477.asia-southeast1.run.app (90-second story: https://linebreak-kl-579619937477.asia-southeast1.run.app/#talk). See `docs/DEPLOY.md` for how to update it.
 
-## 怎么开始
+When an LRT line breaks in Kuala Lumpur, LineBreak KL tells the operations controller where whole trains will be emptied, where to send buses, and how many buses are missing. It is a simulation built on public data. It is a student project, not affiliated with Rapid KL or Prasarana.
 
-1. 解压这个文件夹。
-2. 在文件夹里打开终端，输入 `claude`。
-3. 打开 `PROMPT.md`，把第一段贴进去。
+## Run it
 
-电脑要先有 Node.js 和 Python。
-
-## 看画面
+You need Node.js. Python is only needed for the reference calculation and the exam.
 
 ```
 npm install
 npm run dev
 ```
 
-打开 http://localhost:5173 。没有网络也看得到，只是少了街道和建筑。
+Open http://localhost:5173. It also works without a network, only without streets and buildings.
 
-一打开就可以点地图上任何一段轨道（“Cut a segment”）。想看真实的断线，在左上角选日期。也可以直接打开，例如 http://localhost:5173/#2026-12-08 或 http://localhost:5173/#pick/KJ14-KJ15 。
+It opens on "Cut a line": click any track on the map. For the real disruptions, point at "Past disruptions" in the top bar and pick a date. A page can also be opened directly, for example http://localhost:5173/#2026-12-08 or http://localhost:5173/#pick/KJ14-KJ15.
 
-上面那排最后的太阳／月亮按钮可以切换白天和夜晚。打开时是夜晚，选过就记在那台电脑的浏览器里。演讲影片用夜晚。
+The sun/moon button in the top bar switches between day and night. It opens at night and remembers the choice in that browser. The video of the talk uses night.
 
-## 演讲
+## The talk
 
-- 90 秒故事：http://localhost:5173/#talk 。空白键开始和暂停，左右键跳一段，Esc 离开。
-- 演讲稿和会被问到的问题：`docs/TALK.md`。给同学试看：`docs/TRY.md`。
-
-```
-npm run offline    # 做出 offline/LineBreak-KL.html，双击就能开，不用网络
-npm run record     # 用离线版录成 offline/LineBreak-KL-90s.mp4，约 1 分钟
-```
-
-`offline/` 很大，不会上传。改了画面要重做这两个。
-
-## 让 AI 读口语和公告（可以不用）
-
-把 `.env.example` 复制成 `.env`，填上自己的 ILMU API key（console.ilmu.ai），重开 `npm run dev`。没有 key 也能用，同一张表自己填。
+- 90-second story: http://localhost:5173/#talk. Space plays and pauses, the arrow keys jump a part, Esc leaves.
+- What to say and likely questions: `docs/TALK.md`. Trying it on someone new: `docs/TRY.md`.
 
 ```
-npm run exam practice        # 练习题，AI 和规则同场
-npm run exam freeze speech   # 冻结提示词
-npm run exam blind speech    # 盲测，只能考一次
+npm run offline    # makes offline/LineBreak-KL.html, opens with a double click, no network needed
+npm run record     # records the offline version as offline/LineBreak-KL-90s.mp4, about 1 minute
 ```
 
-公告盲测要先由两个人填好 `exam/unseen_answers.csv`，原文存成 `exam/texts/<编号>.txt`。
+`offline/` is large and is not uploaded. Make both again after changing the look.
 
-## 跑测试
+## Let AI read sentences and notices (optional)
+
+Copy `.env.example` to `.env`, fill in your own ILMU API key (console.ilmu.ai) and restart `npm run dev`. It also works without a key: the same form is filled in by hand.
+
+```
+npm run exam practice        # practice questions, AI and rules side by side
+npm run exam freeze speech   # freeze the prompt
+npm run exam blind speech    # the blind test, taken once only
+```
+
+Before the blind test on notices, two people have to fill in `exam/unseen_answers.csv` and save the originals as `exam/texts/<number>.txt`.
+
+Controllers in Malaysia mix Malay, English and Chinese. That is why the exam questions, the prompt that sat the exam, and the example sentence in the story contain Chinese. Everything else is in English.
+
+## Tests
 
 ```
 npm install
 npm test
-npm run e2e    # 用 Edge 打开画面检查
+npm run e2e    # opens the pages in Edge
 ```
 
-Windows 的 PowerShell 如果说不能运行脚本，把 `npm` 换成 `npm.cmd`。
+If PowerShell on Windows says it cannot run scripts, use `npm.cmd` instead of `npm`.
 
-## 里面有什么
+## What is inside
 
-| 文件 | 内容 |
+| Path | Content |
 |---|---|
-| `PROMPT.md` | 要贴的提示词 |
-| `CLAUDE.md` | Claude Code 每次都会读的规则 |
-| `docs/PLAN.md` | 计划书 |
-| `docs/FINDINGS.md` | 已证实的数字，和不能说的话 |
-| `data/` | 车站、路线、乘客、4 场断线、假设 |
-| `src/engine/` | 正式版的计算：转线、派车、积压、缺车范围 |
-| `src/story/` | 四场断线怎么讲：章节、公告、每一刻的数字 |
-| `src/ui/` | 派车面板和时间轴。画面全部是英文；`data/` 里的中文摘要在 `src/story/english.ts` 翻译 |
-| `src/scene/` | 3D 地图、断口、人柱 |
-| `src/data/` | 读取资料 |
-| `src/reading/` | 口语和公告的表，确认后才变成数字 |
-| `server/` | 本机服务：请 AI 填表。key 只在这里用 |
-| `scripts/` | 考 AI、做离线版、录像的工具 |
-| `tests/` | 正式版的测试，核对标准答案 |
-| `reference/` | 参考计算和 26 个测试 |
-| `exam/` | 考 AI 用的题目和答案 |
+| `PROMPT.md` | The prompts used to start each stage |
+| `CLAUDE.md` | Rules that Claude Code reads every time |
+| `docs/PLAN.md` | The plan |
+| `docs/FINDINGS.md` | Verified numbers, and what must not be claimed |
+| `data/` | Stations, lines, passengers, the 4 disruptions, assumptions |
+| `src/engine/` | The calculation: switching lines, dispatch, backlog, range of missing buses |
+| `src/story/` | How the disruptions are told: chapters, notices, the numbers at every moment |
+| `src/ui/` | The dispatch panel, the top bar and the timeline |
+| `src/scene/` | The 3D map, the break, the columns of people |
+| `src/data/` | Reading the data |
+| `src/reading/` | Forms for sentences and notices, which become numbers only after confirming |
+| `server/` | The server: asks the AI to fill in the form. The key is used only here |
+| `scripts/` | Tools for the exam, the offline version, the video and the city-centre buildings |
+| `tests/` | Tests of the calculation against the reference answers |
+| `e2e/` | Tests in a real browser |
+| `reference/` | The reference calculation and its 26 tests |
+| `exam/` | Questions and answers for testing the AI |
 
-## 数据来源
+## Data sources
 
-- 乘客量：data.gov.my，Rapid Rail 每日站到站，2026 年 1 月 1 日至 12 月 23 日
-- 路网和班次：data.gov.my GTFS，2026 年 12 月 4 日下载，CC BY 4.0
-- 每小时比例：data.gov.my，KTM Komuter 2025，CC BY 4.0
-- 断线资料：Rapid KL 公告和新闻，链接在 `data/incidents.json`
+- Passengers: data.gov.my, Rapid Rail daily station to station, 1 January to 23 December 2026
+- Network and timetable: data.gov.my GTFS, downloaded 4 December 2026, CC BY 4.0
+- Hourly shares: data.gov.my, KTM Komuter 2025, CC BY 4.0
+- Disruptions: Rapid KL notices and news, links in `data/incidents.json`
+- Base map and building heights: © OpenStreetMap contributors (ODbL), through OpenFreeMap
 
-展示时要写明这些来源。这是学生项目，跟 Rapid KL 和 Prasarana 没有关系。
+Name these sources when showing the project. This is a student project, not affiliated with Rapid KL or Prasarana.

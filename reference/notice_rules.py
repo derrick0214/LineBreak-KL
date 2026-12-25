@@ -24,9 +24,9 @@ def notice(t):
 def speech(t):
     n=r"(\d+)"
     m=re.search(n,t); have=int(m[1]) if m else None
-    w=re.search(n+r" ?(?:minit|min|分钟)",t); wait=int(w[1]) if w else (30 if "setengah jam" in t else 60 if "一个小时" in t else None)
-    l=re.search(n+r" (?:辆还|lagi|coming)|another "+n,t); later=int(next(x for x in l.groups() if x)) if l else 0
-    b=re.search(n+r" breakdown|借了 "+n,t); off=int(next(x for x in b.groups() if x)) if b else 0
+    w=re.search(n+r" ?(?:minit|min|\u5206\u949f)",t); wait=int(w[1]) if w else (30 if "setengah jam" in t else 60 if "\u4e00\u4e2a\u5c0f\u65f6" in t else None)
+    l=re.search(n+r" (?:\u8f86\u8fd8|lagi|coming)|another "+n,t); later=int(next(x for x in l.groups() if x)) if l else 0
+    b=re.search(n+r" breakdown|\u501f\u4e86 "+n,t); off=int(next(x for x in b.groups() if x)) if b else 0
     if have is not None: have-=off
-    if "其中" in t and have is not None: have-=later
+    if "\u5176\u4e2d" in t and have is not None: have-=later
     return have,later,wait

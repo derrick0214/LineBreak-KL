@@ -1,4 +1,4 @@
-/** 把 data/incidents.json 和 data/assumptions.json 变成计算要的输入。 */
+/** Turns data/incidents.json and data/assumptions.json into inputs for the calculation. */
 import type { Closure, Network, Pair } from "./network";
 import type { PlanInput, ShuttleTrain } from "./plan";
 
@@ -7,22 +7,22 @@ export type IncidentId = "A" | "B" | "C" | "D";
 export interface IncidentNotice {
   time: string;
   what: string;
-  /** slow 人工驾驶，split 两端折返，conflict 跟别的说法矛盾，restored 恢复 */
+  /** slow = driven manually, split = trains turn back at both ends, conflict = contradicts another statement, restored = back to normal */
   state?: "slow" | "split" | "conflict" | "restored";
   confidence: "official" | "news" | "post" | "unknown";
   note?: string;
 }
 
-/** 只列出用到的栏位 */
+/** Only the fields we use */
 export interface Incident {
   id: IncidentId;
   date: string;
   title: string;
   closed_edges: Pair[];
-  /** 列车掉头的站，用闸口编号 */
+  /** Where trains turn back, as gate ids */
   turnback: Record<string, string>;
   shuttle_train: { every_min: number; stations: string[] } | null;
-  /** null = 找不到 */
+  /** null = not found */
   buses: { count: number | null; note: string };
   timeline: IncidentNotice[];
   sources: string[];
@@ -41,13 +41,13 @@ export interface Assumptions {
 
 export const incidentClosure = (net: Network, incident: Incident): Closure => net.close(incident.closed_edges);
 
-/** 车型不明，所以载客量一定要由外面决定 */
+/** The train type is unknown, so capacity has to be decided by the caller */
 export function incidentTrain(incident: Incident, capacity: number): ShuttleTrain | null {
   const t = incident.shuttle_train;
   return t && { gates: t.stations, everyMin: t.every_min, capacity };
 }
 
-/** 这场断线的假设值。画面可以再改。 */
+/** Assumptions for this disruption. They can be changed on the page. */
 export function assumedValues(
   a: Assumptions,
   id: IncidentId,

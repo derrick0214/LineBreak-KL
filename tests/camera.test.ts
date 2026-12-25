@@ -23,15 +23,15 @@ function outside(day: Day, size: Size, open: 0 | 1, safe: typeof replaySafe): nu
   }));
 }
 
-describe("镜头", () => {
-  it.each(SIZES)("$width x $height：断口和每根柱子都在文字和面板以外", (size) => {
+describe("camera", () => {
+  it.each(SIZES)("$width x $height: the break and every column stay clear of the text and the panel", (size) => {
     for (const day of [...days, ...cuts]) {
       for (const open of [0, 1] as const) expect(outside(day, size, open, replaySafe), `${day.key} ${open}`).toBeLessThan(4);
     }
-    for (const day of days.slice(0, 2)) for (const open of [0, 1] as const) if (size.width > size.height) expect(outside(day, size, open, talkSafe), `演讲 ${day.key}`).toBeLessThan(4);
+    for (const day of days.slice(0, 2)) for (const open of [0, 1] as const) if (size.width > size.height) expect(outside(day, size, open, talkSafe), `story ${day.key}`).toBeLessThan(4);
   });
 
-  it("柱子有高度，也不会高得离谱", () => {
+  it("columns have a height, but not an absurd one", () => {
     for (const day of days) {
       const top = Math.max(...stageOf(base.net, routes, day).points.map((p) => p[2]));
       expect(top).toBeGreaterThan(500);
@@ -40,12 +40,12 @@ describe("镜头", () => {
   });
 });
 
-it("打开时停在有放人的那一章，没有就停在最后", () => {
+it("opens in the chapter where people are let off, or at the end if there is none", () => {
   const kindAt = (d: Day) => d.chapters.findLast((c) => openingOf(d.chapters) >= c.start)!.kind;
   expect(days.map(kindAt)).toEqual(["setdown", "dispatch", "setdown", "setdown"]);
 });
 
-it("俯冲时，断口一直留在画面里", () => {
+it("the break stays on screen during the dive", () => {
   const size = { width: 1440, height: 900 };
   const cities = [...base.net.stations.values()].map((s): [number, number, number] => [s.lon, s.lat, 0]);
   for (const day of days) {
@@ -60,7 +60,7 @@ it("俯冲时，断口一直留在画面里", () => {
   }
 });
 
-it("从整个半岛飞进来时，KL 一直留在画面里，半岛一开始看得完整", () => {
+it("KL stays on screen during the flight in, and the whole peninsula is visible at first", () => {
   const cities = [...base.net.stations.values()].map((s): [number, number, number] => [s.lon, s.lat, 0]);
   const sentral = base.net.stations.get("KJ15")!;
   for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }]) {

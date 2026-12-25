@@ -1,10 +1,9 @@
-/** 一场断线，真实的或自己点的：路网只算一次，之后改假设值只重算派车。 */
+/** One disruption, real or your own: the network is worked out once, and changing an assumption only redoes the dispatch. */
 import { type BaseData, loadHeadway, loadIncidentTrips, loadTypicalTrips, type IncidentTrip, type Read } from "../data/load";
 import { type Assign, splitByWeight } from "../engine/dispatch";
 import { type Closure, type Kind, type Network, type Split, splitTrips, type Trip } from "../engine/network";
 import { type BusBatch, makePlan, type Plan } from "../engine/plan";
 import { assumedValues, incidentClosure, type IncidentId } from "../engine/scenarios";
-import { inEnglish } from "./english";
 import { entryShare, nameOf, peopleOnTracks, type Pillar, pillarsOf, runTimes } from "./moment";
 import { type Notice, readNotices } from "./notices";
 import { qualityOf, warningsFor } from "./quality";
@@ -12,97 +11,97 @@ import { PICKING, type Section, storyForCut, tracksOf } from "./sandbox";
 import { STORIES, type Story } from "./stories";
 import { type Chapter, chaptersOf } from "./timeline";
 
-/** docs/FINDINGS.md 第 2 节，11 月 26 日。只算在 Kelana Jaya 线进站、又在同线出站的人。 */
+/** docs/FINDINGS.md section 2, 26 November. Only people who entered and left on the Kelana Jaya line. */
 export const REAL_TRIPS = { usual: 41_700, actual: 33_091 };
 
-/** 调度员可以在面板上改的东西 */
+/** What the controller can change on the panel */
 export interface Settings {
-  /** 第一批是现在手上的，后面是晚到的 */
+  /** The first batch is on hand now, the others arrive later */
   buses: BusBatch[];
   durationMin: number;
   busCycleMin: number;
   busSeats: number;
   cityShare: number;
   trainCapacity: number;
-  /** 接驳列车几分钟一班；null = 没有接驳列车 */
+  /** Minutes between shuttle trains. null = no shuttle train */
   trainEveryMin: number | null;
 }
 
 export interface Peak {
   pillars: Pillar[];
-  /** 折返站占接驳需求的几成 */
+  /** Share of the shuttle demand at the turn-back stations */
   demandShare: number;
 }
 
 export interface Rival {
   name: string;
-  /** 最多的时候有几人在等 */
+  /** The most people waiting at any one time */
   most: number;
-  /** 时间到了还有几人在等 */
+  /** People still waiting when time is up */
   atEnd: number;
 }
 
 export interface Dispatch {
   plan: Plan;
-  /** 第一个是我们的方法。没有人要接驳时是空的。 */
+  /** The first one is our method. Empty if nobody needs a shuttle. */
   rivals: Rival[];
 }
 
 type Limit = readonly [min: number, max: number];
 
-/** X = 自己点断的 */
+/** X = your own cut */
 export type DayId = IncidentId | "X";
 
 export interface Day {
   id: DayId;
-  /** 每一场、每一段都不同，用来记住改过的数字 */
+  /** Different for every disruption and every segment, used to remember changed numbers */
   key: string;
   story: Story;
   chapters: Chapter[];
   notices: Notice[];
   sources: readonly string[];
   closed: Closure;
-  /** 断口经过的线，主要的在前 */
+  /** The lines the break runs through, the main one first */
   lines: string[];
-  /** 列车掉头的站，照资料 */
+  /** Where trains turn back, according to the data */
   turnbacks: string[];
-  /** 三类行程，每天几人 */
+  /** The three kinds of trips, people per day */
   totals: Record<Kind, number>;
-  /** 平常这一刻，车上的人 */
+  /** People on trains at this moment on an ordinary day */
   usual: Map<string, number>;
-  /** 断线后，车上的人。用原本的假设算，改面板不会重算。 */
+  /** People on trains after the cut. Uses the original assumptions and is not redone when the panel changes. */
   aboard: Map<string, number>;
-  /** 其中改搭其他线的人 */
+  /** Of those, the people taking another line */
   rerouted: Map<string, number>;
-  /** 平常几分钟一班车，minute 从午夜算起。当天实际的班次不知道。 */
+  /** Usual minutes between trains, minute counted from midnight. The real service that day is unknown. */
   headwayMin: (minute: number) => number;
-  /** 接驳列车走哪里。crosses = 有没有穿过断口。 */
+  /** Where the shuttle train runs. crosses = whether it goes across the break. */
   shuttle: { gates: string[]; crosses: boolean } | null;
   hourShare: readonly number[];
-  /** 折返站占受影响各站进站人数的几成 */
+  /** Share of entries at the affected stations that are at the turn-back stations */
   entryShare: number;
-  /** 每个站的巴士开去断口里的哪一站，跟它在同一条线上 */
+  /** Which station inside the break each station's buses drive to, on the same line */
   mainStop: Map<string, { line: string; to: string }>;
-  /** 公告里有几辆巴士；null = 找不到 */
+  /** Number of buses in the notices. null = not found */
   knownBuses: number | null;
   busNote: string;
   defaults: Settings;
   limits: { busCycleMin: Limit; cityShare: Limit; trainCapacity: Limit; busSeats: Limit };
-  /** 巴士来回时间的根据 */
+  /** What the bus round trip is based on */
   cycleNote: string;
-  /** 当天真实闸机比平常多或少几成，只看出事的线。自己点断的没有真实数字。 */
+  /** How far the real gate counts were above or below usual that day, affected lines only. Your own cuts have no real figures. */
   change: Record<Kind, number> | null;
-  /** 资料里完全没有的线 */
+  /** Lines with no data at all */
   missingLines: string[];
-  /** 断的那条线资料齐不齐；不齐就不能说「够了」 */
+  /** Whether the data for the cut line is complete. If not, never say "enough" */
   trusted: boolean;
-  /** 自己点断时，先当作手上有几辆来示范；真实断线是 null */
+  /** For your own cut, an example number of buses to start from. null for real disruptions */
   example: number | null;
   peak: (s: Settings) => Peak;
   dispatch: (s: Settings) => Dispatch;
 }
 
-/** makeDay 要的东西。没写在这里的都从这些算出来。 */
+/** What makeDay needs. Anything not listed here is worked out from these. */
 interface Case {
   id: DayId;
   key: string;
@@ -122,16 +121,16 @@ interface Case {
   cycleNote: string;
   change: Day["change"];
   trusted: boolean;
-  /** 平常车上的人，算过了就直接用 */
+  /** People usually on trains, if already worked out */
   usual?: Map<string, number>;
 }
 
 function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
   const { story, split, closed, trips, train, headwayMin } = c;
   const gates = [...new Set(split.legs.map((l) => l.from))].sort();
-  // 5 月 28 日的接驳列车只到断口边上，不能帮忙载人过去
+  // On 28 May the shuttle train only reached the edge of the break, so it could not carry people across
   const shuttle = train && { gates: train.gates, crosses: train.gates.every((g) => gates.includes(g)) };
-  // 折返站不在断口边上时，人还是要在断口前的最后一站等
+  // If trains turn back before the edge of the break, people still wait at the last station before it
   const dropOffs = gates.length ? c.turnbacks.map((g) => (gates.includes(g) ? g : lastBeforeGap(net, g, gates))) : [];
 
   const defaults: Settings = {
@@ -140,7 +139,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
     busCycleMin: c.busCycleMin,
     busSeats: assumptions.bus_single_seats.value,
     cityShare: assumptions.direction_share.value,
-    trainCapacity: assumptions.train_capacity_range.value[0], // 车型不明，用最小的
+    trainCapacity: assumptions.train_capacity_range.value[0], // Train type unknown, so use the smallest
     trainEveryMin: train?.everyMin ?? null,
   };
 
@@ -186,7 +185,7 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
   const missingLines = [...new Set([...net.stations.values()].map((s) => s.line))].filter(
     (line) => !trips.some((t) => net.platformsAt(t.from).some((p) => net.stations.get(p)!.line === line)),
   );
-  // 没有资料的线上不画人，不然像是知道
+  // Do not draw people on lines without data, or it would look as if we knew
   const known = (m: Map<string, number>) =>
     new Map([...m].filter(([way]) => !missingLines.includes(net.stations.get(way.split(">")[0]!)!.line)));
   const share = hourShare[Math.floor(story.startMin / 60)]!;
@@ -231,18 +230,18 @@ function makeDay({ net, hourShare, assumptions }: BaseData, c: Case): Day {
   };
 }
 
-/** 没有断线时，每段轨道上的人 */
+/** People on each track when nothing is cut */
 function usualFlow(net: Network, trips: readonly Trip[], share: number): Map<string, number> {
   const open: Closure = new Set();
   const all: Split = { kinds: trips.map(() => "ok"), legs: [], totals: { ok: 0, reroute: 0, bridge: 0 } };
   return peopleOnTracks(net, trips, all, open, share, 1);
 }
 
-/** 真实的四场断线 */
+/** The four real disruptions */
 export async function loadDay(base: BaseData, read: Read, id: IncidentId): Promise<Day> {
   const { net, incidents, assumptions } = base;
   const incident = incidents.find((i) => i.id === id);
-  if (!incident) throw new Error(`找不到断线 ${id}`);
+  if (!incident) throw new Error(`Disruption not found: ${id}`);
   const closed = incidentClosure(net, incident);
   const lines = [...new Set(incident.closed_edges.map(([a]) => net.stations.get(a)!.line))];
   const [trips, headwayMin] = await Promise.all([loadIncidentTrips(read, id), loadHeadway(read, lines[0]!)]);
@@ -262,24 +261,24 @@ export async function loadDay(base: BaseData, read: Read, id: IncidentId): Promi
     headwayMin,
     train: train && { gates: train.stations, everyMin: train.every_min },
     knownBuses: incident.buses.count,
-    busNote: inEnglish(incident.buses.note),
+    busNote: incident.buses.note,
     busCycleMin: assumedValues(assumptions, id).busCycleMin,
-    cycleNote: inEnglish(assumptions.bus_cycle_min.by_incident[id].why),
+    cycleNote: assumptions.bus_cycle_min.by_incident[id].why,
     change: realChange(trips, split.kinds, lines),
     trusted: true,
   });
 }
 
-/** 自己点断：平常工作日的早上 8 点，任何一段，或公告写的一整段 */
+/** Your own cut: 8 am on an ordinary weekday, any segment, or a whole section named in a notice */
 export interface Sandbox {
-  /** 还没点断时的画面 */
+  /** The view before anything is cut */
   whole: Day;
   cut: (section: Section) => Promise<Day>;
-  /** 每条线的资料有什么问题；没问题就是空的 */
+  /** What is wrong with each line's data. Empty if nothing */
   warnings: ReadonlyMap<string, string[]>;
 }
 
-/** 自己点断时，接驳列车预设几分钟一班：跟 11 月 26 日一样 */
+/** Default minutes between shuttle trains for your own cut, same as 26 November */
 const SANDBOX_TRAIN_MIN = 12;
 
 export async function loadSandbox(base: BaseData, read: Read, lineNames: ReadonlyMap<string, string>): Promise<Sandbox> {
@@ -295,7 +294,7 @@ export async function loadSandbox(base: BaseData, read: Read, lineNames: Readonl
     sources: [],
     knownBuses: null,
     busNote: "",
-    // 没查过车程的断线都用同一个假设
+    // Disruptions whose drive time was not checked share one assumption
     busCycleMin: assumptions.bus_cycle_min.by_incident.A.value,
     cycleNote: "Drive time not checked here, pure assumption",
     change: null,
@@ -329,16 +328,16 @@ export async function loadSandbox(base: BaseData, read: Read, lineNames: Readonl
       trusted: warnings.get(line)!.length === 0,
       train: { gates: section.map((p) => net.gateOf(p)), everyMin: SANDBOX_TRAIN_MIN },
     });
-    // 没有人知道手上有几辆，所以用算出来的最少需要做示范，画面会写明是示范
+    // Nobody knows how many buses are on hand, so start from the calculated minimum as an example. The page says it is an example
     const example = day.dispatch(day.defaults).plan.busesNeeded.min;
     return { ...day, example, defaults: { ...day.defaults, buses: [{ count: example, arrivesAt: 0 }] } };
   };
-  // 点选时没有时间轴，光点一直走
+  // No timeline while choosing, the dots just keep moving
   const chapters: Chapter[] = [{ kind: "usual", title: PICKING.usual.title, start: 0, end: 3600 }];
   return { whole: { ...whole, chapters }, cut, warnings };
 }
 
-/** 跟 reference/fair_check.py 一样：只看出事的线，不算代替出来的平常值 */
+/** Same as reference/fair_check.py: affected lines only, leaving out usual numbers that were filled in */
 function realChange(trips: readonly IncidentTrip[], kinds: readonly Kind[], lines: readonly string[]): Record<Kind, number> {
   const usual: Record<Kind, number> = { ok: 0, reroute: 0, bridge: 0 };
   const actual: Record<Kind, number> = { ok: 0, reroute: 0, bridge: 0 };
@@ -351,7 +350,7 @@ function realChange(trips: readonly IncidentTrip[], kinds: readonly Kind[], line
   return { ok: change("ok"), reroute: change("reroute"), bridge: change("bridge") };
 }
 
-/** 从折返站往断口走，第一个要等接驳的站 */
+/** Going from the turn-back station towards the break, the first station where people need a shuttle */
 function lastBeforeGap(net: Network, from: string, gates: readonly string[]): string {
   const tree = net.tree(from);
   return gates.reduce((a, b) => (net.path(tree, b).minutes < net.path(tree, a).minutes ? b : a));
@@ -364,6 +363,6 @@ function mainStop(net: Network, legs: readonly { from: string; to: string; count
     .sort((a, b) => b.count - a.count)
     .map(({ to }) => ({ to, line: linesAt(gate).find((l) => linesAt(to).includes(l)) }));
   const best = reachable.find((r) => r.line);
-  if (!best?.line) throw new Error(`${nameOf(net, gate)} 没有同线的站可以去`);
+  if (!best?.line) throw new Error(`${nameOf(net, gate)} has no station on the same line to go to`);
   return { line: best.line, to: best.to };
 }

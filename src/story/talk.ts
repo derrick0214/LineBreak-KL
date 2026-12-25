@@ -1,6 +1,6 @@
 /**
- * 90 秒故事：把 11 月 26 日和 12 月 8 日的重播剪在一起，用来演讲和录像。
- * 跟重播一样，画面只由「第几秒」决定。数字全部从 Day 算，不写在这里。
+ * The 90-second story: cuts together the replays of 26 November and 8 December, for the talk and the video.
+ * Like the replays, the picture depends only on the second. Every number comes from Day and none is written here.
  */
 import { applySpeech, draftOf, type SpeechReading } from "../reading/speech";
 import type { Day, Settings } from "./incident";
@@ -19,16 +19,16 @@ const ACTS: readonly [Act, string, number][] = [
   ["real", "The real loss", 15],
 ];
 
-/** 给时间轴用的章节 */
+/** Chapters for the timeline */
 export const TALK: (Chapter & { act: Act })[] = [];
 for (const [act, title, seconds] of ACTS) {
   const start = TALK.at(-1)?.end ?? 0;
   TALK.push({ act, title, start, end: start + seconds, kind: "usual" });
 }
 
-/** 示范的一句话。reading 是 ILMU（ilmu-glm-5.3）2026-12-25 真的回答，没有改过。 */
+/** The example sentence, Malay and Chinese on purpose. reading is ILMU's (ilmu-glm-5.3) real answer on 2026-12-25, unchanged. */
 export const SAID = "Sekarang ada 6 bas je, 来回一趟大概 30 分钟";
-/** 给看不懂的人 */
+/** For people who cannot read it */
 export const SAID_IN_ENGLISH = "Only 6 buses right now, a round trip is about 30 minutes";
 export const HEARD: SpeechReading = {
   now: 6,
@@ -45,43 +45,43 @@ export const HEARD: SpeechReading = {
 export const EXAM = { ai: 17, rules: 1, total: 18 };
 
 export interface TalkDays {
-  /** 11 月 26 日 */
+  /** 26 November */
   A: Day;
-  /** 12 月 8 日 */
+  /** 8 December */
   B: Day;
 }
 
 export interface TalkFrame {
   act: Act;
   index: number;
-  /** 这一段开始后几秒 */
+  /** Seconds since this part began */
   since: number;
   day: Day;
   settings: Settings;
   frame: Frame;
-  /** 右边说话的表开到几成 */
+  /** How far the form on the right has opened */
   room: number;
-  /** 0 = 看得到，1 = 全黑。换场时用。 */
+  /** 0 = visible, 1 = black. Used between days. */
   black: number;
 }
 
-/** 换场时黑掉和亮起来各几秒 */
+/** Seconds to fade to black and back between days */
 const BLINK = 0.5;
-/** 人柱最高的一刻 */
+/** When the columns are tallest */
 const PEAK = 44.9;
 
 export interface TalkSettings {
-  /** 调度员说的话，确认后变成的设定 */
+  /** The settings after the controller's sentence is confirmed */
   said: Settings;
-  /** 12 月 8 日，公告里的巴士 */
+  /** 8 December, with the buses in the notice */
   six: Settings;
-  /** 12 月 8 日，一开始就有足够的巴士：最忙时最多需要几辆就几辆 */
+  /** 8 December with enough buses from the start: the most the peak could need */
   enough: Settings;
 }
 
 export function talkSettings({ A, B }: TalkDays): TalkSettings {
   const { settings: said } = applySpeech(draftOf(HEARD), A.defaults, A.limits.busCycleMin);
-  if (!said) throw new Error("示范的那句话不能用");
+  if (!said) throw new Error("The example sentence cannot be used");
   const most = B.dispatch(B.defaults).plan.busesNeeded.max;
   return { said, six: B.defaults, enough: { ...B.defaults, buses: [{ count: most, arrivesAt: 0 }] } };
 }
@@ -93,7 +93,7 @@ export function talkAt(second: number, { A, B }: TalkDays, { said, six, enough }
   const since = t - start;
   const length = end - start;
   const show = (day: Day, settings: Settings, at: number) => ({ day, settings, frame: frameAt(at, day.chapters, day.notices, settings.durationMin) });
-  /** 派巴士那一章，走到几成 */
+  /** How far through the bus chapter */
   const dispatch = (day: Day, settings: Settings, done: number) => {
     const c = day.chapters.at(-1)!;
     return show(day, settings, c.start + (c.end - c.start) * clamp01(done));
@@ -104,7 +104,7 @@ export function talkAt(second: number, { A, B }: TalkDays, { said, six, enough }
       case "break":
         return show(A, said, t);
       case "setdown":
-        return show(A, said, Math.min(PEAK, start + since * 1.1)); // 快一点点，最后一班车才来得及放完人
+        return show(A, said, Math.min(PEAK, start + since * 1.1)); // Slightly faster, so the last train finishes letting people off in time
       case "ask":
       case "real":
         return show(A, said, PEAK);

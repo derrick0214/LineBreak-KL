@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { openDay } from "./helpers";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
 const shortage = (page: Page) => panel(page).getByRole("heading", { level: 2 });
@@ -11,12 +12,12 @@ async function openAt(page: Page, second: string) {
   await page.getByRole("slider", { name: "Timeline" }).fill(second);
 }
 
-/** 画面上人柱旁边的数字 */
+/** The numbers beside the columns on the map */
 const waiting = async (page: Page, station: string) =>
   Number((await page.locator(".pillar-label", { hasText: station }).locator("strong").innerText()).replace(/\D/g, ""));
 
 for (const offline of [false, true]) {
-  test(`改数字，画面和方案一起变${offline ? "（断网）" : ""}`, async ({ page }) => {
+  test(`changing a number changes both the map and the plan${offline ? " (offline)" : ""}`, async ({ page }) => {
     if (offline) await page.route((url) => url.hostname !== "localhost", (r) => r.abort());
     await openAt(page, "57.5");
     await expect(heading(page)).toHaveText("339 people waiting at 8:57");
@@ -45,8 +46,8 @@ for (const offline of [false, true]) {
   });
 }
 
-test("晚到的巴士，到了才派得出去", async ({ page }) => {
-  await openAt(page, "47.5"); // 8 点刚过
+test("later buses go out only once they have arrived", async ({ page }) => {
+  await openAt(page, "47.5"); // Just after 8 am
   const now = panel(page).getByRole("spinbutton", { name: "Buses now" });
   await now.fill("0");
   await panel(page).getByRole("button", { name: "Add a later batch" }).click();
@@ -59,19 +60,19 @@ test("晚到的巴士，到了才派得出去", async ({ page }) => {
   await expect.poll(sent).toBe(3);
 });
 
-test("假设值看得到，也写明不是量出来的", async ({ page }) => {
+test("assumptions are visible and marked as not measured", async ({ page }) => {
   await openAt(page, "60");
-  await expect(panel(page)).toContainText("Assumes 30 min round trip, 50% downtown"); // 第一页也看得到
+  await expect(panel(page)).toContainText("Assumes 30 min round trip, 50% downtown"); // Visible on the first tab too
   await panel(page).getByRole("button", { name: "Change" }).click();
   for (const text of ["Assumptions, not measurements", "Drive time not checked, pure assumption", "Train type that day unknown", "About 8,600 fewer trips"]) {
     await expect(panel(page).getByText(text)).toBeVisible();
   }
   await panel(page).getByLabel("Bus round trip").fill("60");
   await page.getByRole("button", { name: "Data and assumptions" }).click();
-  await expect(page.getByRole("region", { name: "Data and assumptions" })).toContainText("a 60 min bus round trip"); // 说明也跟着变
+  await expect(page.getByRole("region", { name: "Data and assumptions" })).toContainText("a 60 min bus round trip"); // The explanation changes with it
 });
 
-test("面板可以收起，也可以从别的章节打开", async ({ page }) => {
+test("the panel can be closed, and opened from another chapter", async ({ page }) => {
   await openAt(page, "60");
   await panel(page).getByRole("button", { name: "Close" }).click();
   await expect(panel(page)).toBeHidden();
@@ -83,7 +84,7 @@ test("面板可以收起，也可以从别的章节打开", async ({ page }) => 
 });
 
 for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const) {
-  test(`右栏一屏看得完：${width}×${height}`, async ({ page }) => {
+  test(`the right side fits on one screen: ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     for (const slug of ["2026-11-26", "2026-12-08", "2026-05-12", "2026-05-28", "pick/KJ14-KJ15", "pick/PYL01-PYL03"]) {
       await page.goto("about:blank");
@@ -99,23 +100,23 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720]] as const)
   });
 }
 
-test("跟按进站人数派比的百分比，照现在的设定算", async ({ page }) => {
+test("the percentage against dispatching by entries follows the current settings", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-ready]");
   const [ours, entries] = await page.locator(".rivals tbody td:nth-child(2)").allInnerTexts();
   const n = (s: string) => Number(s.replace(/\D/g, ""));
   await expect(page.locator(".rivals .tag")).toHaveText(`−${Math.round(100 * (1 - n(ours!) / n(entries!)))}% vs entries`);
-  // 三种派法一样时，不能写谁比较好
+  // When all three methods are equal, never say which is better
   await page.goto("/#2026-12-08");
   await expect(page.getByText("All three tie with this many buses")).toBeVisible();
   await expect(page.locator(".rivals .tag")).toHaveCount(0);
-  // 写出来的数字差 1 人，就不能说平手
+  // If the numbers on screen differ by 1 person, do not call it a tie
   await page.goto("/#2026-11-26");
   await page.getByRole("spinbutton", { name: "Buses now" }).fill("3");
   await expect(page.getByText("All three are within 1 person with this many buses")).toBeVisible();
 });
 
-test("说明的 Close 一直看得到，换一场就自己收起", async ({ page }) => {
+test("Close stays visible in the explanation, and it folds away when the day changes", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-ready]");
@@ -124,11 +125,11 @@ test("说明的 Close 一直看得到，换一场就自己收起", async ({ page
   const [box, close] = [(await card.boundingBox())!, (await card.getByRole("button", { name: "Close" }).boundingBox())!];
   expect(close.y + close.height).toBeLessThan(box.y + box.height);
   expect(box.y).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "8 Dec" }).click();
+  await openDay(page, "8 Dec");
   await expect(card).toHaveCount(0);
 });
 
-test("0 后面打 6 是 6；只有晚到的巴士时，写几点到", async ({ page }) => {
+test("typing 6 after 0 gives 6, and with only later buses it says when they arrive", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-ready]");
   const now = page.getByRole("spinbutton", { name: "Buses now" });
@@ -146,7 +147,7 @@ test("0 后面打 6 是 6；只有晚到的巴士时，写几点到", async ({ p
   await expect(page.locator("header")).toContainText("If 9 buses arrive from 8:20,");
 });
 
-test("标题、地图和表格上在等的人数加起来一样", async ({ page }) => {
+test("the people waiting add up to the same number in the title, on the map and in the table", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-arrived]");
   const slider = page.getByRole("slider", { name: "Timeline" });

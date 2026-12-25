@@ -1,4 +1,4 @@
-"""公平检查：只看出事路线上的行程，因为其他路线已经用来校正平常值。"""
+"""Fair check: only trips on the affected lines, because the other lines were already used to adjust the usual numbers."""
 import json
 from network import Network, rows, split
 from scenarios import SCENARIOS

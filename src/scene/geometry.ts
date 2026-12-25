@@ -1,4 +1,4 @@
-/** 沿着路线量距离、切一段、放光点。 */
+/** Measuring distance along a route, cutting out a piece, placing dots. */
 import type { Network } from "../engine/network";
 
 export type LngLat = [number, number];
@@ -16,11 +16,11 @@ export function offset([lng, lat]: LngLat, east: number, north: number): LngLat 
 
 export class RoutePath {
   readonly length: number;
-  /** 每个点离起点几米 */
+  /** Metres from the start for every point */
   private readonly along: number[] = [0];
 
   constructor(readonly points: readonly LngLat[]) {
-    if (points.length < 2) throw new Error("路线至少要有两个点");
+    if (points.length < 2) throw new Error("A route needs at least two points");
     for (let i = 1; i < points.length; i++) this.along.push(this.along[i - 1]! + metresBetween(points[i - 1]!, points[i]!));
     this.length = this.along.at(-1)!;
   }
@@ -40,7 +40,7 @@ export class RoutePath {
     return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   }
 
-  /** 路线上离这个点最近的位置，离起点几米 */
+  /** The closest place on the route to this point, in metres from the start */
   locate(p: LngLat): number {
     const squash = Math.cos((p[1] * Math.PI) / 180);
     let best = Infinity;
@@ -69,7 +69,7 @@ export class RoutePath {
 
 export interface Route {
   line: string;
-  /** 例如 Kelana Jaya */
+  /** For example Kelana Jaya */
   name: string;
   color: string;
   path: RoutePath;
@@ -89,7 +89,7 @@ export function parseRoutes(geojson: string): Map<string, Route> {
   );
 }
 
-/** 一段轨道在路线上的起点和终点 */
+/** Where a track starts and ends on its route */
 export interface Stretch {
   route: Route;
   from: number;
@@ -100,7 +100,7 @@ export function trackStretches(net: Network, routes: ReadonlyMap<string, Route>)
   const place = new Map<string, number>();
   for (const s of net.stations.values()) {
     const route = routes.get(s.line);
-    if (!route) throw new Error(`路线图少了 ${s.line} 线`);
+    if (!route) throw new Error(`The route map has no line ${s.line}`);
     place.set(s.id, route.path.locate([s.lon, s.lat]));
   }
   return new Map(
@@ -111,7 +111,7 @@ export function trackStretches(net: Network, routes: ReadonlyMap<string, Route>)
   );
 }
 
-/** 固定种子的随机数，每次重播都一样 */
+/** Random numbers with a fixed seed, so every replay is the same */
 export function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {

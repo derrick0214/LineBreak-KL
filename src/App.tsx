@@ -1,12 +1,12 @@
-import { Fragment, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readBundled } from "./data/bundled";
 import { type BaseData, loadBase } from "./data/load";
+import { trackKey } from "./engine/network";
 import type { IncidentId } from "./engine/scenarios";
 import { parseRoutes, type Route } from "./scene/geometry";
 import { PEOPLE_PER_DOT } from "./scene/pillars";
 import { Scene } from "./scene/Scene";
 import { type Day, type Dispatch, loadDay, loadSandbox, type Peak, type Sandbox, type Settings } from "./story/incident";
-import { inEnglish } from "./story/english";
 import { type Status, statusAt } from "./story/notices";
 import { isSandboxSlug, PICKING, sectionFromSlug } from "./story/sandbox";
 import { STORIES } from "./story/stories";
@@ -17,6 +17,7 @@ import { Figures } from "./ui/Figures";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
 import { NoticeReader } from "./ui/Reader";
+import { PastDays } from "./ui/PastDays";
 import { Rescue } from "./ui/Rescue";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Talk } from "./ui/Talk";
@@ -33,22 +34,22 @@ interface Loaded {
   base: BaseData;
   routes: Map<string, Route>;
   day: Day;
-  /** 自己点断时才有 */
+  /** Only when cutting your own segment */
   sandbox: Sandbox | null;
-  /** 90 秒故事时才有 */
+  /** Only for the 90-second story */
   talk: TalkDays | null;
 }
 
 const TALK_SLUG = "talk";
 
-/** 网址后面可以写日期或哪一段，直接打开。例如 #2026-12-08、#pick/KJ14-KJ15。没有写就打开「自己点断」。 */
+/** The URL can name a date or a segment and opens it directly, for example #2026-12-08 or #pick/KJ14-KJ15. With nothing there it opens the page for cutting your own. */
 const slugFromUrl = (): string => window.location.hash.slice(1);
 
-/** 四场真实断线读过就留着；自己点断的每次重算，很快 */
+/** The four real disruptions are kept once loaded. Your own cuts are recalculated each time, which is fast */
 function makeLoader() {
   const common = (async () => {
     const [base, routes] = await Promise.all([loadBase(readBundled), readBundled("lines.geojson").then(parseRoutes)]);
-    // 地图上的地名用同一套字体，要先准备好
+    // Place names on the map use the same font, so have it ready first
     await document.fonts.load('500 12px "IBM Plex Sans Variable"').catch(() => []);
     return { base, routes };
   })();
@@ -82,10 +83,10 @@ export function App() {
   const theme = useTheme();
   const [load] = useState(makeLoader);
   const latest = useRef("");
-  /** 从整个半岛飞进来，只在第一次 */
+  /** The flight in from the whole peninsula happens only once */
   const [arrived, setArrived] = useState(false);
   const onArrive = useCallback(() => setArrived(true), []);
-  /** 按钮点进故事的，马上开始播；用网址打开的，等讲的人按 */
+  /** Opened with the button, the story starts at once. Opened by URL, it waits for the speaker */
   const clicked = useRef(false);
 
   const open = useCallback(
@@ -93,10 +94,10 @@ export function App() {
       latest.current = slug;
       load(slug).then(
         (loaded) => {
-          if (latest.current === slug) setData(loaded); // 连点两场时，只显示最后点的
+          if (latest.current === slug) setData(loaded); // After two quick clicks, show only the last one
         },
         (e: unknown) => {
-          console.error(e); // 细节给开发的人看
+          console.error(e); // Details for developers
           setError(true);
         },
       );
@@ -105,7 +106,7 @@ export function App() {
   );
   useEffect(() => {
     open(slugFromUrl());
-    const onHash = () => open(slugFromUrl()); // 浏览器的后退键
+    const onHash = () => open(slugFromUrl()); // The browser's back button
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, [open]);
@@ -116,7 +117,7 @@ export function App() {
     clicked.current = slug === TALK_SLUG;
     window.location.hash = slug;
   };
-  // 画面出错时不能只剩黑屏；换一场就再试一次
+  // If drawing fails, never leave a black screen. Opening another page tries again
   return (
     <Rescue page={data.talk ? TALK_SLUG : data.day.key} onBack={() => go(PICKING.slug)}>
       {data.talk ? (
@@ -128,29 +129,32 @@ export function App() {
   );
 }
 
-/** 屏幕窄时，面板会盖住画面，所以先收起来 */
+/** Points at this city-centre segment first, so people see that tracks can be clicked */
+const FIRST_CUT = ["KJ14", "KJ15"] as const;
+
+/** On narrow screens the panel would cover the map, so start with it closed */
 const roomForPanel = () => window.innerWidth >= 900;
 
 interface ReplayProps extends Loaded {
   theme: Theme;
   onOpen: (slug: string) => void;
-  /** 这次打开网页，飞进 KL 过了没有 */
+  /** Whether this visit has already flown into KL */
   landed: boolean;
   onArrive: () => void;
 }
 
 function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, onArrive }: ReplayProps) {
-  // 用户要求减少动画时，不俯冲，停住时也不流动
+  // If the user asked for less motion, do not dive and do not keep things moving while paused
   const still = useMemo(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   const picking = day.closed.size === 0;
   const lastStart = day.chapters.at(-1)!.start;
   const duration = durationOf(day.chapters);
-  // 打开时停在人最多的那一刻，要看经过才按播放
+  // Open at the moment with the most people. Press play to see how it got there
   const opening = picking ? 0 : openingOf(day.chapters);
   const player = usePlayer(duration, opening);
   const { t, playing, play, pause, seek } = player;
   const [ready, setReady] = useState(false);
-  /** 第一次打开，从整个半岛飞进来；之后换场只从 KL 俯冲 */
+  /** The first time, fly in from the whole peninsula. After that, dive from KL only */
   const arrived = still || landed;
   const dive = ease(useDive(day.key, ready, still || (picking && arrived), arrived ? DIVE_MS : ARRIVE_MS));
   useEffect(() => {
@@ -161,15 +165,17 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const [changed, setChanged] = useState<Readonly<Record<string, Settings>>>({});
   const settings = changed[day.key] ?? day.defaults;
   const [open, setOpen] = useState(roomForPanel);
+  /** The cutting page shows the map first. The list opens on request */
+  const [list, setList] = useState(false);
   const moment = useMemo(() => frameAt(t, day.chapters, day.notices, settings.durationMin), [t, day, settings.durationMin]);
   const frame = useMemo(() => ({ ...moment, idle, fly: Math.min(moment.fly, dive), far: arrived ? moment.far : Math.max(moment.far, 1 - dive) }), [moment, idle, dive, arrived]);
   const { noticeMinute } = frame;
   const status = useMemo(() => (noticeMinute === null ? null : statusAt(day.notices, noticeMinute)), [day, noticeMinute]);
   const peak = useMemo(() => day.peak(settings), [day, settings]);
   const dispatch = useMemo(() => day.dispatch(settings), [day, settings]);
-  /** 选单里选的那一段 */
-  const [preview, setPreview] = useState<string | null>(null);
-  /** 滑鼠经过的那一段：只在地图上亮起来，不改右边的选单，不然去按按钮的路上就会被改掉 */
+  /** The segment chosen in the list */
+  const [preview, setPreview] = useState<string | null>(() => trackKey(...FIRST_CUT));
+  /** The segment under the mouse: lights up on the map only and leaves the list alone, or it would change on the way to the button */
   const [hover, setHover] = useState<string | null>(null);
   const pointed = picking ? (hover ?? preview) : null;
   const { busCycleMin, trainEveryMin } = settings;
@@ -184,18 +190,18 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
     if (shown.current === day.key) return;
     shown.current = day.key;
     pause();
-    seek(opening); // 换一场就停在那一场的高峰
+    seek(opening); // A new day opens at its own peak
   }, [day, opening, pause, seek]);
 
   const dispatching = frame.kind === "dispatch";
-  const own = sandbox !== null && !picking; // 自己点断的，面板一直开着，马上看到要几辆
-  /** 从放人那一章开始，右边就有派车面板 */
+  const own = sandbox !== null && !picking; // For your own cut the panel stays open, so you see at once how many buses are needed
+  /** The dispatch panel is there from the chapter where people are let off */
   const panelFrom = day.chapters.find((c) => c.kind === "setdown" || c.kind === "dispatch")?.start ?? 0;
   const showPanel = open && !picking && (own || t >= panelFrom);
   const showBoard = open && status !== null;
-  const showPicker = open && picking;
+  const showPicker = list && picking;
   const anyPanel = showPanel || showBoard || showPicker;
-  // 面板打开时，画面让开几成
+  // How far the map makes room while the panel is open
   const room = !anyPanel ? 0 : own || status || picking || day.notices.length > 0 ? 1 : clamp01(t - panelFrom);
   const openSection = (a: string, b: string) => onOpen(`${PICKING.slug}/${a}-${b}`);
   const cut = (track: string) => {
@@ -206,20 +212,21 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
   const pickerFor = (track: string | null) =>
     sandbox && <SegmentPicker done={own} net={net} routes={routes} warnings={sandbox.warnings} track={track} onPreview={setPreview} onCut={cut} />;
   const toBuses = () => {
-    if (!roomForPanel()) setOpen(false); // 手机上面板会盖住地图
-    seek(still ? lastStart + 6 : lastStart); // 不要动画的人，停在巴士正在跑的那一刻
+    if (!roomForPanel()) setOpen(false); // On phones the panel would cover the map
+    seek(still ? lastStart + 6 : lastStart); // For people who want no motion, stop at a moment when buses are running
     if (!still) play();
   };
   const change = (next: Settings) => {
     setChanged((all) => ({ ...all, [day.key]: next }));
     const owned = (s: Settings) => s.buses.reduce((n, b) => n + b.count, 0);
     if (owned(next) === 0 || owned(next) === owned(settings) || !roomForPanel()) return;
-    // 改了巴士数量，就马上看巴士开出去。已经在跑的话不打断。
+    // Changing the number of buses shows them leaving at once, unless they are already on the road
     if (dispatching && busesOut(dispatch.plan, frame.busMinute) > 0) return;
     if (day.dispatch(next).plan.steps.some((s) => [...s.buses.values()].some((n) => n > 0))) toBuses();
-    else if (!dispatching) seek(lastStart + 4); // 一辆都用不到，画面会写明原因
+    else if (!dispatching) seek(lastStart + 4); // If none are needed, the caption says why
   };
   const openPanel = () => {
+    if (picking) return setList(true);
     setOpen(true);
     if (!status && !sandbox && t < panelFrom) seek(opening);
   };
@@ -240,14 +247,8 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
       />
       <nav className="days" aria-label="Choose a disruption">
         <span className="brand">LineBreak KL</span>
-        {[PICKING, ...IDS.map((id) => STORIES[id])].map(({ slug, date }) => (
-          <Fragment key={slug}>
-          <button type="button" aria-current={(sandbox ? PICKING.slug : day.story.slug) === slug ? "true" : undefined} onClick={() => onOpen(slug)}>
-            {date}
-          </button>
-          {slug === PICKING.slug && <><i className="divider" /><span className="replays">Past disruptions</span></>}
-          </Fragment>
-        ))}
+        <button type="button" aria-current={sandbox ? "true" : undefined} onClick={() => onOpen(PICKING.slug)}>{PICKING.date}</button>
+        <PastDays stories={IDS.map((id) => STORIES[id])} current={sandbox ? null : day.story.slug} onOpen={onOpen} />
         <button type="button" className="to-talk" onClick={() => onOpen(TALK_SLUG)}>
           <svg viewBox="0 0 11 12" aria-hidden="true"><path d="M0 0l11 6-11 6z" /></svg>90-second story
         </button>
@@ -281,7 +282,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
         <aside className="panel" aria-label="Choose a track">
           <div className="answer">
             <h2>Which segment to cut?</h2>
-            <button type="button" className="close" onClick={() => setOpen(false)}>Close</button>
+            <button type="button" className="close" onClick={() => setList(false)}>Close</button>
             <p>Click a track on the map, or choose one here.</p>
           </div>
           {pickerFor(preview)}
@@ -290,7 +291,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, onOpen, landed, on
       )}
       {showBoard && <NoticeBoard status={status} sources={day.sources} onClose={() => setOpen(false)} />}
       {!anyPanel && (
-        <button type="button" className="open-panel" onClick={openPanel}>{status ? "View notices" : picking ? "Choose from a list" : "Dispatch panel"}</button>
+        <button type="button" className="open-panel" onClick={openPanel}>{picking && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>}{status ? "View notices" : picking ? "Choose from a list" : "Dispatch panel"}</button>
       )}
     </main>
   );
@@ -303,7 +304,7 @@ interface CaptionProps {
   dispatch: Dispatch;
   settings: Settings;
   status: Status | null;
-  /** 面板开着，警告已经在那里了 */
+  /** The panel is open and already shows the warnings */
   panel: boolean;
 }
 
@@ -335,7 +336,7 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       return noticeCaption(status!, story.broken.title);
     case "setdown": {
       const turnbacks = peak.pillars.filter((p) => p.turnback).length;
-      const total = peak.pillars.reduce((n, p) => n + Math.round(p.people), 0); // 跟柱子上的数字加起来一样
+      const total = peak.pillars.reduce((n, p) => n + Math.round(p.people), 0); // Adds up to the numbers on the columns
       return [
         <><Clock minute={story.startMin + Math.max(0, frame.minute)} />, whole trains emptied</>,
         `${sandbox ? `${story.broken.title}. ` : ""}Trains turn back at each end of the break, and everyone has to get off.`,
@@ -395,10 +396,10 @@ function noticeCaption({ mode, shown, claims }: Status, before: string): [ReactN
     return [<>{time}, official accounts disagree</>, `The ${clockText(claims[0].minute)} statement says service is restored. The ${clockText(claims[1].minute)} notice says trains still turn back.`, "We do not know which is right, so both stay up."];
   }
   const heading = { none: "", slow: "trains slowed", split: "trains turn back at both ends", conflict: "", restored: "service restored" }[mode];
-  return [<>{time}, {heading}</>, `${inEnglish(latest.what)}.`, latest.note && `${inEnglish(latest.note)}.`];
+  return [<>{time}, {heading}</>, `${latest.what}.`, latest.note && `${latest.note}.`];
 }
 
-/** 颜色跟画面一样：红是断口，橙是在等的人，蓝是改搭其他线，绿是巴士 */
+/** Same colours as the map: red is the break, orange is people waiting, blue is people switching lines, green is buses */
 function Legend({ day, frame: { kind } }: { day: Day; frame: Frame }) {
   const after = kind !== "usual" && kind !== "notices";
   return (

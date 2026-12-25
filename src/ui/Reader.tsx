@@ -1,4 +1,4 @@
-/** 贴文字 -> AI 填表 -> 人核对 -> 确认。没有 AI 时，同一张表自己填。 */
+/** Paste text -> AI fills the form -> a person checks -> confirm. Without AI the same form is filled in by hand. */
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { draftOfNotice, EMPTY_NOTICE, type NoticeDraft, type NoticeReading, type NoticeStatus, sectionOfNotice } from "../reading/notice";
 import { applySpeech, draftOf, EMPTY_SPEECH, reallySaid, type SpeechDraft, type SpeechReading } from "../reading/speech";
@@ -6,14 +6,14 @@ import { KJ_STATIONS, type KjStation } from "../reading/stations";
 import type { Settings } from "../story/incident";
 import { askAi, useAi } from "./useReading";
 
-/** 给手上没有公告的人试。我们自己写的，不是官方公告的原文；折返站照 11 月 26 日的公告。 */
+/** For people without a notice at hand. We wrote it ourselves, it is not an official text. The turn-back stations follow the notices of 26 November. */
 export const EXAMPLE_NOTICE = "Laluan Kelana Jaya: Tren dari Gombak berpatah balik di stesen Lembah Subang. Tren dari Putra Heights berpatah balik di stesen Subang Jaya. Bas perantara disediakan antara dua stesen ini.";
 
 interface AskProps<T> {
   kind: "speech" | "notice";
   label: string;
   placeholder: string;
-  /** 按一下就填进去的例子 */
+  /** An example filled in with one click */
   example?: string;
   onRead: (reading: T, original: string) => void;
   onManual: () => void;
@@ -24,7 +24,7 @@ function Ask<T>({ kind, label, placeholder, example, onRead, onManual }: AskProp
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  // 等的时候改成自己填，AI 晚到的答案就不要了
+  // If the user switches to filling it in by hand, ignore the late answer
   const gone = useRef(false);
   useEffect(() => {
     gone.current = false;
@@ -72,13 +72,13 @@ function Ask<T>({ kind, label, placeholder, example, onRead, onManual }: AskProp
   );
 }
 
-/** AI 引的原话；原话里找不到就警告 */
+/** The words the AI quoted, with a warning if they are not in the original */
 function Quote({ original, quote }: { original: string | null; quote: string | null }) {
   if (original === null || quote === null) return null;
   return reallySaid(original, quote) ? <span className="note">“{quote}”</span> : <span className="doubt">“{quote}” is not in the original. Please check</span>;
 }
 
-/** 看一眼就知道是谁填的 */
+/** Shows at a glance who filled it in */
 const Source = ({ original, unsure }: { original: string | null; unsure: string | null }) =>
   original === null ? null : (
     <>
@@ -196,7 +196,7 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
   );
 }
 
-/** wide：名字放上面，选单才有地方写完整 */
+/** wide: the label goes on top so the list has room for its full text */
 const Row = ({ name, quote, wide, children }: { name: string; quote: ReactNode; wide?: boolean; children: ReactNode }) => (
   <div className={wide ? "field wide" : "field"}>
     <span>{name}</span>
@@ -206,7 +206,7 @@ const Row = ({ name, quote, wide, children }: { name: string; quote: ReactNode; 
 );
 
 const Blank = ({ name, value, onChange }: { name: string; value: string; onChange: (v: string) => void }) => (
-  <input type="text" inputMode="numeric" aria-label={name} placeholder="？" value={value} onChange={(e) => onChange(e.currentTarget.value)} />
+  <input type="text" inputMode="numeric" aria-label={name} placeholder="?" value={value} onChange={(e) => onChange(e.currentTarget.value)} />
 );
 
 const Buttons = ({ ok, yes, onBack }: { ok: boolean; yes: string; onBack: () => void }) => (

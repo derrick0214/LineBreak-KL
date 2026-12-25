@@ -1,20 +1,20 @@
-/** 官方公告：读出停驶路段和两个折返站，人确认后才点断。只支持 Kelana Jaya 线。 */
+/** Official notices: read out the closed section and both turn-back stations. Nothing is cut until a person confirms. Kelana Jaya line only. */
 import { KJ_STATIONS, type KjStation, platformOf } from "./stations.ts";
 
-/** split 两端折返，slow 列车慢，restored 恢复，info 其他 */
+/** split = trains turn back at both ends, slow = trains running slowly, restored = back to normal, info = anything else */
 export const STATUSES = ["split", "slow", "restored", "info"] as const;
 export type NoticeStatus = (typeof STATUSES)[number];
 
 export interface NoticeReading {
   status: NoticeStatus;
   status_quote: string | null;
-  /** 从 Gombak 来的列车在哪里折返 */
+  /** Where trains from Gombak turn back */
   from_gombak: KjStation | null;
   from_gombak_quote: string | null;
-  /** 从 Putra Heights 来的列车在哪里折返 */
+  /** Where trains from Putra Heights turn back */
   from_putra: KjStation | null;
   from_putra_quote: string | null;
-  /** 接驳巴士的两端 */
+  /** Both ends of the shuttle bus */
   bus: { from: KjStation; to: KjStation } | null;
   bus_quote: string | null;
   unsure: string | null;
@@ -34,7 +34,7 @@ export const draftOfNotice = (r: NoticeReading): NoticeDraft => ({
   fromPutra: r.from_putra ?? "",
 });
 
-/** 要点断哪一段（两端的月台），或为什么还不能 */
+/** Which section to cut (the platforms at each end), or why that is not possible yet */
 export function sectionOfNotice(d: NoticeDraft): { section: [string, string] | null; problem: string | null } {
   if (d.status === "") return { section: null, problem: "First choose what the notice says is happening." };
   if (d.status !== "split") return { section: null, problem: "Trains are not turning back at both ends, so there is no break and no shuttle buses are needed." };

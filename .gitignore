@@ -12,8 +12,10 @@ test-results/
 .DS_Store
 .claude/settings.local.json
 
-# 公告原文有版权，只留在自己电脑
+# Notice texts are copyrighted, so they stay on your own computer
 exam/texts/
 
-# 离线版和录像很大，用 npm run offline、npm run record 做
+# The offline page and the video are large. Make them with npm run offline and npm run record
 offline/
+# Chinese copies of the documents, kept on this computer only
+docs/zh/

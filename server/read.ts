@@ -1,26 +1,26 @@
 /**
- * 请 ILMU 填表。只在本机的服务程序里跑，网页拿不到 key。
- * 接口照 https://docs.ilmu.ai/docs/api/chat-completions.md
+ * Asks ILMU to fill in the form. Runs only in the server, the page never gets the key.
+ * The API follows https://docs.ilmu.ai/docs/api/chat-completions.md
  */
 import type { NoticeReading } from "../src/reading/notice.ts";
 import type { SpeechReading } from "../src/reading/speech.ts";
 import { EFFORT, instructions, type Kind, MODEL, TASKS } from "./prompts.ts";
 
 const URL_CHAT = "https://api.ilmu.ai/v1/chat/completions";
-/** ILMU 自己在大约 110 秒时会停掉，所以等久一点点 */
+/** ILMU itself stops at about 110 seconds, so wait slightly longer */
 const PATIENCE_MS = 115_000;
 
 export interface Read<T> {
   reading: T;
-  /** 真的回答的是哪个模型 */
+  /** The model that really answered */
   model: string;
-  /** 用了多少 token：送出去的、回来的 */
+  /** Tokens used: sent and received */
   tokens: [sent: number, received: number];
 }
 
-/** 给调度员看的原因，不含 key 或内部细节 */
+/** A reason to show the controller, without the key or internal details */
 export class ReadError extends Error {}
-/** 断线、太慢、对方太忙：没有得到任何答案，可以再问一次 */
+/** Lost connection, too slow or too busy: no answer at all, so it may be asked again */
 export class NoAnswer extends ReadError {}
 
 interface Reply {
@@ -34,14 +34,14 @@ export async function read(kind: "notice", text: string, model?: string): Promis
 export async function read(kind: Kind, text: string, model?: string): Promise<Read<SpeechReading | NoticeReading>>;
 export async function read(kind: Kind, text: string, model = MODEL): Promise<Read<SpeechReading | NoticeReading>> {
   const { schema, tag } = TASKS[kind];
-  // 格式对不上时再问一次；还是不行就请人自己填
+  // If the format is wrong, ask once more. If it still fails, let the person fill it in
   for (let tries = 0; tries < 2; tries++) {
     const reply = await ask({
       model,
       temperature: 0,
       max_tokens: 16_000,
       reasoning_effort: EFFORT,
-      response_format: { type: "json_object" }, // GLM 只支持这一种；格式写在指示里，下面再检查
+      response_format: { type: "json_object" }, // GLM only supports this one. The format is in the instructions and checked below
       messages: [
         { role: "system", content: instructions(kind) },
         { role: "user", content: `<${tag}>\n${text}\n</${tag}>` },
@@ -60,7 +60,7 @@ export async function read(kind: Kind, text: string, model = MODEL): Promise<Rea
   throw new ReadError("The AI could not read it this time. Please fill in the form yourself.");
 }
 
-/** 有些模型会用 ``` 包住 JSON */
+/** Some models wrap the JSON in ``` */
 function json(content: string): unknown {
   try {
     return JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, ""));
@@ -77,7 +77,7 @@ async function ask(body: unknown): Promise<Reply> {
       headers: {
         authorization: `Bearer ${process.env.ILMU_API_KEY}`,
         "content-type": "application/json",
-        "x-ilmu-no-capture": "true", // 请 ILMU 不要保存内容
+        "x-ilmu-no-capture": "true", // Ask ILMU not to store the content
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(PATIENCE_MS),

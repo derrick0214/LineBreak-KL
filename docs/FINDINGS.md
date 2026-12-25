@@ -1,92 +1,92 @@
-# 已经证实的数字
+# Verified numbers
 
-所有数字可以用 `reference/` 里的程序重跑，除非另外注明。
+Every number can be reproduced with the programs in `reference/`, unless stated otherwise.
 
-## 1. 路网模型找对了受影响的人
+## 1. The network model finds the right people
 
-模型只看路网，把出事路线上的行程分成三类，再跟当天真实闸机比较（`fair_check.py`）：
+The model only looks at the network. It sorts trips on the affected lines into three kinds, which are then compared with the real gates of the day (`fair_check.py`):
 
-| 断线 | 没受影响 | 可转线 | 需要接驳 |
+| Disruption | Unaffected | Could switch lines | Needed a shuttle |
 |---|---|---|---|
-| A 11 月 26 日 | −0.2% | −20.8% | −21.9% |
-| B 12 月 8 日 | −3.1% | −10.0% | −8.3% |
-| C 5 月 12 日 | −2.2% | −10.2% | −14.5% |
-| D 5 月 28 日 | +10.1% | −26.4% | −55.2% |
+| A 26 November | −0.2% | −20.8% | −21.9% |
+| B 8 December | −3.1% | −10.0% | −8.3% |
+| C 12 May | −2.2% | −10.2% | −14.5% |
+| D 28 May | +10.1% | −26.4% | −55.2% |
 
-**可以说**：模型能找出哪些行程受影响。D 那场，没得转线的人流失得比能转线的多一倍。
+**We can say**: the model finds which trips are affected. In D, twice as many people were lost among those who could not switch as among those who could.
 
-**不能说**：
-- 模型能预测会少多少人。
-- 派车方案已经证明有效。没有人真的照它派过车。
-- "可转线"的分法每次都准。A 和 B 两场，两类人的跌幅差不多。
-- D 的数字很准确。那天碰上假期。
+**We cannot say**:
+- That the model predicts how many people stay away.
+- That the dispatch plan is proven to work. Nobody has ever sent buses by it.
+- That sorting out who "could switch lines" is right every time. In A and B both groups fell by about the same.
+- That the numbers for D are accurate. That day was next to a holiday.
 
-## 2. 11 月 26 日少了约 8,600 趟
+## 2. About 8,600 fewer trips on 26 November
 
-平常约 41,700 趟用到那段路，当天 33,091 趟，少了约 21%。只算在 Kelana Jaya 线进站又在同线出站的人。这个数字来自原始大文件，不在 `reference/` 里。
+Usually about 41,700 trips use that section. That day there were 33,091, about 21% fewer. This only counts people who entered and left on the Kelana Jaya line. The number comes from the large original file and is not in `reference/`.
 
-全路网的算法把跨线乘客也算进去，所以人数会不同：约 55,000 趟受影响，其中约 50,700 趟需要接驳。展示时选一个口径，写清楚。
+The whole-network method also counts people who change lines, so its numbers differ: about 55,000 trips affected, of which about 50,700 needed a shuttle. Choose one way of counting when presenting, and say which.
 
-## 3. 折返站放人
+## 3. People let off at the turn-back stations
 
-11 月 26 日的接驳需求：Lembah Subang 41%，Subang Jaya 27%，Glenmarie 21%，Ara Damansara 11%。这是全天平均。早上往市中心的人较多，Subang Jaya 的比例会上升。
+Shuttle demand on 26 November: Lembah Subang 41%, Subang Jaya 27%, Glenmarie 21%, Ara Damansara 11%. This is the average for the whole day. In the morning more people head downtown, so Subang Jaya's share goes up.
 
-**用这句，不会错**：两个折返站只占进站人数的约 36%，却占接驳需求的 60% 以上。
+**This sentence is always right**: the two turn-back stations have only about 36% of entries, but over 60% of the shuttle demand.
 
-**不要用**："Lembah Subang 占 42%"。早上可能不成立。
+**Do not use**: "Lembah Subang has 42%". It may not hold in the morning.
 
-## 4. 派车比较（12 月 8 日，模拟）
+## 4. Comparing ways to send buses (8 December, simulated)
 
-每小时约 1,900 人要接驳，单层巴士 58 人，来回 70 分钟，每小时载不走的人（`dispatch_compare.py`）：
+About 1,900 people an hour need a shuttle. Single-deckers with 58 people, 70-minute round trip, people per hour left behind (`dispatch_compare.py`):
 
-| 巴士 | 平均派 | 按进站人数派 | 我们的方法 |
+| Buses | Even split | By station entries | Our method |
 |---|---|---|---|
-| 6（当天公告） | 1,638 | 1,638 | 1,638 |
+| 6 (announced that day) | 1,638 | 1,638 | 1,638 |
 | 18 | 1,251 | 1,165 | 1,041 |
 | 24 | 1,115 | 1,065 | 743 |
 | 30 | 1,015 | 966 | 445 |
 | 36 | 916 | 866 | 147 |
 
-来回时间的影响很大。同样 18 辆，我们的方法剩下：42 分钟 455 人，70 分钟 1,041 人，95 分钟 1,277 人。
+The round trip matters a lot. With the same 18 buses our method leaves 455 people at 42 minutes, 1,041 at 70 and 1,277 at 95.
 
-**意思**：当天只有 6 辆，怎么派都没用。最有价值的答案是"还差很多辆，马上求增援"。派法要等车接近足够时才重要。
+**Meaning**: with only 6 buses that day, no way of sending them would have helped. The most valuable answer is "many buses are missing, call for help now". How to send them only matters when there are nearly enough.
 
-**不能说**：
-- "同样的巴士，我们能多载很多人"。6 辆时三种派法完全一样。
-- "按进站人数派"就是调度员的做法。没有人证实过。
-- "我们的方法永远最好"。11 月 26 日试过 615 组设定：最多人在等的那一刻没有输过，但巴士只有 1 至 4 辆、又有接驳列车时，最后剩的人可能比"按进站人数派"多，最多多 61 人。因为派车时没有预计列车等一下会帮哪个站。
+**We cannot say**:
+- "With the same buses we carry many more people". With 6 buses all three ways are exactly the same.
+- That "by station entries" is what controllers do. Nobody has confirmed it.
+- "Our method is always the best". In 615 settings for 26 November it never lost at the moment with the most people waiting. But with only 1 to 4 buses and a shuttle train, it can leave more people at the end than "by station entries", up to 61 more, because it does not foresee which station the trains will help next.
 
-**面板上的百分比**（例如"−26% vs entries"）：只比"最多人在等的那一刻"，是模拟，照当时的设定现算。一样时不显示，比较差时照样写 +。旁边一定要有最后剩几人。讲的时候说"在这组设定下"，不要说成"我们的方法好 26%"。
+**The percentage on the panel** (such as "−26% vs entries") only compares the moment with the most people waiting. It is simulated and worked out from the current settings. It is hidden on a tie and shown with a + when ours is worse. The people left at the end must always be shown beside it. Say "with these settings", never "our method is 26% better".
 
-## 5. 缺多少辆，看列车和方向（模拟）
+## 5. How many are missing depends on trains and direction (simulated)
 
-11 月 26 日，早上 6 点至 10 点，需要的巴士：
+26 November, 6 am to 10 am, buses needed:
 
-| 情况 | 需要几辆 |
+| Case | Buses needed |
 |---|---|
-| 没算接驳列车 | 25 至 60 |
-| 算进列车，一列 472 人，两个方向一样多 | 4 至 10 |
-| 算进列车，但八成的人往市中心 | 19 至 24 |
+| Without counting shuttle trains | 25 to 60 |
+| With trains of 472 people, both directions equal | 4 to 10 |
+| With trains, but 80% heading downtown | 19 to 24 |
 
-这张表用来回 30 分钟，这段路还没查过车程。
+This table uses a 30-minute round trip. The drive time on this stretch has not been checked.
 
-12 月 8 日没有接驳列车，来回 70 分钟，需要 22 至 52 辆；来回 42 分钟是 14 至 34 辆。公告里只有 6 辆。
+On 8 December there was no shuttle train. A 70-minute round trip needs 22 to 52 buses, a 42-minute one 14 to 34. The notices had only 6.
 
-**意思**：答案对列车和方向很敏感。画面一定要显示范围，并让人调整这两个值。不能只报一个数字。
-来源：`plan.py`，每辆 58 人。
+**Meaning**: the answer is very sensitive to trains and direction. The page must show a range and let people change both. Never give a single number.
+Source: `plan.py`, 58 people per bus.
 
-## 6. 规则读公告
+## 6. Rules reading text
 
-22 条看过的文字全对；没看过的官方公告 1/2；没看过的媒体转述 1/7；自己出的口语 6/10；没看过的 18 句口语只对 1 句（`exam/speech_blind.json`）。AI（ILMU 的 ilmu-glm-5.3）同一份口语卷对 17 句，2026-12-25 考，提示词先冻结；第一次考到一半断线，没有答案也没有算分，改了等待时间后重考。结果在 `exam/results/speech_blind.json`。公告盲测 AI 还没考。
+All 22 texts they had seen were right. Unseen official notices 1/2. Unseen media reports 1/7. Sentences we wrote ourselves 6/10. Of 18 unseen sentences only 1 was right (`exam/speech_blind.json`). The AI (ILMU's ilmu-glm-5.3) got 17 of the same 18, tested on 2026-12-25 with a prompt frozen beforehand. The first attempt lost its connection halfway and gave no answers and no score, so the waiting time was changed and it was taken again. The results are in `exam/results/speech_blind.json`. The AI has not taken the blind test on notices.
 
-## 7. 早期说错、已经改正的
+## 7. Earlier mistakes, now corrected
 
-- 用过的行程不是约 17,400，是约 41,700。
-- 11 月 26 日"需要 10 至 25 辆巴士"不成立，因为没算接驳列车。
-- 单层巴士不是 70 人，约 58 人。
-- 故障时段不是占全天 30%，按 KTM 的比例约 38%。
-- 12 月 8 日的故障不是 44 分钟。恢复时间是 14:12，中间公告互相矛盾。
-- 12 月 8 日的巴士来回不是 30 分钟。查过车程后改成 42 至 95 分钟。旧的结论"18 辆只剩 42 人"作废。
-- 派车不能只看新到的人，也要看已经在等的人。旧的参考算法在没有新人时会把巴士全部收回：11 月 26 日 8 点起、6 辆巴士、3 小时，355 人一直没人载；改正后约 9 点 40 分载完，再加上下一条的改正，约 9 点 10 分。旧答案 `expected_plan.json` 只留给对照，当时改用 `expected_plan_backlog.json` 的算法。12 月 8 日和 5 月 28 日的标准情况里巴士一直不够，两种算法结果一样。
-- 12 月 8 日不是加到 36 辆就够。10:20 起派 36 辆，3 小时后还有 864 人在等，而且一直在升；52 辆才没有人剩下（来回 70 分钟，两个方向各半）。
-- 接驳列车有空位时，也要载已经在等的人。旧算法只让列车载新到的人：5 月 12 日 18:34 起、没有巴士，高峰有 6,172 人在等，之后一直没人载；改正后 21:34 剩 120 人，约 21:44 载完。11 月 26 日也受影响，12 月 8 日和 5 月 28 日没有。画面和演讲用 `expected_plan_train.json` 的算法。
+- About 41,700 trips use the section, not 17,400.
+- "26 November needs 10 to 25 buses" is wrong, because it left out the shuttle trains.
+- A single-decker carries about 58 people, not 70.
+- The disruption covers about 38% of the day by KTM's shares, not 30%.
+- The fault on 8 December did not last 44 minutes. Service was restored at 14:12, with contradicting notices in between.
+- The bus round trip on 8 December is not 30 minutes. After checking drive times it became 42 to 95 minutes. The old conclusion "18 buses leave only 42 people" is void.
+- Dispatch must look at people already waiting, not only at new arrivals. The old reference method called all buses back when nobody new arrived: on 26 November from 8:00, with 6 buses for 3 hours, 355 people were never picked up. Corrected, they are gone by about 9:40, and with the next correction by about 9:10. The old answers in `expected_plan.json` are kept only to compare, and the method of `expected_plan_backlog.json` was used at the time. In the standard cases for 8 December and 28 May there were never enough buses, so both methods give the same result.
+- 36 buses were not enough on 8 December. With 36 from 10:20, 864 people are still waiting after 3 hours and the number keeps rising. Only 52 leave nobody behind (70-minute round trip, both directions equal).
+- Shuttle trains with room left must also take people already waiting. The old method only let them take new arrivals: on 12 May from 18:34 without buses, 6,172 people were waiting at the peak and nobody ever picked them up. Corrected, 120 are left at 21:34 and all are gone by about 21:44. 26 November is affected too, 8 December and 28 May are not. The page and the talk use the method of `expected_plan_train.json`.

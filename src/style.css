@@ -25,6 +25,9 @@
   --button-hover: #fff;
   --blink: #000;
   --shade: 14 25 40;
+  --edge: 5 10 18;
+  --glow: 120 170 230;
+  --pill: 10 17 30;
   --chip: 17 30 48;
   --tint: 148 178 212;
   --raised-rgb: 43 68 99;
@@ -37,7 +40,7 @@
   --panel: 12 21 34;
   --heard: 13 24 39;
   --cover: 8 15 25;
-  /* 后面几个给调度员的华语原话用，电脑和手机本来就有 */
+  /* The later ones are for the controller's words in Chinese. Computers and phones already have them */
   --chinese: "Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, var(--chinese);
   font-family: "IBM Plex Sans Variable", var(--chinese);
@@ -46,7 +49,7 @@
   background: var(--night);
 }
 
-/* 白天：同一套名字，换成浅色。上面夜晚的值不要动。 */
+/* Day: the same names in light colours. Leave the night values above alone. */
 :root[data-theme="day"] {
   --night: #eaeff4;
   --text: #17273b;
@@ -74,6 +77,9 @@
   --button-hover: #0a1624;
   --blink: #eef2f6;
   --shade: 234 239 244;
+  --edge: 196 208 221;
+  --glow: 90 140 200;
+  --pill: 252 253 255;
   --chip: 250 252 254;
   --tint: 60 95 135;
   --raised-rgb: 168 191 214;
@@ -92,33 +98,33 @@
 html, body, #root, main { height: 100%; }
 body { overflow: hidden; }
 
-/* 会跳动的数字：每个字一样宽，拖时间轴时不会左右抖 */
+/* Numbers that change: every digit equally wide, so nothing shakes while dragging the timeline */
 time, .figures, .panel tbody td, .count input, .field input { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .tight { margin: 0 -0.17em; }
-/* 很小的标签才用全大写 */
+/* Only very small labels are in capitals */
 .simulated, .turn-mark span, .panel thead th { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 
 .scene, .map { position: absolute; inset: 0; }
 .scene { overflow: hidden; }
-/* 地图里的画布留在自己那一层，不盖住文字 */
+/* Keep the map's canvas in its own layer so it never covers the text */
 .map { isolation: isolate; }
 .failed { padding: 48px; font-size: 20px; }
 .failed button { margin-top: 16px; padding: 10px 16px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
 
-/* 文字、时间轴、说明，从下往上叠在左下角 */
+/* Text, timeline and notes, stacked from the bottom in the lower left corner */
 .words { position: absolute; left: 48px; right: 48px; bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; pointer-events: none; }
 header { text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); }
 h1 { font-size: 32px; font-weight: 600; line-height: 1.12; letter-spacing: -0.02em; }
 header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15px; line-height: 1.4; }
 
 .anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
-/* 折返站：大数字在柱顶上面，一条细线接到柱子，背后一圈暗色把轨道隔开 */
+/* Turn-back stations: the big number above the column, a thin line down to it, and a dark halo that separates it from the tracks */
 .pillar-label { position: absolute; display: grid; white-space: nowrap; line-height: 1.2; isolation: isolate; }
 .pillar-label::before { content: ""; font-size: 60px; position: absolute; z-index: -1; inset: -0.45em -0.8em -10px; background: radial-gradient(closest-side, rgb(var(--shade) / 0.9) 40%, rgb(var(--shade) / 0.66) 66%, rgb(var(--shade) / 0)); }
 .leader { position: absolute; bottom: 2px; width: 1px; height: 20px; background: linear-gradient(to top, rgb(var(--text-rgb) / 0.25), rgb(var(--text-rgb) / 0.8)); }
-/* 中间的小站只写站名 */
+/* Small stations in between show only their name */
 .pillar-name { position: absolute; white-space: nowrap; font-size: 11px; line-height: 14px; color: var(--small-name); }
-/* 远处融进夜空 */
+/* The distance fades into the night sky */
 .haze { position: absolute; inset: 0 0 auto; height: 35%; pointer-events: none; background: linear-gradient(to bottom, rgb(var(--haze-1) / 0.94), rgb(var(--haze-2) / 0.72) 30%, rgb(var(--haze-3) / 0.26) 68%, rgb(var(--shade) / 0)); }
 .pillar-label small { margin-left: 0.15em; font-size: 0.6em; font-weight: 500; }
 .pillar-label.turnback { left: 0; top: auto; bottom: 24px; transform: translateX(-50%); justify-items: center; }
@@ -127,11 +133,14 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .turnback .station { font-size: 22px; color: var(--text); }
 .pillar-label .waiting { margin-top: 2px; font-size: 18px; color: var(--waiting); }
 
-.city-label { position: absolute; left: 12px; top: 1px; padding: 1px 6px; border-radius: 4px; background: rgb(var(--chip) / 0.82); white-space: nowrap; font-size: 15px; color: var(--quiet); }
+/* The cutting page: slightly darker corners keep the eye in the middle */
+.vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 78% 82% at 50% 42%, rgb(var(--shade) / 0) 45%, rgb(var(--edge) / 0.62)); }
+
+.city-label { position: absolute; left: 12px; top: 1px; padding: 2px 9px; border: 1px solid rgb(var(--tint) / 0.2); border-radius: 6px; background: rgb(var(--pill) / 0.82); white-space: nowrap; font-size: 15px; color: var(--quiet); }
 .break-label { position: absolute; top: 30px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; color: var(--break); }
 .break-label span { display: block; margin-top: 2px; font-size: 16px; font-weight: 450; color: var(--text); }
 
-/* 从下往上的深色，文字才不会跟轨道糊在一起 */
+/* Dark from the bottom up, so the text does not blur into the tracks */
 .map::after { content: ""; position: absolute; z-index: 5; inset: auto 0 0; height: 270px; pointer-events: none; background: linear-gradient(to top, var(--night) 25%, rgb(var(--shade) / 0.85) 62%, rgb(var(--shade) / 0)); }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .credit { font-size: 11px; color: var(--quiet); }
@@ -145,7 +154,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .about button:hover { background: var(--raised); }
 .about svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .about-card { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(440px, calc(100vw - 40px)); max-height: 72vh; padding: 20px 22px 14px; display: flex; flex-direction: column; align-items: flex-start; border-radius: 8px; background: var(--pop); font-size: 14px; line-height: 1.6; box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
-/* 只有文字会滚动，Close 一直看得到 */
+/* Only the text scrolls, Close is always visible */
 .about-text { min-height: 0; overflow-y: auto; }
 .about-card h3 { margin-bottom: 4px; font-size: 16px; font-weight: 650; }
 .about-card p { margin-bottom: 10px; color: var(--soft); }
@@ -158,7 +167,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .timeline { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; max-width: 820px; }
 .timeline button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .timeline :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
-/* 选中时只圈住那颗圆点，不然框会切过下面的字 */
+/* When focused, ring only the round knob, or the frame would cut through the labels below */
 .timeline input:focus-visible { outline: none; }
 .track input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--night), 0 0 0 5px var(--text); }
 .track input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--night), 0 0 0 5px var(--text); }
@@ -174,9 +183,9 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .chapters button { flex-basis: 0; min-width: 0; overflow: hidden; margin-right: 8px; text-overflow: ellipsis; padding: 0 0 2px; text-align: left; white-space: nowrap; font-size: 13px; color: var(--quiet); }
 .chapters button:hover, .chapters button[aria-current] { color: var(--text); }
 
-.line-name { position: absolute; left: 4px; bottom: 5px; padding: 1px 6px 1px 4px; border-radius: 4px; background: rgb(var(--chip) / 0.82); display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--quiet); }
+.line-name { position: absolute; left: 4px; bottom: 5px; padding: 2px 9px 2px 7px; border: 1px solid rgb(var(--tint) / 0.2); border-radius: 6px; background: rgb(var(--pill) / 0.82); display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--quiet); }
 .line-name i { width: 14px; height: 4px; border-radius: 2px; }
-/* 列车在这里掉头。左边的站放左边，右边的站放右边，不挡住断口的字。 */
+/* Trains turn back here. The label goes left at the left station and right at the right one, clear of the label of the break. */
 .turn-mark { position: absolute; left: 18px; top: 10px; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
 .turn-mark.left { left: auto; right: 18px; }
 .turn-mark svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
@@ -189,7 +198,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .pillar-label .nobody { color: var(--quiet); }
 .turnback .still small { font-size: max(12px, 0.4em); }
 
-/* 派车面板：一整条，靠右。两块重点有一点点底色，要在一屏里看完 */
+/* The dispatch panel: a full strip on the right. Two key parts have a slight background, and it all fits on one screen */
 .panel { position: absolute; top: 0; right: 0; bottom: 0; width: 400px; padding: 24px 28px 20px; overflow-y: auto; background: rgb(var(--panel) / 0.94); font-size: 15px; line-height: 1.5; scrollbar-color: var(--rule) transparent; }
 .with-panel .words { right: 448px; }
 .answer { position: relative; }
@@ -198,7 +207,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .panel section { margin-top: 15px; }
 .panel h3 { margin-bottom: 4px; font-size: 16px; font-weight: 600; }
 .panel .card { position: relative; margin-top: 12px; padding: 11px 13px 12px; border: 1px solid rgb(var(--tint) / 0.16); border-radius: 8px; background: rgb(var(--tint) / 0.05); }
-/* 还差几辆：琥珀色的点和数字。红色只留给断口。 */
+/* How many are missing: amber dot and number. Red is only for the break. */
 .verdict::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--bus); vertical-align: 0.12em; }
 .verdict.short::before { background: var(--waiting); }
 .verdict.unsure::before { background: var(--quiet); }
@@ -214,7 +223,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .panel .tabs button:hover { color: var(--text); }
 .panel .tabs button[aria-selected="true"] { background: var(--raised); color: var(--text); font-weight: 600; }
 
-/* 三种派法：长短就是人数 */
+/* Three ways to dispatch: the length is the number of people */
 .rivals { width: 100%; }
 .panel .rivals thead th { font-weight: 500; white-space: nowrap; }
 .panel .rivals thead th + th { padding-left: 14px; }
@@ -229,7 +238,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .tag.worse { background: rgb(var(--waiting-rgb) / 0.14); color: var(--waiting); }
 .assumed { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
 .panel .assumed .text { font-size: 13px; }
-/* 「用一句话填」放在标题同一行 */
+/* "Fill in from one sentence" sits on the same row as the heading */
 .fleet > h3 + .text { position: absolute; top: 9px; right: 13px; font-size: 13px; }
 .fleet .batch .text { font-size: 13px; }
 .panel .cut.wide { width: 100%; margin-top: 12px; }
@@ -261,7 +270,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 
 .warning { margin-top: 8px; padding-left: 10px; border-left: 3px solid var(--waiting); color: var(--text) !important; }
 
-/* 公告：时间在左，原文在右，最新的在上面 */
+/* Notices: time on the left, text on the right, newest first */
 .claims { margin-top: 14px; }
 .claim { margin-bottom: 14px; padding-left: 12px; border-left: 3px solid var(--break); }
 .claim strong { font-size: 21px; font-weight: 650; }
@@ -273,7 +282,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .sources a { display: inline-block; margin-right: 12px; color: var(--quiet); }
 .sources a:hover { color: var(--text); }
 
-/* 贴一句话或公告，核对后才用 */
+/* Paste a sentence or a notice, used only after checking */
 .ask, .check { margin: 10px 0 14px; padding: 12px; border-radius: 6px; background: var(--well); }
 .ask label { display: grid; gap: 6px; }
 .ask textarea { width: 100%; padding: 8px 10px; border: 0; border-radius: 6px; background: var(--field); color: inherit; font: inherit; resize: vertical; }
@@ -289,40 +298,60 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .field select { width: 100%; height: 34px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--field); color: inherit; font: inherit; }
 .doubt { font-size: 13px; color: var(--waiting); }
 
-/* 自己点断：选线、选段 */
+/* Your own cut: choose a line and a segment */
 .picker { display: grid; gap: 8px; margin-top: 14px; }
 .picker label { display: grid; grid-template-columns: 5em 1fr; align-items: center; }
 .picker select { min-width: 0; height: 36px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--field); color: inherit; font: inherit; }
 .panel .cut { height: 40px; border-radius: 6px; background: var(--text); color: var(--night); font-weight: 650; }
 .panel .cut:hover { background: var(--button-hover); }
 .panel .cut:disabled { background: var(--field); color: var(--quiet); cursor: default; }
-.pointed { position: absolute; bottom: 14px; transform: translateX(-50%); white-space: nowrap; font-size: 20px; font-weight: 600; }
+.pointed { position: absolute; top: 20px; transform: translateX(-50%); display: flex; align-items: center; padding: 6px 13px 6px 10px; border: 1px solid rgb(var(--tint) / 0.34); border-radius: 8px; background: rgb(var(--pill) / 0.9); box-shadow: 0 6px 22px rgb(0 0 0 / 0.28); white-space: pre; font-size: 16px; font-weight: 560; text-shadow: none; }
+/* KL Sentral's label is right there, so go lower */
+.pointed.lower { top: 52px; }
+.pointed svg { flex: none; width: 17px; height: 17px; margin-right: 8px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+.pointed .do { color: var(--quiet); font-weight: 450; }
 .data-warning { max-width: 34em; margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--waiting); font-size: 17px; line-height: 1.5; }
 
-/* 选哪一场 */
-.days { position: absolute; left: 34px; top: 24px; display: flex; align-items: center; gap: 2px; }
+/* Choosing a disruption */
+.days { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; align-items: center; gap: 2px; min-height: 56px; padding: 0 12px; }
+/* The whole row sits on a see-through strip, so map labels never run behind the name */
+.days::before { content: ""; position: absolute; z-index: -1; inset: 0; border: 1px solid rgb(var(--tint) / 0.18); border-radius: 10px; background: rgb(var(--pill) / 0.78); backdrop-filter: blur(9px); }
+.days { isolation: isolate; }
+.with-panel .days { right: 410px; }
 .simulated { margin-left: 14px; padding: 5px 12px; border: 1px solid var(--rule); border-radius: 6px; background: rgb(var(--shade) / 0.7); color: var(--soft); white-space: nowrap; }
-/* 我们自己的名字，只是一般的字，不像任何官方标志 */
+/* Our own name in plain type, nothing like an official logo */
 .brand { margin: 0 14px 0 14px; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); }
 .theme svg { display: block; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .days button { padding: 8px 14px; border: 0; border-radius: 6px; background: none; color: var(--quiet); font: inherit; font-size: 17px; text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); cursor: pointer; }
-.days button:hover { color: var(--text); }
+.days button { position: relative; white-space: nowrap; transition: transform 0.16s ease-out, background-color 0.16s, color 0.16s, box-shadow 0.16s, opacity 0.18s; }
+/* Whatever the mouse is on grows slightly and lights up */
+.days button:hover, .open-panel:hover { z-index: 1; transform: scale(1.05); background: var(--raised-hover); color: var(--text); box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.28), 0 0 18px rgb(var(--glow) / 0.5); }
+.days button:active, .open-panel:active { transform: scale(1.02); }
+
+/* The dates slide out over the buttons on the right. Those fade out but keep their place, so nothing moves away from the mouse. */
+.past { position: relative; z-index: 1; display: flex; align-items: center; border-radius: 8px; }
+.past-label { display: flex; align-items: center; gap: 7px; }
+.past-label svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+.past[data-open] .past-label svg { transform: rotate(180deg); }
+.seeing { font-weight: 450; color: var(--soft); }
+.dates { position: absolute; left: 100%; width: max-content; top: 50%; padding-left: 4px; transform: translateY(-50%); display: grid; grid-template-columns: 0fr; visibility: hidden; opacity: 0; transition: grid-template-columns 0.24s ease-out, opacity 0.18s, visibility 0.24s; }
+.dates > div { display: flex; gap: 2px; min-width: 0; overflow: clip; overflow-clip-margin: 8px; }
+.past[data-open] .dates { grid-template-columns: 1fr; visibility: visible; opacity: 1; }
+.days > .simulated { transition: opacity 0.18s; }
+.past[data-open] ~ * { opacity: 0; pointer-events: none; }
 .days .theme { flex: none; margin-left: 6px; padding: 8px; color: var(--text); }
-/* 日期和另外两样东西分开 */
-.replays { margin-right: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label); white-space: nowrap; }
-.divider { width: 1px; height: 20px; margin: 0 10px; background: var(--rule); }
+/* Keep the dates apart from the other two */
 .days .to-talk { display: flex; align-items: center; gap: 8px; margin-left: 8px; border: 1px solid var(--outline); background: rgb(var(--shade) / 0.7); color: var(--text); }
-.days .to-talk:hover { background: var(--raised); }
 .to-talk svg { width: 11px; height: 12px; fill: currentColor; }
 .days button[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
 
 .break-label.slow { color: var(--text); font-weight: 550; }
 
-.open-panel { position: absolute; top: 28px; right: 28px; padding: 10px 16px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
-.open-panel:hover { background: var(--raised-hover); }
+.open-panel svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.open-panel { position: absolute; top: 19px; right: 20px; display: flex; align-items: center; gap: 8px; padding: 8px 15px; border: 0; border-radius: 6px; background: var(--raised); color: var(--text); font: inherit; font-size: 16px; cursor: pointer; transition: transform 0.16s ease-out, background-color 0.16s, box-shadow 0.16s; }
 .panel :focus-visible, .open-panel:focus-visible, .days :focus-visible, .picker :focus-visible, .about :focus-visible, .ask :focus-visible, .check :focus-visible, .choice input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 4px; }
 
-/* 90 秒故事：字要大，坐在后排也看得到。长度跟着画面高度走。 */
+/* The 90-second story: large text, readable from the back row, sized by the height of the screen. */
 .talk { --u: calc(100vh / 1080); }
 .talk .map::after { display: none; }
 .talk .shade { position: absolute; inset: 0; pointer-events: none; pointer-events: none; background: linear-gradient(to top, var(--night) 6%, rgb(var(--shade) / 0) 36%); }
@@ -378,17 +407,19 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .choice span { padding: 3px 9px; }
   .panel .rivals td { font-size: 14px; }
   .panel tbody td { font-size: 15px; }
-  .days { left: 20px; top: 14px; }
+  .days { left: 8px; right: 8px; top: 8px; min-height: 46px; padding: 0 9px; }
+  .with-panel .days { right: 360px; }
+  .open-panel { top: 13px; right: 15px; padding: 7px 13px; font-size: 15px; }
+  .pointed { font-size: 14px; }
   .data-warning { margin-top: 6px; font-size: 14px; }
   .days button { padding: 6px 9px; font-size: 15px; }
   .brand { margin: 0 8px; font-size: 17px; }
-  .divider { margin: 0 7px; }
   .simulated .more { display: none; }
   .days .theme { margin-left: 2px; padding: 6px; }
   .break-label span { font-size: 14px; }
 }
 
-/* 小笔电：右栏再收紧一点，才不用滚动 */
+/* Small laptops: tighten the right side so it does not scroll */
 @media (max-height: 800px) and (min-width: 900px) {
   .panel { padding: 12px 20px 10px; line-height: 1.42; }
   .answer p { margin-top: 3px; }
@@ -405,25 +436,19 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .field.wide { padding: 3px 0; }
 }
 
-/* 1280 宽：右边开着面板，也要放得下整排 */
+/* 1280 wide: the whole row must fit even with the panel open */
 @media (max-width: 1340px) {
   .days button { padding: 6px 7px; }
   .brand { margin: 0 4px 0 8px; }
-  .divider { margin: 0 5px; }
-  .replays { margin-right: 1px; }
   .days .to-talk { margin-left: 4px; gap: 6px; }
   .simulated { margin-left: 5px; padding: 4px 6px; }
 }
 
 @media (max-width: 1150px) and (min-width: 900px) {
-  .with-panel .days { right: 366px; flex-wrap: wrap; }
+  .with-panel .days { flex-wrap: wrap; }
 }
 
-/* 窄屏幕：面板盖满，看完再收起 */
-@media (max-width: 1150px) {
-  .replays { display: none; }
-}
-
+/* Narrow screens: the panel covers everything and is closed after reading */
 @media (max-width: 899px) {
   .panel { left: 0; width: auto; background: var(--night); }
   .open-panel { top: 60px; right: 20px; }
@@ -432,7 +457,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (max-width: 700px) {
-  .days .to-talk, .divider, .replays { display: none; }
+  .days .to-talk { display: none; }
   .words { left: 20px; right: 20px; }
   .words { gap: 8px; }
   h1 { font-size: 23px; }
@@ -443,22 +468,32 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .foot { align-items: flex-end; gap: 8px; }
   .about button { padding: 4px 7px; font-size: 12px; }
   .turn-mark span, .line-name { display: none; }
-  .days { left: 8px; right: 8px; }
+  .days { left: 8px; right: 8px; top: 10px; min-height: 0; padding: 4px 0; }
+  .days::before { inset: -10px -8px -62px; border-width: 0 0 1px; border-radius: 0; }
   .brand { position: absolute; left: 12px; top: 43px; margin: 0; }
   .days .theme { position: absolute; left: 116px; top: 37px; margin: 0; }
   .simulated { position: absolute; left: 12px; top: 74px; margin: 0; }
-  .days button { flex: 1; padding: 6px 1px; font-size: 12px; white-space: nowrap; }
-  /* 手机太窄，照字的长度排，放不下就换行 */
+  .days button { padding: 7px 9px; font-size: 13px; }
+  .past[data-open] .dates button { padding: 7px 8px; }
+  .days:has(.past[data-open]) > button:first-of-type { display: none; } /* room for the dates */
+  .past[data-open] ~ * { opacity: 1; pointer-events: auto; } /* these sit on the row below */
+  /* Phones are too narrow: size by the length of the text and wrap if needed */
   .chapters button { flex: 0 1 auto !important; min-width: min-content; margin-right: 10px; font-size: 12px; line-height: 1.25; white-space: normal; }
   .turnback strong { font-size: 27px; }
   .pillar-label::before { font-size: 24px; }
   .turnback .still { font-size: 25px; }
   .turnback .station, .pillar-label .waiting { font-size: 13px; }
   .city-label { display: none; }
+  .pointed.lower { top: 20px; }
 }
-/* 矮的手机：字小一点，把地方留给地图 */
+/* Short phones: smaller text leaves room for the map */
 @media (max-width: 700px) and (max-height: 740px) {
   h1 { font-size: 20px; }
   header > p { font-size: 13px; line-height: 1.4; }
   .words { gap: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .days button, .open-panel, .dates, .past-label svg { transition: none; }
+  .days button:hover, .open-panel:hover { transform: none; }
 }

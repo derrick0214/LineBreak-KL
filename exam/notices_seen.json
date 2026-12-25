@@ -1,10 +1,10 @@
 {
- "note": "标准答案。文字没有附上，要自己打开链接，把原文存成 exam/texts/<id>.txt。seen_by_rules = 写规则时已经看过，不能当成盲测。",
+ "note": "Reference answers. The texts are not included: open each link and save the original as exam/texts/<id>.txt. seen_by_rules = already read while writing the rules, so not a blind test.",
  "fields": [
-  "status: split 断开 / slow 慢驶 / restored 恢复 / info 其他",
-  "from_gombak: 从 Gombak 来的列车在哪折返",
-  "from_putra: 从 Putra Heights 来的列车在哪折返",
-  "bus: 巴士两端"
+  "status: split = cut / slow = running slowly / restored = back to normal / info = anything else",
+  "from_gombak: where trains from Gombak turn back",
+  "from_putra: where trains from Putra Heights turn back",
+  "bus: both ends of the bus"
  ],
  "items": [
   {

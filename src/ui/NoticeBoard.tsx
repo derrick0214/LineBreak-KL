@@ -1,5 +1,4 @@
 import type { Notice, Status } from "../story/notices";
-import { inEnglish } from "../story/english";
 import { clockText } from "../story/timeline";
 
 interface Props {
@@ -10,7 +9,7 @@ interface Props {
 
 const SOURCE = { official: "Official", news: "News", post: "Passenger post", unknown: "Source unclear" };
 
-/** 到这一刻为止的公告，照原样排出来。互相矛盾时两份都放最上面。 */
+/** Notices up to this moment, listed as they came. If two disagree, both go on top. */
 export function NoticeBoard({ status: { shown, claims }, sources, onClose }: Props) {
   return (
     <aside className="panel board" aria-label="Notices">
@@ -30,8 +29,8 @@ export function NoticeBoard({ status: { shown, claims }, sources, onClose }: Pro
           <li key={n.time} aria-current={i === 0 ? "true" : undefined}>
             <time>{clockText(n.minute)}</time>
             <div>
-              {inEnglish(n.what)}
-              <span className="note source">{SOURCE[n.confidence]}{n.note && `. ${inEnglish(n.note)}`}</span>
+              {n.what}
+              <span className="note source">{SOURCE[n.confidence]}{n.note && `. ${n.note}`}</span>
             </div>
           </li>
         ))}
@@ -50,7 +49,7 @@ function Claim({ says, notice }: { says: string; notice: Notice }) {
   return (
     <div className="claim">
       <strong>{says}</strong>
-      <p><time>{clockText(notice.minute)}</time> {inEnglish(notice.what)}</p>
+      <p><time>{clockText(notice.minute)}</time> {notice.what}</p>
     </div>
   );
 }

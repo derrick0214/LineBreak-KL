@@ -105,6 +105,7 @@ const track = (id: string, data: Lane[], up: number, color: (l: Lane) => Rgb | [
     getWidth: metres,
     widthUnits: "meters",
     widthMinPixels: pixels,
+    widthMaxPixels: pixels * 4.5, // Up close the track must not be wider than the trains on it
     capRounded: true,
     jointRounded: true,
     opacity,

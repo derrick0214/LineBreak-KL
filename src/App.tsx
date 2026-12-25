@@ -16,6 +16,7 @@ import { Figures } from "./ui/Figures";
 import { canDraw, Flat, FlatStory } from "./ui/Flat";
 import { NoticeBoard } from "./ui/NoticeBoard";
 import { Panel } from "./ui/Panel";
+import { Demo } from "./ui/Demo";
 import { NoticeReader } from "./ui/Reader";
 import { PastDays } from "./ui/PastDays";
 import { Rescue } from "./ui/Rescue";
@@ -159,7 +160,8 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
   useEffect(() => {
     if (dive === 1) onArrive();
   }, [dive, onArrive]);
-  const idle = useIdle(ready && !playing && !still);
+  const [demo, setDemo] = useState(false);
+  const idle = useIdle(ready && !playing && !still && !demo);
 
   const [changed, setChanged] = useState<Readonly<Record<string, Settings>>>({});
   const settings = changed[day.key] ?? day.defaults;
@@ -251,6 +253,9 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
         <span className="brand">LineBreak KL</span>
         <button type="button" aria-current={sandbox ? "true" : undefined} onClick={() => onOpen(PICKING.slug)}>{PICKING.date}</button>
         <PastDays stories={IDS.map((id) => STORIES[id])} current={sandbox ? null : day.story.slug} onOpen={onOpen} />
+        <button type="button" className="to-demo" onClick={() => { pause(); setDemo(true); }}>
+          <svg viewBox="0 0 11 12" aria-hidden="true"><path d="M0 0l11 6-11 6z" /></svg>Watch demo
+        </button>
         <span className="simulated">Simulation<span className="more">, not live</span></span>
         <ThemeButton {...theme} />
       </nav>
@@ -290,6 +295,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
         </aside>
       )}
       {showBoard && <NoticeBoard status={status} sources={day.sources} onClose={() => setOpen(false)} />}
+      {demo && <Demo onClose={() => setDemo(false)} />}
       {!anyPanel && (
         <button type="button" className="open-panel" onClick={openPanel}>{picking && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>}{status ? "View notices" : picking ? "Choose from a list" : "Dispatch panel"}</button>
       )}

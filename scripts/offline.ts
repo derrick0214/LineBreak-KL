@@ -6,7 +6,7 @@
  *
  * The base map is from OpenFreeMap / OpenStreetMap (ODbL). Only tiles seen in these replays are kept.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import { chromium } from "@playwright/test";
 import { build, createServer } from "vite";
@@ -115,6 +115,8 @@ async function pack() {
 </html>
 `;
   writeFileSync(FILE, html);
+  copyFileSync("public/demo.mp4", `${OUT}/LineBreak-KL-demo.mp4`); // The page looks for it in its own folder
+  writeFileSync(`${OUT}/README.txt`, "Double-click LineBreak-KL.html. It needs no internet.\r\nKeep LineBreak-KL-demo.mp4 in the same folder: it is the video behind \"Watch demo\".\r\n");
   console.log(`Done: ${FILE}, ${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB, ${Object.keys(tiles).length} tiles`);
 }
 

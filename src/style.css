@@ -342,6 +342,9 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .days > .simulated { transition: opacity 0.18s; }
 .past[data-open] ~ * { opacity: 0; pointer-events: none; }
 .days .theme { flex: none; margin-left: 6px; padding: 8px; color: var(--text); }
+/* Keep the dates apart from the other two */
+.days .to-demo { display: flex; align-items: center; gap: 8px; margin-left: 8px; border: 1px solid var(--outline); background: rgb(var(--shade) / 0.7); color: var(--text); }
+.to-demo svg { width: 11px; height: 12px; fill: currentColor; }
 .days button[aria-current] { background: var(--raised); color: var(--text); font-weight: 600; }
 
 .break-label.slow { color: var(--text); font-weight: 550; }
@@ -441,6 +444,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 @media (max-width: 1340px) {
   .days button { padding: 6px 7px; }
   .brand { margin: 0 4px 0 8px; }
+  .days .to-demo { margin-left: 4px; gap: 6px; }
   .simulated { margin-left: 5px; padding: 4px 6px; }
 }
 
@@ -457,6 +461,8 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (max-width: 700px) {
+  .past[data-open] ~ .to-demo { display: none; }
+  .days .to-demo { margin-left: 2px; gap: 5px; }
   /* The date alone is enough while one is on screen. The full name stays there for screen readers */
   .past-label:has(.seeing) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .words { left: 20px; right: 20px; }
@@ -563,4 +569,22 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .panel section, .panel .card { margin-top: 6px; }
   .slowest { line-height: 1.28; }
   .card summary { margin-top: 0; line-height: 1.28; }
+}
+
+/* The demo video on top of the page */
+.demo { width: min(1280px, calc(100vw - 32px), calc((100vh - 150px) * 16 / 9)); max-width: none; max-height: none; margin: auto; padding: 14px; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 12px; background: #000; color: #f5f5f7; }
+.demo::backdrop { background: rgb(0 0 0 / 0.72); }
+.demo video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; background: #000; }
+.demo video::cue { background: transparent; font-size: 52%; text-shadow: 0 0 4px #000; }
+.demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; }
+.demo-bar > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.demo button { padding: 7px 12px; border: 0; border-radius: 6px; background: #1d1d1f; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.demo button:hover { background: #333336; }
+.demo button[aria-pressed="true"] { background: #f5f5f7; color: #000; }
+.demo :focus-visible { outline: 2px solid #f5f5f7; outline-offset: 2px; }
+.demo .demo-close { margin-left: auto; }
+.demo .note { margin-top: 10px; font-size: 13px; color: #a1a1a6; }
+@media (max-width: 700px) {
+  .demo { padding: 10px; }
+  .demo video::cue { font-size: 80%; }
 }

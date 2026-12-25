@@ -40,7 +40,7 @@ test("every button in the top bar grows and lights up under the mouse", async ({
   await page.goto("/#pick");
   await page.waitForSelector("[data-arrived]");
   const past = page.getByRole("button", { name: "Past disruptions" });
-  for (const name of ["Cut a line", "Past disruptions", "26 Nov", "28 May", "Switch to day colours"]) {
+  for (const name of ["Cut a line", "Past disruptions", "26 Nov", "28 May", "Watch demo", "Switch to day colours"]) {
     const button = page.getByRole("button", { name, exact: true });
     if (/^\d+ /.test(name)) await past.hover();
     else await page.mouse.move(600, 600);

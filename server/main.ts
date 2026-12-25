@@ -40,6 +40,9 @@ function pageOf(file: string): Promise<Page | null> {
   return page;
 }
 
+/** Cloud Run refuses answers above 32 MB. Players ask for the next piece by themselves */
+const PIECE = 4_000_000;
+
 /** Players ask for a video piece by piece, and Safari plays nothing without it */
 function sendVideo(req: IncomingMessage, res: ServerResponse, video: Buffer): void {
   const asked = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
@@ -48,6 +51,7 @@ function sendVideo(req: IncomingMessage, res: ServerResponse, video: Buffer): vo
   if (asked && (asked[1] || asked[2])) {
     if (asked[1]) [from, to] = [Number(asked[1]), asked[2] ? Math.min(to, Number(asked[2])) : to];
     else from = Math.max(0, video.length - Number(asked[2]));
+    to = Math.min(to, from + PIECE - 1);
     if (from > to) return void res.writeHead(416, { "content-range": `bytes */${video.length}` }).end();
     res.writeHead(206, { ...headers, "content-range": `bytes ${from}-${to}/${video.length}`, "content-length": to - from + 1 });
   } else res.writeHead(200, { ...headers, "content-length": video.length });

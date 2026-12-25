@@ -1,17 +1,15 @@
 /**
- * Records the 90-second story as an MP4: npm run record
+ * Records the old 90-second story (#talk) as an MP4: npm run record
  *
  * Shoots the offline version frame by frame and then puts it together, so a slow computer never stutters and every recording is the same. No sound, the speaker talks over it.
  */
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { cpus } from "node:os";
 import { pathToFileURL } from "node:url";
 import { type Browser, chromium } from "@playwright/test";
 
 const PAGE = "offline/LineBreak-KL.html";
 const OUT = "offline/LineBreak-KL-90s.mp4";
-/** A smaller copy for the website, shown on devices without 3D graphics */
-const SMALL = "public/story.mp4";
 const FRAMES = "offline/frames";
 const FPS = 30;
 const SECONDS = 90;
@@ -22,7 +20,6 @@ const total = FPS * SECONDS;
 const frameFile = (i: number) => `${FRAMES}/${String(i).padStart(5, "0")}.jpg`;
 rmSync(FRAMES, { recursive: true, force: true });
 mkdirSync(FRAMES, { recursive: true });
-mkdirSync("public", { recursive: true });
 
 /** Shoot frames from up to to */
 async function shoot(browser: Browser, from: number, to: number) {
@@ -62,7 +59,6 @@ await Promise.all(
 console.log(`Shot ${total} frames in ${Math.round((Date.now() - started) / 1000)} seconds`);
 
 const browser = await chromium.launch({ channel: "msedge" });
-/** Each copy gets its own page, so both can be made at the same time */
 const encode = async (out: string, width: number, height: number, bitrate: number) => {
   const page = await browser.newPage();
   await page.route("http://localhost/**", (r) => {
@@ -98,9 +94,7 @@ const encode = async (out: string, width: number, height: number, bitrate: numbe
   await (await saving).saveAs(out);
   await page.close();
 };
-await Promise.all([encode(OUT, SIZE.width, SIZE.height, 6_000_000), encode(SMALL, 1280, 720, 900_000)]);
+await encode(OUT, SIZE.width, SIZE.height, 6_000_000);
 await browser.close();
 rmSync(FRAMES, { recursive: true, force: true });
-writeFileSync("offline/README.txt", "Double-click LineBreak-KL.html. It needs no internet.\r\nLineBreak-KL-90s.mp4 is a silent recording of the old 90-second story. Keep it in the same folder: it is shown on computers that cannot draw the 3D map.\r\n");
-console.log(`Done: ${SMALL}, ${(readFileSync(SMALL).length / 1e6).toFixed(1)} MB`);
 console.log(`Done: ${OUT}, ${(readFileSync(OUT).length / 1e6).toFixed(1)} MB, took ${Math.round((Date.now() - started) / 1000)} seconds`);

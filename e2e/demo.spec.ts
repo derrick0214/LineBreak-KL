@@ -8,7 +8,7 @@ const state = (page: Page) => demo(page).locator("video").evaluate((v: HTMLVideo
   cues: [...v.textTracks].find((t) => t.mode === "showing")?.cues?.length,
 }));
 
-test("Watch demo plays the video, jumps to a chapter, and shows subtitles in three languages", async ({ page }) => {
+test("Watch demo plays the video and shows subtitles in three languages", async ({ page }) => {
   const crashes: string[] = [];
   page.on("pageerror", (e) => crashes.push(e.message));
   await page.goto("/#2026-12-08");
@@ -19,8 +19,6 @@ test("Watch demo plays the video, jumps to a chapter, and shows subtitles in thr
   expect((await state(page)).showing).toEqual(["en"]);
   expect(await demo(page).locator("video").evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("demo-sharp.mp4");
 
-  await demo(page).getByRole("button", { name: "All of KL" }).click();
-  await expect.poll(async () => (await state(page)).time).toBeGreaterThan(140);
   for (const [name, code] of [["\u4e2d\u6587", "zh"], ["Bahasa Melayu", "ms"], ["English", "en"]] as const) {
     await demo(page).getByRole("button", { name }).click();
     const { showing, cues } = await state(page);

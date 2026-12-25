@@ -15,7 +15,7 @@ npm run dev
 
 Open http://localhost:5173. It also works without a network, only without streets and buildings.
 
-"Watch demo" in the top bar plays the 3:20 demo video, with chapters and subtitles in English, Chinese and Malay.
+"Watch demo" in the top bar plays the 3:20 demo video, with subtitles in English, Chinese and Malay.
 
 It opens on "Cut a line": click any track on the map. For the real disruptions, point at "Past disruptions" in the top bar and pick a date. A page can also be opened directly, for example http://localhost:5173/#2026-12-08 or http://localhost:5173/#pick/KJ14-KJ15.
 
@@ -33,7 +33,7 @@ npm run record     # records the old 90-second story as offline/LineBreak-KL-90s
 
 `offline/` is large and is not uploaded. Make the offline version again after changing the look. It also puts a copy of the demo video beside the page: keep both files in the same folder.
 
-The demo video is `public/demo-sharp.mp4` (VP9), with `public/demo.mp4` (H.264, less sharp) for devices that cannot play it. Its chapters and subtitles are in `src/ui/demo-text.json`. The voice in it is AI-generated (ILMU, ilmu-tts-v2.1). On devices that cannot draw the 3D map it is shown instead of the map.
+The demo video is `public/demo-sharp.mp4` (VP9), with `public/demo.mp4` (H.264, less sharp) for devices that cannot play it. Its subtitles are in `src/ui/demo-text.json`. The voice in it is AI-generated (ILMU, ilmu-tts-v2.1). On devices that cannot draw the 3D map it is shown instead of the map.
 
 ## Let AI read sentences and notices (optional)
 

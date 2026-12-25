@@ -36,5 +36,5 @@ On the service page in Cloud Run, open **Edit & deploy new revision** → **Vari
 ## Check after deploying
 
 - `/api/health` returns `{"ok":true}`
-- The four replays and your own cut all open, and "Watch demo" plays and can jump to every chapter
+- The four replays and your own cut all open, and "Watch demo" plays, also after jumping ahead
 - `/api/ai` shows whether the AI is on

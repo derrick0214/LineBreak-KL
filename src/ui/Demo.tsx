@@ -1,4 +1,4 @@
-/** The demo video in a window on top of the page, with chapters and subtitles in three languages. */
+/** The demo video in a window on top of the page, with subtitles in three languages. */
 import { useEffect, useRef, useState } from "react";
 import { PACKED } from "../scene/pack";
 import text from "./demo-text.json";
@@ -48,10 +48,6 @@ export function Demo({ onClose }: { onClose: () => void }) {
     track.mode = "showing";
   }, [language]);
 
-  const jump = (second: number) => {
-    video.current!.currentTime = second + 0.05;
-    void video.current!.play();
-  };
   return (
     <dialog
       ref={dialog}
@@ -63,9 +59,6 @@ export function Demo({ onClose }: { onClose: () => void }) {
     >
       <video ref={video} controls playsInline preload="metadata" aria-label="Demo video"><DemoFiles /></video>
       <div className="demo-bar">
-        <div role="group" aria-label="Chapters">
-          {(text.chapters as [string, number][]).map(([name, second]) => <button key={name} type="button" onClick={() => jump(second)}>{name}</button>)}
-        </div>
         <div role="group" aria-label="Subtitles">
           {LANGUAGES.map((l) => <button key={l} type="button" lang={l} aria-pressed={language === l} onClick={() => setLanguage(l)}>{text.languages[l]}</button>)}
           <button type="button" aria-pressed={language === null} onClick={() => setLanguage(null)}>No subtitles</button>

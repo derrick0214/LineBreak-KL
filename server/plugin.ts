@@ -28,7 +28,8 @@ export function examResult(kind: Kind): boolean | null {
 
 type Reader = (kind: Kind, text: string) => Promise<{ reading: unknown }>;
 
-export async function handle(req: IncomingMessage, res: ServerResponse, reader: Reader = read): Promise<boolean> {
+/** refuse：正式网站用来挡掉问太多次的人，回 null 就是可以问 */
+export async function handle(req: IncomingMessage, res: ServerResponse, reader: Reader = read, refuse: () => string | null = () => null): Promise<boolean> {
   const send = (status: number, body: unknown) => {
     res.statusCode = status;
     res.setHeader("content-type", "application/json; charset=utf-8");
@@ -63,6 +64,8 @@ export async function handle(req: IncomingMessage, res: ServerResponse, reader: 
   if ((kind !== "speech" && kind !== "notice") || typeof text !== "string" || !text.trim()) return send(400, { error: "没有文字可以读。" });
   if (text.length > MOST_LETTERS) return send(413, { error: `太长了，最多 ${MOST_LETTERS} 个字。` });
   if (!hasKey()) return send(503, { error: "没有 API key，请自己填。" });
+  const reason = refuse();
+  if (reason) return send(429, { error: reason });
   try {
     return send(200, { reading: (await reader(kind, text)).reading });
   } catch (e) {

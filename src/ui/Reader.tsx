@@ -56,6 +56,7 @@ function Ask<T>({ kind, label, placeholder, onRead, onManual }: AskProps<T>) {
       {busy && <p className="note" role="status">通常几秒，偶尔超过一分钟。急的话可以自己填。</p>}
       {error && <p className="warning" role="alert">{error}</p>}
       {ai.ready === false && <p className="note">现在没有 AI，自己填也一样能算。</p>}
+      {ai.ready && <p className="note">文字会送去 ILMU 处理，不要写个人资料。</p>}
       {ai.ready && !ai.examined && <p className="note">AI 还没通过盲测，每一格都要核对。</p>}
     </div>
   );

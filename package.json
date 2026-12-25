@@ -12,7 +12,8 @@
     "e2e": "playwright test",
     "exam": "node scripts/exam.ts",
     "offline": "node scripts/offline.ts",
-    "record": "node scripts/record.ts"
+    "record": "node scripts/record.ts",
+    "start": "node server/main.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
@@ -35,5 +36,8 @@
     "maplibre-gl": "^6.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

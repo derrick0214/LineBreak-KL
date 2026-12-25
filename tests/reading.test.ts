@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fingerprint, type SpeechAnswer, wrongInNotice, wrongInSpeech } from "../server/grading";
+import { limiter } from "../server/limit";
 import { handle } from "../server/plugin";
 import { instructions, NOTICE_SYSTEM, schemaOf, SPEECH_SYSTEM } from "../server/prompts";
 import { read as ask, ReadError } from "../server/read";
@@ -176,6 +177,24 @@ describe("本机服务", () => {
     expect(known).toMatchObject({ status: 502, body: { error: "AI 现在太忙，请自己填。" } });
     const unknown = await call({ kind: "speech", text: "x" }, {}, vi.fn(async () => { throw new Error("test-only secret"); }));
     expect(unknown.text).not.toContain("secret");
+  });
+
+  it("问太多次就挡下，不会花钱；没到上限不受影响", async () => {
+    let now = 0;
+    const allow = limiter({ perVisitor: 2, perDay: 3 }, () => now);
+    expect([allow("a"), allow("a")]).toEqual([null, null]);
+    expect(allow("a")).toContain("这一小时");
+    expect(allow("b")).toBeNull();
+    expect(allow("c")).toContain("今天");
+    now = 25 * 3_600_000;
+    expect(allow("a")).toBeNull();
+
+    const reader = vi.fn(async () => ({ reading }));
+    const req = Object.assign(Readable.from([JSON.stringify({ kind: "speech", text: "x" })]), { url: "/api/read", method: "POST", headers: { host: "h", origin: "https://h", "content-type": "application/json" } });
+    const res = { statusCode: 200, setHeader() {}, end() {} };
+    await handle(req as unknown as IncomingMessage, res as unknown as ServerResponse, reader, () => "太多次");
+    expect(res.statusCode).toBe(429);
+    expect(reader).not.toHaveBeenCalled();
   });
 
   it("其他网址不管", async () => {

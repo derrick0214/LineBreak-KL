@@ -1,0 +1,14 @@
+node_modules
+dist
+offline
+test-results
+playwright-report
+.git
+.env
+.env.*
+exam/texts
+exam/speech_blind.json
+docs
+tests
+e2e
+reference

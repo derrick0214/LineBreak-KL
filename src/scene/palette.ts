@@ -36,6 +36,14 @@ export const VOID: Rgb = [0, 0, 0];
 /** 列车身上那条线的颜色 */
 export const vivid = (hex: string): Rgb => [0, 1, 2].map((i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)) as Rgb;
 
+/** 路线的颜色，太暗的（例如 Sri Petaling 的深红）提亮一点，夜里才看得到 */
+export function lit(hex: string): Rgb {
+  const c = vivid(hex);
+  const light = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  const by = Math.max(0, (85 - light) / (255 - light));
+  return c.map((x) => Math.round(x + (255 - x) * by)) as Rgb;
+}
+
 /** 往另一个颜色靠近几成 */
 export const toward = (from: Rgb, hex: string, by: number): Rgb => vivid(hex).map((c, i) => Math.round(from[i]! + (c - from[i]!) * by)) as Rgb;
 

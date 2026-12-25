@@ -74,12 +74,23 @@ test("贴公告：核对两个折返站，确认后点断一整段", async ({ pa
   await page.getByLabel("Or paste an official notice").fill(notice);
   await page.getByRole("button", { name: "Let AI fill the form" }).click();
   const yes = form(page).getByRole("button", { name: "Confirm and cut" });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(yes).toBeInViewport({ ratio: 1 }); // 小笔电上不用往下滚
   await expect(form(page).getByLabel("Trains from Gombak turn back at")).toHaveValue("Lembah Subang");
   await expect(yes).toBeDisabled(); // 另一边没写，不猜
   await form(page).getByLabel("Trains from Putra Heights turn back at").selectOption("Subang Jaya");
   await yes.click();
   await expect(page.locator("header")).toContainText("Lembah Subang to Subang Jaya is cut");
   expect(page.url()).toContain("#pick/KJ25-KJ28");
+});
+
+test("没有公告的人可以试示例，写明不是官方公告", async ({ page }) => {
+  await fakeAi(page, { status: "info", status_quote: null, from_gombak: null, from_gombak_quote: null, from_putra: null, from_putra_quote: null, bus: null, bus_quote: null, unsure: null });
+  await open(page, "pick");
+  await page.getByRole("button", { name: "Try an example" }).click();
+  await expect(page.getByLabel("Or paste an official notice")).toHaveValue(/Tren dari Gombak berpatah balik di stesen Lembah Subang/);
+  await expect(page.getByText("We wrote this example. It is not an official notice.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Let AI fill the form" })).toBeEnabled();
 });
 
 test("公告说只是慢，就没有断口可以点", async ({ page }) => {

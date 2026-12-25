@@ -13,6 +13,7 @@ import { Figures } from "../ui/Figures";
 import { buildScene, type Live, type PillarText } from "./layers";
 import { type LineName, lineNames } from "./names";
 import { openPack, PACKED } from "./pack";
+import { lit } from "./palette";
 import { nearestTrack, segmentsOf } from "./pick";
 import { type Stage, stageOf } from "./stage";
 
@@ -146,12 +147,15 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       const track = trackAt(e.point);
       if (track) handlers.current?.onPick(track);
     };
+    const leave = () => handlers.current?.onPoint(null); // 滑鼠去了面板，地图就不用再指着
     map.on("mousemove", point);
+    map.on("mouseout", leave);
     map.on("click", click);
     return () => {
       for (const m of moves) m.disable();
       map.off("move", follow);
       map.off("mousemove", point);
+      map.off("mouseout", leave);
       map.off("click", click);
       map.setMaxBounds(null);
       cursor.cursor = "";
@@ -237,25 +241,26 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
     return { names, keep };
     // 断口的位置每场固定，不用跟着每一格重算
   }, [shots, settled, size, stage, day, routes, safe, small]);
+  const tracks = useMemo(() => [...routes.values()].flatMap(({ path }) => Array.from({ length: Math.ceil(path.length / 250) }, (_, i) => path.at(i * 250))), [routes]);
   useEffect(() => {
     if (!view) return;
     const { map } = view;
     const look = shots[settled]!.close ?? shots[settled]!.city;
     const flat = viewportOf(look, size);
-    const tell = () => keepOut(map, keep, live.peak.pillars.map((p) => p.name), (x, y) => flat.unproject([x, y]) as [number, number], look.zoom - 0.7);
+    const tell = () => keepOut(map, [...net.stations.values()].map((s) => [s.lon, s.lat]), tracks, keep, live.peak.pillars.map((p) => p.name), (x, y) => flat.unproject([x, y]) as [number, number], look.zoom - 0.7);
     if (map.getSource("busy")) return tell();
     map.once("style.load", tell);
     return () => {
       map.off("style.load", tell);
     };
     // 站名每场固定，改人数时不用重来
-  }, [view, keep]);
+  }, [view, keep, tracks]);
   /** 这个地方会不会碰到折返站的大数字 */
   const onLabel = (left: number, right: number, top: number, bottom: number) =>
     live.peak.pillars.some((p) => {
       const to = spot.get(p.gate)!;
       const x = to.x + (nudge.get(p.gate) ?? 0);
-      return p.turnback && left < x + 115 * small && right > x - 115 * small && top < to.top - 20 && bottom > to.top - 135 * small;
+      return p.turnback && left < x + 100 * small && right > x - 100 * small && top < to.top - 24 && bottom > to.top - 125 * small;
     });
   /** 会不会碰到柱子 */
   const onPillar = (left: number, right: number, y: number) => live.peak.pillars.some((p) => {
@@ -272,7 +277,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         const [x, y] = screen.project(at);
         return (
           <div key={line} className="anchor" style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? 1 - frame.far : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
-            <p className="line-name"><i style={{ background: color }} />{name}</p>
+            <p className="line-name"><i style={{ background: `rgb(${lit(color).join()})` }} />{name}</p>
           </div>
         );
       })}
@@ -303,7 +308,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
           <div key={`${g} turn`} className="anchor" style={{ transform: `translate(${x}px, ${top}px)`, opacity: Math.max(frame.trains, frame.dispatch) * (1 - frame.reroute) * landed }}>
             <p className={x < middleX ? "turn-mark left" : "turn-mark"}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21V9a5 5 0 0 1 10 0v7m-4-3 4 4 4-4" /></svg>
-              {!onLabel(x < middleX ? x - 130 : x, x < middleX ? x : x + 130, top + 6, top + 36) && <span>Turnback</span>}
+              {!onLabel(x < middleX ? x - 110 : x + 30, x < middleX ? x - 30 : x + 110, top + 13, top + 26) && <span>Turnback</span>}
             </p>
           </div>
         );

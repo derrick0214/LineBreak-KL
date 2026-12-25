@@ -115,6 +115,37 @@ test("跟按进站人数派比的百分比，照现在的设定算", async ({ pa
   await expect(page.getByText("All three are within 1 person with this many buses")).toBeVisible();
 });
 
+test("说明的 Close 一直看得到，换一场就自己收起", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-ready]");
+  await page.getByRole("button", { name: "Data and assumptions" }).click();
+  const card = page.getByRole("region", { name: "Data and assumptions" });
+  const [box, close] = [(await card.boundingBox())!, (await card.getByRole("button", { name: "Close" }).boundingBox())!];
+  expect(close.y + close.height).toBeLessThan(box.y + box.height);
+  expect(box.y).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "8 Dec" }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("0 后面打 6 是 6；只有晚到的巴士时，写几点到", async ({ page }) => {
+  await page.goto("/#2026-11-26");
+  await page.waitForSelector("[data-ready]");
+  const now = page.getByRole("spinbutton", { name: "Buses now" });
+  await now.fill("0");
+  await now.press("End");
+  await now.pressSequentially("6");
+  expect(await now.inputValue()).toBe("6");
+  await now.fill("0");
+  await page.getByRole("button", { name: "Add a later batch" }).click();
+  await page.getByRole("spinbutton", { name: "Later batch 1: buses" }).fill("6");
+  await page.getByRole("slider", { name: "Timeline" }).fill("60");
+  await expect(page.locator("header")).toContainText("If 6 buses arrive at 8:20,");
+  await page.getByRole("button", { name: "Add a later batch" }).click();
+  await page.getByRole("spinbutton", { name: "Later batch 2: minutes away" }).fill("40");
+  await expect(page.locator("header")).toContainText("If 9 buses arrive from 8:20,");
+});
+
 test("标题、地图和表格上在等的人数加起来一样", async ({ page }) => {
   await page.goto("/#2026-11-26");
   await page.waitForSelector("[data-arrived]");

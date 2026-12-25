@@ -148,6 +148,24 @@ test("改了巴士数量，马上看到巴士开出去；用不到的，写明�
   await expect(page.locator(".break-label")).not.toContainText("plus buses");
 });
 
+test("滑鼠经过轨道只在地图上亮起来，不会改掉右边的选单", async ({ page }) => {
+  await open(page, "pick");
+  const [line, segment] = ["Line", "Segment"].map((name) => page.getByRole("combobox", { name, exact: true }));
+  await line!.selectOption({ label: "Ampang" });
+  await segment!.selectOption({ label: "Pandan Indah to Cempaka" });
+  const seen = new Set<string>();
+  for (let x = 500; x < 1510; x += 12) {
+    await page.mouse.move(x, 420);
+    seen.add(await page.locator(".pointed").innerText());
+  }
+  expect(seen.size).toBeGreaterThan(1); // 真的经过了别的轨道
+  await page.mouse.move(1700, 210);
+  await expect(page.locator(".pointed")).toHaveText("Pandan Indah to Cempaka"); // 离开地图就变回选单选的
+  await expect(segment!.locator("option:checked")).toHaveText("Pandan Indah to Cempaka");
+  await page.getByRole("button", { name: "Cut this segment" }).click();
+  await expect(page.locator("header")).toContainText("Pandan Indah to Cempaka is cut");
+});
+
 test("换乘站旁边的几段，点断后不会黑屏", async ({ page }) => {
   const crashes = await open(page, "pick");
   await page.getByRole("combobox", { name: "Line", exact: true }).selectOption({ label: "Putrajaya" });

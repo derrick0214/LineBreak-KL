@@ -21,6 +21,7 @@ export function About({ day, settings: s }: { day: Day; settings: Settings }) {
       </button>
       {open && (
         <div className="about-card" role="region" aria-label="Data and assumptions">
+          <div className="about-text">
           <h3>This is a simulation, not live counts</h3>
           <p>
             Numbers come from {day.id === "X" ? "an ordinary weekday" : "ordinary days around that date"}, counted from {clockText(day.story.startMin)}.
@@ -31,6 +32,7 @@ export function About({ day, settings: s }: { day: Day; settings: Settings }) {
           <h3>Sources</h3>
           <p>data.gov.my (Rapid Rail station to station, GTFS, KTM Komuter, CC BY 4.0) and Rapid KL notices. Map © OpenStreetMap, OpenFreeMap.</p>
           <p>A student project, not affiliated with Rapid KL or Prasarana.</p>
+          </div>
           <button type="button" className="text" onClick={() => setOpen(false)}>Close</button>
         </div>
       )}

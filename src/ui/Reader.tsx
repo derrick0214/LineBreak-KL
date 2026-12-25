@@ -6,15 +6,20 @@ import { KJ_STATIONS, type KjStation } from "../reading/stations";
 import type { Settings } from "../story/incident";
 import { askAi, useAi } from "./useReading";
 
+/** 给手上没有公告的人试。我们自己写的，不是官方公告的原文；折返站照 11 月 26 日的公告。 */
+export const EXAMPLE_NOTICE = "Laluan Kelana Jaya: Tren dari Gombak berpatah balik di stesen Lembah Subang. Tren dari Putra Heights berpatah balik di stesen Subang Jaya. Bas perantara disediakan antara dua stesen ini.";
+
 interface AskProps<T> {
   kind: "speech" | "notice";
   label: string;
   placeholder: string;
+  /** 按一下就填进去的例子 */
+  example?: string;
   onRead: (reading: T, original: string) => void;
   onManual: () => void;
 }
 
-function Ask<T>({ kind, label, placeholder, onRead, onManual }: AskProps<T>) {
+function Ask<T>({ kind, label, placeholder, example, onRead, onManual }: AskProps<T>) {
   const ai = useAi(kind);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -53,6 +58,11 @@ function Ask<T>({ kind, label, placeholder, onRead, onManual }: AskProps<T>) {
         )}
         <button type="button" className="text" onClick={onManual}>Fill it in myself</button>
       </div>
+      {ai.ready && example && !busy && (text === example ? (
+        <p className="note">We wrote this example. It is not an official notice.</p>
+      ) : !text && (
+        <p className="note">No notice at hand? <button type="button" className="text" onClick={() => setText(example)}>Try an example</button></p>
+      ))}
       {busy && <p className="note" role="status">Usually a few seconds, sometimes over a minute. In a hurry? Fill it in yourself.</p>}
       {error && <p className="warning" role="alert">{error}</p>}
       {ai.ready === false && <p className="note">AI is not available. Filling it in yourself works the same.</p>}
@@ -144,6 +154,7 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
         kind="notice"
         label="Or paste an official notice (Kelana Jaya line only)"
         placeholder="Paste the full notice here"
+        example={EXAMPLE_NOTICE}
         onRead={(reading, original) => setForm({ draft: draftOfNotice(reading), reading, original })}
         onManual={() => setForm({ draft: EMPTY_NOTICE, reading: null, original: null })}
       />
@@ -161,7 +172,7 @@ export function NoticeReader({ onConfirm }: { onConfirm: (section: [string, stri
   return (
     <form className="check" aria-label="Check" onSubmit={(e) => { e.preventDefault(); if (section) onConfirm(section); }}>
       <Source original={original} unsure={reading?.unsure ?? null} />
-      <p className="note">Kelana Jaya line only, from Gombak to Putra Heights.</p>
+      {original === null && <p className="note">Kelana Jaya line only, from Gombak to Putra Heights.</p>}
       <Row wide name="Status now" quote={<Quote original={original} quote={reading?.status_quote ?? null} />}>
         <select aria-label="Status now" value={draft.status} onChange={(e) => edit({ status: e.currentTarget.value as NoticeStatus | "" })}>
           <option value="">Unknown</option>

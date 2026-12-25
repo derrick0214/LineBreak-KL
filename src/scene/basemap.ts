@@ -11,6 +11,8 @@ const roads = (classes: string[]) => ["in", ["get", "class"], ["literal", classe
 
 const place = (...classes: string[]) => ["in", ["get", "class"], ["literal", classes]];
 
+/** 地名先放正中间，会撞到别的东西就往旁边移 */
+const SIDES: ("center" | "bottom" | "top" | "left" | "right")[] = ["center", "bottom", "top", "left", "right"];
 const AREAS = ["town", "suburb"];
 const QUARTERS = ["quarter", "neighbourhood"];
 
@@ -24,13 +26,18 @@ const PENINSULA = {
 const lettering = { "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]] as never, "text-font": ["IBM Plex Sans Variable"], "text-max-width": 8 };
 const ink = { "text-halo-color": NIGHT.ground, "text-halo-width": 1.2 } as const;
 
+/** 离车站几米以内算路网附近 */
+const NEARBY = 3500;
+
 /** 小方块多大，和隔多远放一个。远处的会缩小，所以要叠着放。 */
 const TILE = 40;
 const EVERY = 22;
 
-/** 这些地方（画面上的 [左, 上, 右, 下]）不写底图的地名；跟我们写的站名一样的地名也不写，才不会出现两次。 */
-export function keepOut(map: MapView, boxes: readonly (readonly number[])[], names: readonly string[], ground: (x: number, y: number) => LngLat, fromZoom: number) {
-  if (!map.hasImage("blank")) map.addImage("blank", { width: TILE, height: TILE, data: new Uint8Array(TILE * TILE * 4) });
+/** 这些地方（画面上的 [左, 上, 右, 下]）不写底图的地名；跟我们写的站名一样的地名也不写，才不会出现两次。tracks：轨道上的点，地名会往旁边移开。 */
+export function keepOut(map: MapView, stations: readonly LngLat[], tracks: readonly LngLat[], boxes: readonly (readonly number[])[], names: readonly string[], ground: (x: number, y: number) => LngLat, fromZoom: number) {
+  for (const [name, size] of [["blank", TILE], ["thin", 10]] as const) {
+    if (!map.hasImage(name)) map.addImage(name, { width: size, height: size, data: new Uint8Array(size * size * 4) });
+  }
   const coordinates = boxes.flatMap(([left, top, right, bottom]) => {
     const spots = (from: number, to: number) => {
       const n = Math.max(1, Math.ceil((to - from) / EVERY));
@@ -38,10 +45,15 @@ export function keepOut(map: MapView, boxes: readonly (readonly number[])[], nam
     };
     return spots(left!, right!).flatMap((x) => spots(top!, bottom!).map((y) => ground(x, y)));
   });
-  (map.getSource("busy") as GeoJSONSource).setData({ type: "Feature", properties: {}, geometry: { type: "MultiPoint", coordinates } });
+  (map.getSource("busy") as GeoJSONSource).setData({
+    type: "FeatureCollection",
+    features: [["blank", coordinates], ["thin", tracks]].map(([icon, at]) => ({ type: "Feature", properties: { icon }, geometry: { type: "MultiPoint", coordinates: at as LngLat[] } })),
+  });
   map.setLayerZoomRange("busy", fromZoom, 24);
+  // 远看时只写路网附近的地名；Serendah、Rawang 这些远郊，拉近了才写
+  const close = ["any", [">=", ["zoom"], 12], ["<", ["distance", { type: "MultiPoint", coordinates: stations }], NEARBY]];
   for (const [id, classes] of [["areas", AREAS], ["quarters", QUARTERS]] as const) {
-    map.setFilter(id, ["all", place(...classes), ["!", ["in", ["coalesce", ["get", "name:latin"], ["get", "name"], ""], ["literal", names]]]] as never);
+    map.setFilter(id, ["all", place(...classes), close, ["!", ["in", ["coalesce", ["get", "name:latin"], ["get", "name"], ""], ["literal", names]]]] as never);
   }
 }
 
@@ -118,7 +130,7 @@ export const basemap: StyleSpecification = {
     },
     // 地区：Setapak、Bukit Bintang、Kuchai Lama……拉近了才写更小的花园和住宅区
     ...([
-      ["areas", 10.5, AREAS, 11, 14, 1],
+      ["areas", 10.5, AREAS, 11, 14, ["interpolate", ["linear"], ["zoom"], 10.5, 0.55, 12.5, 1]],
       ["quarters", 13.4, QUARTERS, 10, 22, 0.72],
     ] as const).map(([id, minzoom, classes, size, padding, opacity]) => ({
       id,
@@ -127,10 +139,10 @@ export const basemap: StyleSpecification = {
       "source-layer": "place",
       minzoom,
       filter: place(...classes) as never,
-      layout: { ...lettering, "text-size": size, "text-padding": padding, "symbol-sort-key": ["get", "rank"] as never },
-      paint: { ...ink, "text-color": "#d3dfec", "text-opacity": opacity },
+      layout: { ...lettering, "text-variable-anchor": SIDES, "text-radial-offset": 0.7, "text-size": size, "text-padding": padding, "symbol-sort-key": ["get", "rank"] as never },
+      paint: { ...ink, "text-color": "#d3dfec", "text-opacity": opacity as never },
     })),
     // 看不见的小方块，排在最上面，所以先占位；底图的地名就会让开
-    { id: "busy", type: "symbol", source: "busy", layout: { "icon-image": "blank", "icon-allow-overlap": true, "icon-padding": 0 } },
+    { id: "busy", type: "symbol", source: "busy", layout: { "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-padding": 0 } },
   ],
 };

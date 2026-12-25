@@ -74,10 +74,12 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .about button { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 0; border-radius: 6px; background: rgb(43 68 99 / 0.55); color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .about button:hover { background: #2b4463; }
 .about svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-.about-card { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(440px, calc(100vw - 40px)); max-height: 60vh; padding: 20px 22px; overflow-y: auto; border-radius: 8px; background: #16273d; font-size: 14px; line-height: 1.6; box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
+.about-card { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(440px, calc(100vw - 40px)); max-height: 72vh; padding: 20px 22px 14px; display: flex; flex-direction: column; align-items: flex-start; border-radius: 8px; background: #16273d; font-size: 14px; line-height: 1.6; box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
+/* 只有文字会滚动，Close 一直看得到 */
+.about-text { min-height: 0; overflow-y: auto; }
 .about-card h3 { margin-bottom: 4px; font-size: 16px; font-weight: 650; }
 .about-card p { margin-bottom: 10px; color: #c6d2de; }
-.about-card button { margin-top: 2px; }
+.about-card button { flex: none; margin-top: 10px; }
 .dot { display: inline-block; width: 9px; height: 9px; margin-right: 9px; border-radius: 50%; }
 .riding { background: var(--riding); }
 .carried { background: var(--carried); }
@@ -320,6 +322,9 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .panel .cut { height: 34px; }
   .panel tbody td, .panel tbody th { padding: 0; line-height: 1.35; }
   .assumed { margin-top: 4px; }
+  .check { margin-top: 8px; padding: 9px 12px; }
+  .original { max-height: 4.3em; }
+  .field.wide { padding: 3px 0; }
 }
 
 /* 窄屏幕：面板盖满，看完再收起 */

@@ -273,7 +273,11 @@ function Count({ label, value, max, step = 1, onChange }: { label: string; value
   return (
     <span className="count">
       <button type="button" aria-label={`${label}: fewer`} disabled={value <= 0} onClick={() => change(value - step)}>−</button>
-      <input type="number" inputMode="numeric" aria-label={label} min={0} max={max} value={value} onChange={(e) => change(e.currentTarget.valueAsNumber)} />
+      <input type="number" inputMode="numeric" aria-label={label} min={0} max={max} value={value} onFocus={(e) => e.currentTarget.select()} onChange={(e) => {
+        const typed = e.currentTarget.valueAsNumber;
+        change(typed);
+        if (Number.isFinite(typed)) e.currentTarget.value = String(typed); // 0 后面打 6，不要变成 06
+      }} />
       <button type="button" aria-label={`${label}: more`} disabled={value >= max} onClick={() => change(value + step)}>+</button>
     </span>
   );

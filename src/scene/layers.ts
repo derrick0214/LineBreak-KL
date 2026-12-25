@@ -13,7 +13,7 @@ import { columns, type Pile, type Ripple, ripples } from "./columns";
 import { Flow } from "./flow";
 import { type LngLat, type Route, type Stretch, trackStretches } from "./geometry";
 import { lrt, type Train } from "./lrt";
-import { BREAK, CARRIED, dimmed, FAR, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, vivid, VOID, WAITING } from "./palette";
+import { BREAK, CARRIED, dimmed, FAR, lit, REROUTED, type Rgb, RIDING, SLOW, TRAIN, UNKNOWN, vivid, VOID, WAITING } from "./palette";
 import { PEOPLE_PER_DOT, Stack } from "./pillars";
 import type { Stage } from "./stage";
 import { type Run, runAlong, shuttleRuns, shuttleTrains, turningTrains } from "./trains";
@@ -110,8 +110,8 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       data,
       opacity,
       getPath: (r) => r.path.points as LngLat[],
-      getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : dimmed(r.color, day.lines.includes(r.line) || picking ? 0.6 : 0.42)),
-      getWidth: (r) => (day.lines.includes(r.line) ? 4.5 : 3),
+      getColor: (r) => (day.missingLines.includes(r.line) ? UNKNOWN : picking ? lit(r.color) : dimmed(r.color, day.lines.includes(r.line) ? 0.6 : 0.42)),
+      getWidth: (r) => (picking ? 5 : day.lines.includes(r.line) ? 4.5 : 3),
       widthScale: thin,
       widthUnits: "pixels",
       capRounded: true,
@@ -188,7 +188,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
     /** 从半岛飞进来时，线条有固定粗细，会盖住整个 KL，所以靠近才画 */
     const near = f.far > 0 ? clamp01((f.fly - 0.5) / 0.3) : 1;
     const layers: Layer[] = [
-      lines("far", farLines, 1 - 0.55 * back, 1 - 0.7 * f.far),
+      lines("far", farLines, picking ? 0.5 : 1 - 0.55 * back, 1 - 0.7 * f.far),
       lines("own", ownLines, 1, 1 - 0.7 * f.far),
       strokes("slow", slow, SLOW, 9, 0.85),
       strokes("break-edge", black, BREAK, 22, near, !status?.claims),
@@ -207,7 +207,7 @@ export function buildScene(net: Network, routes: ReadonlyMap<string, Route>, day
       const away = far.at(ride, many);
       // 两种颜色叠着淡入淡出，光点本身没有变
       if (back > 0) layers.push(cloud(`riding-${id}-far`, away, FAR, 0.3 * back * shown, dot, "pixels"));
-      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, RIDING, 0.78 * (1 - back) * shown, dot, "pixels"));
+      if (back < 1) layers.push(cloud(`riding-${id}-near`, away, RIDING, (picking ? 0.4 : 0.78) * (1 - back) * shown, dot, "pixels"));
       layers.push(cloud(`riding-${id}-own`, own.at(ride, many), RIDING, 0.78 * shown, dot, "pixels"));
     };
     if (broken < 1) riders("usual", usual, 1, 1 - broken);

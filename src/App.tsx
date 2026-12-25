@@ -164,12 +164,15 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive 
   const status = useMemo(() => (noticeMinute === null ? null : statusAt(day.notices, noticeMinute)), [day, noticeMinute]);
   const peak = useMemo(() => day.peak(settings), [day, settings]);
   const dispatch = useMemo(() => day.dispatch(settings), [day, settings]);
-  /** 地图上指着的，或选单里选的那一段 */
+  /** 选单里选的那一段 */
   const [preview, setPreview] = useState<string | null>(null);
+  /** 滑鼠经过的那一段：只在地图上亮起来，不改右边的选单，不然去按按钮的路上就会被改掉 */
+  const [hover, setHover] = useState<string | null>(null);
+  const pointed = picking ? (hover ?? preview) : null;
   const { busCycleMin, trainEveryMin } = settings;
   const live = useMemo(
-    () => ({ peak, plan: dispatch.plan, busCycleMin, trainEveryMin, status, preview: picking ? preview : null }),
-    [peak, dispatch, busCycleMin, trainEveryMin, status, picking, preview],
+    () => ({ peak, plan: dispatch.plan, busCycleMin, trainEveryMin, status, preview: pointed }),
+    [peak, dispatch, busCycleMin, trainEveryMin, status, pointed],
   );
 
   const onReady = useCallback(() => setReady(true), []);
@@ -194,6 +197,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive 
   const openSection = (a: string, b: string) => onOpen(`${PICKING.slug}/${a}-${b}`);
   const cut = (track: string) => {
     setPreview(track);
+    setHover(null);
     openSection(...net.tracks.get(track)!);
   };
   const pickerFor = (track: string | null) =>
@@ -227,7 +231,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive 
         frame={frame}
         safe={replaySafe}
         room={room}
-        picking={picking ? { name: preview && segmentName(net, preview), onPoint: (track) => track && setPreview(track), onPick: cut } : null}
+        picking={picking ? { name: pointed && segmentName(net, pointed), onPoint: setHover, onPick: cut } : null}
         onReady={onReady}
       />
       <nav className="days" aria-label="Choose a disruption">
@@ -249,7 +253,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen, landed, onArrive 
         {!picking && <Timeline player={player} chapters={day.chapters} index={frame.index} />}
         <div className="foot">
           <Legend day={day} frame={frame} />
-          <About day={day} settings={settings} />
+          <About key={day.key} day={day} settings={settings} />
         </div>
         <p className="credit">Student project, not affiliated with Rapid KL. Map © OpenStreetMap, OpenFreeMap. Data: data.gov.my</p>
       </div>
@@ -356,13 +360,17 @@ function captionOf({ frame, day, peak, dispatch: { plan }, settings, status }: C
       const before = plan.steps.some((x) => x.at < frame.busMinute && [...x.backlog.values()].some((n) => n >= 0.5));
       const short = shortClause(plan, day.trusted, none);
       const sent = `${buses(now)} ${now === 1 ? "goes" : "go"} out`;
+      const times = [...new Set(settings.buses.slice(1).filter((b) => b.count > 0).map((b) => b.arrivesAt))].sort((a, b) => a - b);
+      const plans = now > 0
+        ? `${story.ifSent.replace("{buses}", sent)}${later > 0 ? ` and ${later} more follow` : ""}`
+        : `${story.ifSent.split("{buses}")[0]}${buses(later)} ${later === 1 ? "arrives" : "arrive"} ${times.length > 1 ? "from" : "at"} ${clockText(story.startMin + (times[0] ?? 0))}`;
       return [
         <>{waiting > 0 ? <><Figures>{people(waiting)}</Figures> people waiting</> : before ? "Nobody left waiting" : "Nobody waiting"} at <Clock minute={story.startMin + frame.busMinute} /></>,
         none
           ? `${day.knownBuses === null && !sandbox ? "The notices do not say how many buses ran, so this starts from none" : "This assumes no buses"}. ${sentence(short)}.`
           : day.trusted && plan.busesNeeded.max === 0
           ? `${buses(now + later)} on hand, but none are needed.`
-          : `${story.ifSent.replace("{buses}", sent)}${later > 0 ? ` and ${later} more follow` : ""}, ${short}.`,
+          : `${plans}, ${short}.`,
         busesOut(plan, frame.busMinute) === 0 && !none
           ? `No buses are on the road right now. ${settings.buses.every((b) => b.arrivesAt > stepAt(plan, frame.busMinute).at || b.count === 0) ? "They have not arrived yet" : day.shuttle?.crosses && settings.trainEveryMin !== null ? "The shuttle train can carry everyone" : "Nobody needs one"}.`
           : day.shuttle?.crosses && settings.trainEveryMin !== null

@@ -23,6 +23,12 @@ describe("时间轴", () => {
     expect(frame(999)).toEqual(frame(durationOf(A.chapters)));
   });
 
+  it("开头几秒看整个半岛，断线之前已经到 KL", () => {
+    expect(frame(0).far).toBe(1);
+    expect(frame(4).far).toBe(0);
+    expect(frame(44.9).far).toBe(0);
+  });
+
   it("时钟", () => {
     expect([480, 504.5, 540, 1114, 1445].map(clockText)).toEqual(["8:00", "8:24", "9:00", "18:34", "0:05"]);
   });

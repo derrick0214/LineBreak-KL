@@ -26,6 +26,10 @@ export type Point = [lng: number, lat: number, metres: number];
 
 /** 看整个 KL 的角度 */
 export const CITY_LOOK = { pitch: 50, bearing: 52 };
+/** 看整个马来西亚半岛：正北朝上，大家才认得出形状 */
+export const NATION_LOOK = { pitch: 12, bearing: 0 };
+export const PENINSULA_TIPS: Point[] = [[100.12, 6.72, 0], [102.25, 6.24, 0], [103.46, 4.4, 0], [104.28, 1.36, 0], [103.5, 1.27, 0], [100.18, 5.45, 0]];
+
 /** 看断口时拉得很斜，柱子才像从地上长出来 */
 export const LOW_PITCH = 60;
 

@@ -34,7 +34,8 @@ async function saveTiles() {
     await page.waitForSelector("[data-ready]");
     const slider = page.getByRole("slider", { name: "Timeline" });
     const end = (await slider.count()) ? Number(await slider.getAttribute("max")) : 0;
-    await page.waitForTimeout(3000); // 等俯冲完，路上经过的底图也存下来
+    if (slug !== "talk") await page.waitForSelector("[data-arrived]"); // 从半岛飞到 KL，路上经过的底图也存下来
+    await page.waitForTimeout(500);
     for (let t = 0; t <= end; t += t > 10 && t < 16 ? 0.5 : 2) {
       if (end) await slider.fill(String(t));
       await page.waitForFunction(() => document.querySelector<HTMLElement>(".map")?.dataset.settled === "true", null, { timeout: 15_000 });
@@ -45,6 +46,15 @@ async function saveTiles() {
   for (const [w, h] of [[1920, 1080], [1366, 768], [2560, 1440], [390, 844]] as const) await Promise.all(slugs.map((s) => visit(s, w, h)));
   await browser.close();
   await server.close();
+  // 整个半岛的粗底图：离线时也可以拉远来看
+  const [sample] = [...wanted.values()];
+  const column = (lng: number, z: number) => Math.floor(((lng + 180) / 360) * 2 ** z);
+  const row = (lat: number, z: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
+  for (let z = 4; z <= 8; z++) {
+    for (let x = column(99.4, z); x <= column(104.6, z); x++) {
+      for (let y = row(6.9, z); y <= row(1.1, z); y++) wanted.set(`${z}-${x}-${y}`, sample!.replace(/\/\d+\/\d+\/\d+\.pbf$/, `/${z}/${x}/${y}.pbf`));
+    }
+  }
   // 走完再下载：镜头动得快时，浏览器可能来不及留住内容
   const list = [...wanted];
   await Promise.all(

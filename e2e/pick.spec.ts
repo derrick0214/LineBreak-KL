@@ -9,6 +9,7 @@ async function open(page: Page, slug: string, offline = false) {
   page.on("pageerror", (e) => crashes.push(e.message));
   await page.goto(`/#${slug}`);
   await expect(page.locator("[data-ready]")).toBeAttached({ timeout: 20_000 });
+  await expect(page.locator("[data-arrived]")).toBeAttached(); // 从整个半岛飞进 KL 之后才点
   return crashes;
 }
 

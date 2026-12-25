@@ -7,11 +7,11 @@ import type { Day } from "../story/incident";
 import type { Pillar } from "../story/moment";
 import type { Frame } from "../story/timeline";
 import { basemap } from "./basemap";
-import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, type Safe, type Size, viewportOf } from "./camera";
+import { between, type Camera, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Safe, type Size, viewportOf } from "./camera";
 import type { Route } from "./geometry";
 import { Figures } from "../ui/Figures";
-import { buildScene, type Live, PLACES, type PillarText } from "./layers";
-import { type LineName, lineNames, placeNames } from "./names";
+import { buildScene, type Live, type PillarText } from "./layers";
+import { type LineName, lineNames } from "./names";
 import { openPack, PACKED } from "./pack";
 import { nearestTrack, segmentsOf } from "./pick";
 import { type Stage, stageOf } from "./stage";
@@ -60,15 +60,17 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
     const all = [...net.stations.values()].map((p): [number, number, number] => [p.lon, p.lat, 0]);
     const low = { pitch: LOW_PITCH, bearing: day.story.bearing };
     return ([0, 1] as const).map((open) => ({
+      nation: fitCamera(PENINSULA_TIPS, NATION_LOOK, size, wideSafe(safe(size, open))),
       city: fitCamera(all, CITY_LOOK, size, wideSafe(safe(size, open))),
       close: stage.points.length ? fitCamera(stage.points, low, size, safe(size, open)) : null,
     }));
   }, [net, day, stage, size, safe]);
-  const at = (which: "city" | "close") => between(shots[0]![which] ?? shots[0]!.city, shots[1]![which] ?? shots[1]!.city, room);
+  const at = (which: "nation" | "city" | "close") => between(shots[0]![which] ?? shots[0]!.city, shots[1]![which] ?? shots[1]!.city, room);
   const city = at("city");
   const wide = { ...city, bearing: city.bearing + Math.min(frame.t, 15) * DRIFT };
   const close = at("close");
-  const planned = picking ? city : between((day.id === "X" && left.current) || wide, { ...close, zoom: close.zoom - 0.9 * frame.reroute }, frame.fly);
+  const kl = between(at("nation"), picking ? city : (day.id === "X" && left.current) || wide, 1 - frame.far);
+  const planned = picking ? kl : between(kl, { ...close, zoom: close.zoom - 0.9 * frame.reroute }, frame.fly);
   const camera = (picking && dragged) || planned;
   const firstCamera = useRef(camera);
 
@@ -118,7 +120,9 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
     const { map } = view;
     const moves = [map.dragPan, map.scrollZoom, map.touchZoomRotate, map.doubleClickZoom];
     for (const m of moves) m.enable();
-    map.setMinZoom(9.5);
+    // 可以拉远到整个半岛，不会跑到别的国家去
+    map.setMinZoom(5.4);
+    map.setMaxBounds([[93, -3], [111, 11]]);
     const follow = (e: { originalEvent?: unknown }) => {
       if (!e.originalEvent && !map.isZooming() && !map.isMoving()) return; // 程序自己移的不算
       const { lng, lat } = map.getCenter();
@@ -149,6 +153,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       map.off("move", follow);
       map.off("mousemove", point);
       map.off("click", click);
+      map.setMaxBounds(null);
       cursor.cursor = "";
       setDragged(undefined);
     };
@@ -183,7 +188,7 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
   const sides = smallNames(live.peak.pillars, spot, small);
 
   // 路线的名字只算一次，用镜头停下来的位置，才不会一直跳
-  const { names, places } = useMemo((): { names: LineName[]; places: string[] } => {
+  const names = useMemo((): LineName[] => {
     const view = shots[settled]!;
     const look = view.close ?? view.city;
     const flat = viewportOf(look, size);
@@ -200,7 +205,6 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
       const [x, y] = flat.project(label.at) as [number, number];
       busy.push([x - 130, y, x + 130, y + 115 * small]);
     }
-    const spots = PLACES.map((p) => ({ ...p, at: picture.anchors.find((a) => a.key === p.key)!.at }));
     // 名字也不要压在出事的线上
     for (const { path } of [...routes.values()].filter((l) => day.lines.includes(l.line))) {
       for (let m = 0; m < path.length; m += 150) {
@@ -208,17 +212,9 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
         busy.push([x - 4, y - 4, x + 4, y + 4]);
       }
     }
-    const { shown, boxes } = stage.points.length ? placeNames(spots, look, size, safe(size, settled), []) : { shown: [], boxes: [] };
-    busy.push(...boxes);
-    const names = lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, safe(size, settled), busy, middle);
-    return { names, places: shown.map((p) => p.key) };
+    return lineNames([...routes.values()].filter((l) => !day.lines.includes(l.line)), look, size, safe(size, settled), busy, middle);
     // 断口的位置每场固定，不用跟着每一格重算
   }, [shots, settled, size, stage, day, routes, safe, small]);
-  // 远处地名看大数字现在的位置，因为面板一改，柱子会变高变矮
-  const clear = (key: string) => {
-    const at = spot.get(key)!;
-    return !onLabel(at.x - 50, at.x + 50, at.top - 10, at.top + 22) && !onPillar(at.x - 50, at.x + 50, at.top + 10);
-  };
   /** 这个地方会不会碰到折返站的大数字 */
   const onLabel = (left: number, right: number, top: number, bottom: number) =>
     live.peak.pillars.some((p) => {
@@ -236,22 +232,17 @@ export function Scene({ net, routes, day, live, frame, safe, room, picking, onRe
   return (
     <div className="scene">
       <div ref={box} className="map" />
-      <div className="haze" style={{ opacity: picking ? 0 : frame.fly }} />
-      {PLACES.filter((p) => places.includes(p.key)).map((p) => (
-        <div key={p.key} className="anchor" style={{ ...put(p.key), opacity: picking || !clear(p.key) ? 0 : frame.fly ** 4 }}>
-          <p className={`far-place ${p.key}`}>{p.name}</p>
-        </div>
-      ))}
+      <div className="haze" style={{ opacity: picking ? 0.7 * (1 - frame.far) : frame.fly }} />
       {names.map(({ line, name, color, at }) => {
         const [x, y] = screen.project(at);
         return (
-          <div key={line} className="anchor" style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? 1 : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
+          <div key={line} className="anchor" style={{ transform: `translate(${x}px, ${y}px)`, opacity: picking ? 1 - frame.far : frame.fly ** 4 * (1 - 0.6 * frame.reroute) }}>
             <p className="line-name"><i style={{ background: color }} />{name}</p>
           </div>
         );
       })}
       {!day.mainStop.has("KJ15") && (
-        <div className="anchor" style={{ ...put("city"), opacity: spot.get("city")!.x > size.width - safe(size, settled).right + 40 || spot.get("city")!.top < 80 || nearLabel(spot.get("city")!, live.peak.pillars, spot, small) || onPillar(spot.get("city")!.x, spot.get("city")!.x + 100, spot.get("city")!.top + 12) ? 0 : 1 }}>
+        <div className="anchor" style={{ ...put("city"), opacity: frame.fly > 0.6 || spot.get("city")!.x > size.width - safe(size, settled).right + 40 || spot.get("city")!.top < 80 || frame.far > 0.02 || nearLabel(spot.get("city")!, live.peak.pillars, spot, small) || onPillar(spot.get("city")!.x, spot.get("city")!.x + 100, spot.get("city")!.top + 12) ? 0 : 1 }}>
           <p className="city-label">KL Sentral</p>
         </div>
       )}

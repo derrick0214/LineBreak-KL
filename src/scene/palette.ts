@@ -1,9 +1,11 @@
 export type Rgb = [number, number, number];
 
-/** 夜色 */
+/** 夜色。far：看整个半岛时，陆地要跟海分得开 */
 export const NIGHT = {
   ground: "#0e1928",
+  groundFar: "#1a2f4a",
   water: "#081019",
+  border: "#4d6b90",
   street: "#16253a",
   highway: "#1d3049",
   building: "#2a4266",
@@ -30,6 +32,9 @@ export const TRAIN: Rgb = [226, 233, 242];
 /** 红色只留给断口 */
 export const BREAK: Rgb = [255, 59, 48];
 export const VOID: Rgb = [0, 0, 0];
+
+/** 列车身上那条线的颜色 */
+export const vivid = (hex: string): Rgb => [0, 1, 2].map((i) => parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16)) as Rgb;
 
 /** 官方颜色调暗：先褪一半颜色，再混进夜色里 */
 export function dimmed(hex: string, keep: number): Rgb {

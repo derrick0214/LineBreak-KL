@@ -52,8 +52,6 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .pillar-name.left { right: 21px; top: -7px; }
 /* 远处融进夜空 */
 .haze { position: absolute; inset: 0 0 auto; height: 35%; pointer-events: none; background: linear-gradient(to bottom, rgb(24 40 63 / 0.94), rgb(22 37 58 / 0.72) 30%, rgb(18 31 49 / 0.26) 68%, rgb(14 25 40 / 0)); }
-.far-place { position: absolute; left: 12px; top: -7px; white-space: nowrap; font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(190 206 224 / 0.72); }
-.far-place.downtown { left: 0; top: 9px; transform: translateX(-50%); }
 .pillar-label small { margin-left: 0.15em; font-size: 0.6em; font-weight: 500; }
 .pillar-label.turnback { left: 0; top: auto; bottom: 24px; transform: translateX(-50%); justify-items: center; }
 .turnback strong { font-size: 60px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; }
@@ -102,7 +100,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .chapters button { flex-basis: 0; min-width: 0; overflow: hidden; margin-right: 8px; text-overflow: ellipsis; padding: 0 0 2px; text-align: left; white-space: nowrap; font-size: 13px; color: var(--quiet); }
 .chapters button:hover, .chapters button[aria-current] { color: var(--text); }
 
-.line-name { position: absolute; left: 8px; bottom: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--quiet); }
+.line-name { position: absolute; left: 4px; bottom: 5px; padding: 1px 6px 1px 4px; border-radius: 4px; background: rgb(17 30 48 / 0.82); display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--quiet); }
 .line-name i { width: 14px; height: 4px; border-radius: 2px; }
 /* 列车在这里掉头。左边的站放左边，右边的站放右边，不挡住断口的字。 */
 .turn-mark { position: absolute; left: 18px; top: 10px; display: flex; align-items: center; gap: 5px; white-space: nowrap; }

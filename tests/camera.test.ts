@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { between, CITY_LOOK, fitCamera, LOW_PITCH, type Size, viewportOf } from "../src/scene/camera";
+import { between, CITY_LOOK, fitCamera, LOW_PITCH, NATION_LOOK, PENINSULA_TIPS, type Size, viewportOf } from "../src/scene/camera";
 import { parseRoutes } from "../src/scene/geometry";
 import { stageOf } from "../src/scene/stage";
 import { type Day, loadDay, loadSandbox } from "../src/story/incident";
@@ -57,5 +57,17 @@ it("俯冲时，断口一直留在画面里", () => {
       const [x, y] = viewportOf(between(far, near, f), size).project(middle) as [number, number];
       expect(x > 0 && x < size.width - 352 && y > 0 && y < size.height, `${day.id} ${f.toFixed(2)} ${x.toFixed(0)},${y.toFixed(0)}`).toBe(true);
     }
+  }
+});
+
+it("从整个半岛飞进来时，KL 一直留在画面里，半岛一开始看得完整", () => {
+  const cities = [...base.net.stations.values()].map((s): [number, number, number] => [s.lon, s.lat, 0]);
+  const sentral = base.net.stations.get("KJ15")!;
+  for (const size of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const nation = fitCamera(PENINSULA_TIPS, NATION_LOOK, size, replaySafe(size, 0));
+    const city = fitCamera(cities, CITY_LOOK, size, replaySafe(size, 0));
+    const inside = ([x, y]: number[]) => x! > 0 && x! < size.width && y! > 0 && y! < size.height;
+    for (const tip of PENINSULA_TIPS) expect(inside(viewportOf(nation, size).project(tip)), `${size.width} ${tip}`).toBe(true);
+    for (let f = 0; f <= 1; f += 0.05) expect(inside(viewportOf(between(nation, city, f), size).project([sentral.lon, sentral.lat])), `${size.width} ${f.toFixed(2)}`).toBe(true);
   }
 });

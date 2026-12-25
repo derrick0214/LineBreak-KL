@@ -20,6 +20,7 @@
 | LRT Companion（github.com/direenvy/lrtcompanion） | APU 学生的毕业项目，发现故障并帮乘客改道 | 帮乘客，不帮调度员 |
 | Lintas（github.com/5hadowblaze/lintas-klang-valley） | Klang Valley 的 3D 交通模拟 | 说明里没提到断线模拟 |
 | LRT Kelana Jaya Monitor（github.com/DNIMUZ/lrt-kelana-jaya-monitor） | 分析乘客量和 Threads 抱怨 | 只分析，不派车 |
+| Mini Tokyo 3D（github.com/nagix/mini-tokyo-3d） | 东京公共交通的实时 3D 地图 | 看车在哪里、有没有晚点；说明里没提到等车的人和派巴士 |
 
 可以看它们怎么做，**不要复制代码**。
 

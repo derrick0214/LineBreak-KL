@@ -21,7 +21,7 @@ import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Talk } from "./ui/Talk";
 import { replaySafe } from "./ui/safe";
 import { Timeline } from "./ui/Timeline";
-import { useDive, useIdle } from "./ui/useMotion";
+import { ARRIVE_MS, DIVE_MS, useDive, useIdle } from "./ui/useMotion";
 import { usePlayer } from "./ui/usePlayer";
 import { buses, people, percent, sentence, shortClause } from "./ui/words";
 
@@ -46,6 +46,8 @@ const slugFromUrl = (): string => window.location.hash.slice(1);
 function makeLoader() {
   const common = (async () => {
     const [base, routes] = await Promise.all([loadBase(readBundled), readBundled("lines.geojson").then(parseRoutes)]);
+    // 地图上的地名用同一套字体，要先准备好
+    await document.fonts.load('500 12px "IBM Plex Sans Variable"').catch(() => []);
     return { base, routes };
   })();
   const days = new Map<IncidentId, Promise<Day>>();
@@ -120,14 +122,19 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
   const player = usePlayer(duration, opening);
   const { t, playing, play, pause, seek } = player;
   const [ready, setReady] = useState(false);
-  const dive = ease(useDive(day.key, ready, still || picking));
+  /** 第一次打开，从整个半岛飞进来；之后换场只从 KL 俯冲 */
+  const [arrived, setArrived] = useState(still);
+  const dive = ease(useDive(day.key, ready, still || (picking && arrived), arrived ? DIVE_MS : ARRIVE_MS));
+  useEffect(() => {
+    if (dive === 1) setArrived(true);
+  }, [dive]);
   const idle = useIdle(ready && !playing && !still);
 
   const [changed, setChanged] = useState<Readonly<Record<string, Settings>>>({});
   const settings = changed[day.key] ?? day.defaults;
   const [open, setOpen] = useState(roomForPanel);
   const moment = useMemo(() => frameAt(t, day.chapters, day.notices, settings.durationMin), [t, day, settings.durationMin]);
-  const frame = useMemo(() => ({ ...moment, idle, fly: Math.min(moment.fly, dive) }), [moment, idle, dive]);
+  const frame = useMemo(() => ({ ...moment, idle, fly: Math.min(moment.fly, dive), far: arrived ? moment.far : Math.max(moment.far, 1 - dive) }), [moment, idle, dive, arrived]);
   const { noticeMinute } = frame;
   const status = useMemo(() => (noticeMinute === null ? null : statusAt(day.notices, noticeMinute)), [day, noticeMinute]);
   const peak = useMemo(() => day.peak(settings), [day, settings]);
@@ -176,7 +183,7 @@ function Replay({ base: { net }, routes, day, sandbox, onOpen }: Loaded & { onOp
   };
 
   return (
-    <main data-ready={ready || undefined} className={anyPanel ? "with-panel" : undefined}>
+    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={anyPanel ? "with-panel" : undefined}>
       <Scene
         net={net}
         routes={routes}

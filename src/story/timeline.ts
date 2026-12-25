@@ -62,6 +62,8 @@ export interface Frame {
   kind: ChapterKind;
   /** 镜头：0 = 整个 KL，1 = 断口 */
   fly: number;
+  /** 1 = 看整个半岛，0 = 已经到 KL。只有开头几秒。 */
+  far: number;
   /** 断口变黑了几成，从中间往两边 */
   cut: number;
   /** 车上的人：0 = 平常，1 = 断线后 */
@@ -120,6 +122,7 @@ export function frameAt(second: number, chapters: readonly Chapter[], notices: r
     index,
     kind: chapters[index]!.kind,
     fly: zoom ? ease(between(t, zoom.start, zoom.start + 5)) : 0,
+    far: chapters.length > 1 && chapters[0]!.kind === "usual" ? 1 - ease(between(t, 0.6, 4)) : 0,
     cut: cut ? ease(between(t, cut.start + 4, cut.start + 6)) : t >= busesAt ? 1 : 0,
     broken: cut ? between(t, cut.start + 4, cut.start + 5.5) : t >= busesAt ? 1 : 0,
     trains: cut && afterHour ? between(t, cut.start + 7.5, cut.start + 9) * (1 - between(t, afterHour.start, afterHour.start + 1)) : 0,

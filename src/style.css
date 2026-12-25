@@ -35,10 +35,10 @@ time, .figures, .panel tbody td, .count input, .field input { font-family: var(-
 .failed { padding: 48px; font-size: 20px; }
 
 /* 文字、时间轴、说明，从下往上叠在左下角 */
-.words { position: absolute; left: 48px; right: 48px; bottom: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; pointer-events: none; }
+.words { position: absolute; left: 48px; right: 48px; bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; pointer-events: none; }
 header { text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); }
-h1 { font-size: 46px; font-weight: 600; line-height: 1.12; letter-spacing: -0.02em; }
-header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px; line-height: 1.5; }
+h1 { font-size: 32px; font-weight: 600; line-height: 1.12; letter-spacing: -0.02em; }
+header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15px; line-height: 1.4; }
 
 .anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
 /* 折返站：大数字在柱顶上面，一条细线接到柱子，背后一圈暗色把轨道隔开 */
@@ -66,16 +66,16 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .break-label span { display: block; margin-top: 2px; font-size: 16px; font-weight: 450; color: var(--text); }
 
 /* 从下往上的深色，文字才不会跟轨道糊在一起 */
-.map::after { content: ""; position: absolute; z-index: 5; inset: auto 0 0; height: 400px; pointer-events: none; background: linear-gradient(to top, var(--night) 30%, rgb(14 25 40 / 0.9) 62%, rgb(14 25 40 / 0)); }
+.map::after { content: ""; position: absolute; z-index: 5; inset: auto 0 0; height: 270px; pointer-events: none; background: linear-gradient(to top, var(--night) 25%, rgb(14 25 40 / 0.85) 62%, rgb(14 25 40 / 0)); }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.credit { font-size: 12px; color: var(--quiet); }
-.legend { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.credit { font-size: 11px; color: var(--quiet); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 24px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
 .legend .missing { color: var(--quiet); }
-.bar { display: inline-block; width: 7px; height: 17px; margin-right: 9px; border-radius: 2px; vertical-align: -3px; }
+.bar { display: inline-block; width: 6px; height: 14px; margin-right: 9px; border-radius: 2px; vertical-align: -3px; }
 .bar.waiting { background: var(--waiting); }
 
 .about { position: relative; flex: none; pointer-events: auto; }
-.about button { display: flex; align-items: center; gap: 7px; padding: 6px 10px; border: 0; border-radius: 6px; background: rgb(43 68 99 / 0.55); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.about button { display: flex; align-items: center; gap: 6px; padding: 4px 9px; border: 0; border-radius: 6px; background: rgb(43 68 99 / 0.55); color: var(--text); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
 .about button:hover { background: #2b4463; }
 .about svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .about-card { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(440px, calc(100vw - 40px)); max-height: 60vh; padding: 20px 22px; overflow-y: auto; border-radius: 8px; background: #16273d; font-size: 14px; line-height: 1.6; box-shadow: 0 12px 40px rgb(0 0 0 / 0.45); }
@@ -87,10 +87,10 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .carried { background: var(--carried); }
 .dot.waiting { background: var(--waiting); }
 
-.timeline { pointer-events: auto; display: flex; align-items: flex-start; gap: 18px; max-width: 1100px; }
+.timeline { pointer-events: auto; display: flex; align-items: flex-start; gap: 12px; max-width: 820px; }
 .timeline button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .timeline :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
-.play { flex: none; width: 44px; height: 44px; margin-top: -10px; padding: 8px; }
+.play { flex: none; width: 36px; height: 36px; margin: -6px 0 0 -8px; padding: 7px; }
 .play svg { display: block; fill: currentColor; }
 .track { flex: 1; min-width: 0; }
 .track input { display: block; width: 100%; height: 24px; margin: 0; appearance: none; background: none; cursor: pointer; }
@@ -99,7 +99,7 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 .track input::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; margin-top: -6px; border-radius: 50%; background: var(--text); }
 .track input::-moz-range-thumb { width: 15px; height: 15px; border: 0; border-radius: 50%; background: var(--text); }
 .chapters { display: flex; }
-.chapters button { flex-basis: 0; min-width: 0; overflow: hidden; margin-right: 8px; text-overflow: ellipsis; padding: 2px 0 4px; text-align: left; white-space: nowrap; font-size: 15px; color: var(--quiet); }
+.chapters button { flex-basis: 0; min-width: 0; overflow: hidden; margin-right: 8px; text-overflow: ellipsis; padding: 0 0 2px; text-align: left; white-space: nowrap; font-size: 13px; color: var(--quiet); }
 .chapters button:hover, .chapters button[aria-current] { color: var(--text); }
 
 .line-name { position: absolute; left: 8px; bottom: 6px; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 14px; color: var(--quiet); }
@@ -271,13 +271,11 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 [data-recording] .talk-controls { display: none; }
 
 @media (max-width: 1500px), (max-height: 850px) {
-  .words { left: 28px; right: 28px; bottom: 12px; gap: 8px; }
-  .map::after { height: 300px; }
-  h1 { font-size: 32px; }
-  header > p { margin-top: 5px; font-size: 15px; }
-  .legend { gap: 2px 18px; font-size: 14px; }
-  .about button { padding: 4px 9px; font-size: 13px; }
-  .credit { font-size: 11px; }
+  .words { left: 28px; right: 28px; bottom: 10px; gap: 6px; }
+  .map::after { height: 235px; }
+  h1 { font-size: 26px; }
+  header > p { margin-top: 3px; font-size: 14px; }
+  .legend { gap: 2px 18px; }
   .turn-mark svg { width: 18px; height: 18px; }
   .line-name { font-size: 13px; }
   .simulated { margin-left: 8px; padding: 4px 9px; }
@@ -328,8 +326,9 @@ header > p { min-height: 3em; margin-top: 8px; max-width: 62em; font-size: 19px;
 @media (max-width: 700px) {
   .days .to-talk, .divider { display: none; }
   .words { left: 20px; right: 20px; }
+  .words { gap: 8px; }
   h1 { font-size: 23px; }
-  header > p { font-size: 15px; }
+  header > p { font-size: 15px; line-height: 1.5; }
   header br { display: none; }
   .legend { gap: 2px 14px; font-size: 13px; }
   .map::after { height: 420px; }

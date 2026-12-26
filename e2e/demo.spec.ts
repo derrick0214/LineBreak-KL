@@ -15,7 +15,7 @@ test("Watch demo plays the video and shows subtitles in three languages", async 
   await page.waitForSelector("[data-arrived]");
   await page.getByRole("button", { name: "Watch demo" }).click();
   await expect.poll(async () => (await state(page)).time).toBeGreaterThan(0.3);
-  expect((await state(page)).length).toBeCloseTo(200, 0);
+  expect((await state(page)).length).toBeCloseTo(206.7, 0);
   expect((await state(page)).showing).toEqual(["en"]);
   expect(await demo(page).locator("video").evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("demo-sharp.mp4");
 
@@ -62,5 +62,11 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [390, 780]] as const) 
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
+    // The picture is as large as the window allows, or its details blur
+    const picture = (await demo(page).locator("video").boundingBox())!;
+    expect(picture.width).toBeGreaterThan(Math.min(width, ((height - 60) * 16) / 9) - 2);
+    const close = (await demo(page).getByRole("button", { name: "Close" }).boundingBox())!;
+    expect(close.y + close.height).toBeLessThanOrEqual(height);
+    expect(picture.y + picture.height).toBeLessThanOrEqual(close.y + 1);
   });
 }

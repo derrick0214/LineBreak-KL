@@ -55,7 +55,7 @@ test.describe("without 3D graphics", () => {
     await page.waitForSelector("[data-ready]");
     await expect(page.getByText("This device cannot draw the 3D map.")).toBeVisible();
     const video = page.locator("video");
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => Math.round(v.duration))).toBe(200);
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => Math.round(v.duration))).toBe(207);
     await video.evaluate((v: HTMLVideoElement) => v.play());
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(0.3);
     await page.getByRole("button", { name: "Pause" }).click();

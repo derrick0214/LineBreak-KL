@@ -2,10 +2,11 @@
  * The live site: npm start. Serves the page in dist and the same AI endpoints.
  * The key comes only from an environment variable. The page never gets it.
  */
-import { readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
+import { readFile, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
-import { Readable } from "node:stream";
+import { pipeline } from "node:stream";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import { limiter, PER_DAY } from "./limit.ts";
@@ -45,28 +46,23 @@ function pageOf(file: string): Promise<Page | null> {
 /** Cloud Run refuses answers above 32 MB if their size is announced. Players ask for the next piece by themselves */
 const PIECE = 4_000_000;
 
-function* pieces(video: Buffer) {
-  for (let at = 0; at < video.length; at += PIECE) yield video.subarray(at, at + PIECE);
-}
-
-/** Players ask for a video piece by piece, and Safari plays nothing without it */
-function sendVideo(req: IncomingMessage, res: ServerResponse, video: Buffer): void {
+/** Players ask for a video piece by piece, and Safari plays nothing without it. Read from the disk each time, videos are too large to keep in memory */
+function sendVideo(req: IncomingMessage, res: ServerResponse, file: string, length: number): void {
   const asked = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
   const headers = { "content-type": TYPES[".mp4"]!, "accept-ranges": "bytes", "cache-control": "public, max-age=3600" };
-  let [from, to] = [0, video.length - 1];
+  let [from, to] = [0, length - 1];
   if (asked && (asked[1] || asked[2])) {
     if (asked[1]) [from, to] = [Number(asked[1]), asked[2] ? Math.min(to, Number(asked[2])) : to];
-    else from = Math.max(0, video.length - Number(asked[2]));
+    else from = Math.max(0, length - Number(asked[2]));
     to = Math.min(to, from + PIECE - 1);
-    if (from > to) return void res.writeHead(416, { "content-range": `bytes */${video.length}` }).end();
-    res.writeHead(206, { ...headers, "content-range": `bytes ${from}-${to}/${video.length}`, "content-length": to - from + 1 });
+    if (from > to) return void res.writeHead(416, { "content-range": `bytes */${length}` }).end();
+    res.writeHead(206, { ...headers, "content-range": `bytes ${from}-${to}/${length}`, "content-length": to - from + 1 });
   } else {
     // Someone opened the address of the video itself and wants all of it: send it as a stream, without announcing the size
     res.writeHead(200, headers);
-    if (req.method === "HEAD") return void res.end();
-    return void Readable.from(pieces(video)).on("error", () => res.destroy()).pipe(res);
   }
-  res.end(req.method === "HEAD" ? undefined : video.subarray(from, to + 1));
+  if (req.method === "HEAD") return void res.end();
+  pipeline(createReadStream(file, { start: from, end: to }), res, () => {}); // Also closes the file when the viewer leaves halfway
 }
 
 async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -84,9 +80,12 @@ async function serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
   } catch {
     return void res.writeHead(400).end();
   }
+  if (file.startsWith(ROOT + sep) && extname(file) === ".mp4") {
+    const video = await stat(file).catch(() => null);
+    if (video?.isFile()) return sendVideo(req, res, file, video.size);
+  }
   const page = file.startsWith(ROOT + sep) ? await pageOf(file) : null;
   if (!page) return void res.writeHead(404, { "content-type": TYPES[".html"]! }).end('<!doctype html><meta charset="utf-8"><p>Page not found. <a href="/">Back to LineBreak KL</a>');
-  if (extname(file) === ".mp4") return sendVideo(req, res, page.plain);
   const body = (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? "")) && page.zipped) || page.plain;
   res.writeHead(200, {
     "content-type": TYPES[extname(file)] ?? "application/octet-stream",

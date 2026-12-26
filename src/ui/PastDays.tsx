@@ -1,6 +1,7 @@
 /** The real disruptions are folded into one button: hover and the dates slide out to the right, leave and they fold away. Touch and keyboard press it. */
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import type { Story } from "../story/stories";
+import { touch } from "./words";
 
 interface Props {
   stories: readonly Story[];
@@ -16,10 +17,12 @@ export function PastDays({ stories, current, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** What pressed last. Asked when the finger goes down, because some phones call the click that follows a mouse click */
+  const pressedBy = useRef("");
   useEffect(() => () => clearTimeout(leaving.current), []);
 
   const hover = (inside: boolean) => (e: PointerEvent) => {
-    if (e.pointerType !== "mouse") return; // Pressing and lifting a finger also counts as entering and leaving, so ignore those
+    if (touch || e.pointerType !== "mouse") return; // Pressing and lifting a finger also counts as entering and leaving, so ignore those
     clearTimeout(leaving.current);
     if (inside) setOpen(true);
     else leaving.current = setTimeout(() => setOpen(false), LEAVE_MS);
@@ -39,15 +42,20 @@ export function PastDays({ stories, current, onOpen }: Props) {
     };
   }, [open]);
 
+  const press = (e: MouseEvent) => {
+    const mouse = !touch && e.detail > 0 && pressedBy.current === "mouse"; // detail is 0 for the keyboard
+    setOpen(mouse || !open); // a mouse has opened it already by pointing, so its click must not close it
+  };
+
   const seeing = stories.find((s) => s.slug === current);
   return (
-    <div ref={box} className="past" data-open={open || undefined} onPointerEnter={hover(true)} onPointerLeave={hover(false)}>
+    <div ref={box} className="past" data-open={open || undefined} onPointerEnter={hover(true)} onPointerLeave={hover(false)} onPointerDown={(e) => { pressedBy.current = e.pointerType; }}>
       <button
         type="button"
         className="past-label"
         aria-expanded={open}
         aria-current={seeing ? "true" : undefined}
-        onClick={(e) => (e.nativeEvent as unknown as globalThis.PointerEvent).pointerType !== "mouse" && setOpen(!open)}
+        onClick={press}
       >
         <span className="what">Past disruptions</span>
         {seeing && !open && <span className="seeing">{seeing.date}</span>}

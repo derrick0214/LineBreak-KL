@@ -39,6 +39,30 @@ test.describe("phones", () => {
   }
 });
 
+test.describe("dates of past disruptions, by finger", () => {
+  test.use(phone);
+
+  for (const says of ["touch", "mouse"]) {
+    test(`a tap opens them and a second tap goes there, on a phone whose clicks say "${says}"`, async ({ page }) => {
+      await page.addInitScript((kind) => {
+        Object.defineProperty(PointerEvent.prototype, "pointerType", { get() { return this.type === "click" ? kind : "touch"; } });
+      }, says);
+      await page.goto("/#pick");
+      await page.waitForSelector("[data-arrived]");
+      const label = page.locator(".past-label");
+      const date = page.getByRole("button", { name: "12 May", exact: true });
+      await label.tap();
+      await expect(date).toBeVisible();
+      await label.tap();
+      await expect(date).toBeHidden();
+      await label.tap();
+      await date.tap();
+      await expect(page).toHaveURL(/#2026-05-12$/);
+      await expect(page.locator("h1")).toContainText("12 May");
+    });
+  }
+});
+
 test.describe("without 3D graphics", () => {
   const noGraphics = (page: Page) => page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;

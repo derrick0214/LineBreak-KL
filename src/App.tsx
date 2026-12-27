@@ -23,7 +23,7 @@ import { PastDays } from "./ui/PastDays";
 import { Rescue } from "./ui/Rescue";
 import { segmentName, SegmentPicker } from "./ui/SegmentPicker";
 import { Talk } from "./ui/Talk";
-import { replaySafe } from "./ui/safe";
+import { pickSafe, replaySafe } from "./ui/safe";
 import { type Theme, ThemeButton, useTheme } from "./ui/Theme";
 import { Timeline } from "./ui/Timeline";
 import { ARRIVE_MS, DIVE_MS, useDive, useGlide, useIdle } from "./ui/useMotion";
@@ -169,6 +169,8 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
   const [open, setOpen] = useState(roomForPanel);
   /** The cutting page shows the map first. The list opens on request */
   const [list, setList] = useState(flat && roomForPanel);
+  /** Phones only: the description of the cutting page waits behind an arrow, so the map gets the screen */
+  const [folded, setFolded] = useState(true);
   const moment = useMemo(() => frameAt(t, day.chapters, day.notices, settings.durationMin), [t, day, settings.durationMin]);
   const frame = useMemo(() => ({ ...moment, idle, fly: Math.min(moment.fly, dive), far: arrived ? moment.far : Math.max(moment.far, 1 - dive) }), [moment, idle, dive, arrived]);
   const { noticeMinute } = frame;
@@ -238,7 +240,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
   };
 
   return (
-    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={[anyPanel && "with-panel", picking && "picking", flat && "is-flat"].filter(Boolean).join(" ") || undefined}>
+    <main data-ready={ready || undefined} data-arrived={arrived || undefined} className={[anyPanel && "with-panel", picking && "picking", picking && !flat && folded && "folded", flat && "is-flat"].filter(Boolean).join(" ") || undefined}>
       {flat ? <Flat stations={peak.pillars} plan={dispatch.plan} minute={dispatching ? frame.busMinute : null} /> : <Scene
         net={net}
         routes={routes}
@@ -246,7 +248,7 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
         live={live}
         frame={frame}
         tone={theme.tone}
-        safe={replaySafe}
+        safe={picking ? pickSafe : replaySafe}
         room={picking ? toList : room}
         picking={picking ? { name: pointed && segmentName(net, pointed), onPoint: setHover, onPick: cut } : null}
         onReady={onReady}
@@ -262,13 +264,13 @@ function Replay({ base: { net }, routes, day, sandbox, theme, flat, onOpen, land
         <ThemeButton {...theme} />
       </nav>
       <div className="words">
-        <Caption flat={flat} frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} />
+        <Caption flat={flat} frame={frame} day={day} peak={peak} dispatch={dispatch} settings={settings} status={status} panel={showPanel} unfold={picking && !flat ? { open: !folded, onPress: () => setFolded(!folded) } : null} />
         {!picking && <Timeline player={player} chapters={day.chapters} index={frame.index} />}
         <div className="foot">
           {flat ? <span /> : <Legend day={day} frame={frame} />}
           <About key={day.key} day={day} settings={settings} />
         </div>
-        <p className="credit">Student project, not affiliated with Rapid KL. Map © OpenStreetMap, OpenFreeMap. Building heights: Google Open Buildings. Data: data.gov.my</p>
+        <p className="credit">Student project, not affiliated with Rapid KL. <span className="rest">Map </span>© OpenStreetMap<span className="rest">, OpenFreeMap. Building heights: Google Open Buildings. Data: data.gov.my</span></p>
       </div>
       {showPanel && (
         <Panel
@@ -315,6 +317,8 @@ interface CaptionProps {
   status: Status | null;
   /** The panel is open and already shows the warnings */
   panel: boolean;
+  /** The arrow that shows the description on phones, null where there is none */
+  unfold: { open: boolean; onPress: () => void } | null;
 }
 
 function Caption(props: CaptionProps) {
@@ -322,6 +326,11 @@ function Caption(props: CaptionProps) {
   return (
     <header>
       <h1>{title}</h1>
+      {props.unfold && (
+        <button type="button" className="unfold" aria-label="Description" aria-expanded={props.unfold.open} onClick={props.unfold.onPress}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" /></svg>
+        </button>
+      )}
       <p>{first}{second && <> <br />{second}</>}</p>
       {props.day.id === "X" && !props.panel && props.day.story.warnings.map((w) => <p key={w} className="data-warning">{w}</p>)}
     </header>

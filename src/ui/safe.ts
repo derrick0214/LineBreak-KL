@@ -14,6 +14,11 @@ export function replaySafe(size: Size, open: 0 | 1): Safe {
   return { left: side, right: side + open * panelWidth(size), top, bottom };
 }
 
+/** The cutting page. On a phone its description is folded away, so the map gets that room */
+export function pickSafe(size: Size, open: 0 | 1): Safe {
+  return isPhone(size) ? { left: 62, right: 62, top: 150, bottom: 110 } : replaySafe(size, open);
+}
+
 /** The story uses larger text, sized by the height of the screen */
 export function talkSafe(size: Size, open: 0 | 1): Safe {
   // On a phone held upright the form sits on top and the words at the bottom, so the map gets the middle

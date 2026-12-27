@@ -10,8 +10,32 @@ test.describe("phones", () => {
       await page.setViewportSize({ width, height: 780 });
       await page.goto("/#pick");
       await page.waitForSelector("[data-arrived]");
-      await expect(page.locator("header")).toContainText("Tap a track");
+      // The description waits behind the arrow, so the map gets the screen
+      const box = async (selector: string) => (await page.locator(selector).boundingBox())!;
+      const about = page.getByText("Tap a track");
+      await expect(about).toBeHidden();
+      await expect(page.locator(".credit")).toContainText("Student project");
+      expect((await box(".words")).height).toBeLessThan(80);
+      const arrow = page.getByRole("button", { name: "Description" });
+      await arrow.tap();
+      await expect(about).toBeVisible();
       await expect(page.locator("header")).toContainText("pinch to zoom");
+      await expect(page.getByRole("button", { name: "Data and assumptions" })).toBeVisible();
+      await arrow.tap();
+      await expect(about).toBeHidden();
+      // The name and the demo on the first row, what to look at on the second
+      const [name, demo, cut, past] = [await box(".brand"), await box(".to-demo"), await box(".days > button:first-of-type"), await box(".past")];
+      expect(demo.x).toBeGreaterThan(name.x + name.width);
+      expect(demo.y).toBeLessThan(name.y + name.height);
+      for (const below of [cut, past]) expect(below.y).toBeGreaterThanOrEqual(demo.y + demo.height);
+      await page.locator(".past-label").tap();
+      await page.waitForTimeout(400);
+      const dates = await page.locator(".dates button").all();
+      expect(dates.length).toBe(4);
+      for (const date of dates) {
+        const { x, width: wide } = (await date.boundingBox())!;
+        expect(x + wide, await date.innerText()).toBeLessThanOrEqual(width);
+      }
       expect(await page.locator("body").innerText()).not.toMatch(/click|scroll/i);
       const last = page.getByRole("button", { name: "Switch to day colours" });
       const inside = async () => {

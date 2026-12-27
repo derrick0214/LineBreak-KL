@@ -115,6 +115,7 @@ time, .figures, .panel tbody td, .count input, .field input { font-family: var(-
 .words { position: absolute; left: 48px; right: 48px; bottom: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; pointer-events: none; }
 header { text-shadow: 0 0 6px var(--night), 0 0 3px var(--night); }
 h1 { font-size: 32px; font-weight: 600; line-height: 1.12; letter-spacing: -0.02em; }
+.unfold { display: none; } /* phones only */
 header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15px; line-height: 1.4; }
 
 .anchor { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; text-shadow: 0 0 5px var(--night), 0 0 5px var(--night), 0 0 2px var(--night); }
@@ -331,6 +332,11 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .days button:hover, .open-panel:hover { z-index: 1; transform: scale(1.05); background: var(--raised-hover); color: var(--text); box-shadow: 0 0 0 1px rgb(var(--text-rgb) / 0.28), 0 0 18px rgb(var(--glow) / 0.5); }
 .days button:active, .open-panel:active { transform: scale(1.02); }
 
+/* After a tap a phone thinks the finger is still there, so nothing may stay lit */
+@media (hover: none) {
+  .days button:hover, .open-panel:hover { transform: none; box-shadow: none; }
+}
+
 /* The dates slide out over the buttons on the right. Those fade out but keep their place, so nothing moves away from the mouse. */
 .past { position: relative; z-index: 1; display: flex; align-items: center; border-radius: 8px; }
 .past-label { display: flex; align-items: center; gap: 7px; }
@@ -462,10 +468,6 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (max-width: 700px) {
-  .past[data-open] ~ .to-demo { display: none; }
-  .days .to-demo { margin-left: 2px; gap: 5px; }
-  /* The date alone is enough while one is on screen. The full name stays there for screen readers */
-  .past-label:has(.seeing) .what { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .words { left: 20px; right: 20px; }
   .words { gap: 8px; }
   h1 { font-size: 23px; }
@@ -473,18 +475,35 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   header br { display: none; }
   .legend { gap: 2px 14px; font-size: 13px; }
   .map::after { height: 420px; }
+  /* The cutting page: the name and an arrow, the rest on request */
+  .picking .map::after { height: 340px; }
+  .folded .map::after { height: 150px; }
+  .picking header { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; }
+  .picking header > p { grid-column: 1 / -1; }
+  .unfold { position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--raised); color: var(--text); pointer-events: auto; cursor: pointer; }
+  .unfold::before { content: ""; position: absolute; inset: -6px -10px -6px -220px; } /* the title can be pressed too */
+  .unfold svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+  .unfold[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .unfold:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .folded header > p, .folded .foot, .folded .rest { display: none; }
   .foot { align-items: flex-end; gap: 8px; }
   .about button { padding: 4px 7px; font-size: 12px; }
   .turn-mark span, .line-name { display: none; }
-  .days { left: 8px; right: 8px; top: 10px; min-height: 0; padding: 4px 0; }
-  .days::before { inset: -10px -8px -62px; border-width: 0 0 1px; border-radius: 0; }
-  .brand { position: absolute; left: 12px; top: 43px; margin: 0; }
-  .days .theme { position: absolute; left: 116px; top: 37px; margin: 0; }
-  .simulated { position: absolute; left: 12px; top: 74px; margin: 0; }
-  .days button { padding: 7px 9px; font-size: 13px; }
-  .past[data-open] .dates button { padding: 7px 8px; }
+  /* Two rows: the name with the demo beside it, then what to look at. The rest sits on the map just below */
+  .days { left: 8px; right: 8px; top: 8px; min-height: 0; padding: 0 4px; flex-wrap: wrap; row-gap: 3px; }
+  .days::before { inset: -8px -8px -8px; border-width: 0 0 1px; border-radius: 0; }
+  .days::after { content: ""; order: 3; flex-basis: 100%; }
+  .days button { min-height: 34px; padding: 6px 9px; font-size: 14px; }
+  .brand { margin: 0 10px 0 9px; font-size: 19px; }
+  .days .to-demo { order: 1; margin: 0; gap: 6px; }
+  .days .theme { order: 2; margin: 0 0 0 auto; }
+  .days > button:first-of-type { order: 4; }
+  .past { order: 5; }
+  .simulated { position: absolute; left: 6px; top: calc(100% + 24px); margin: 0; background: rgb(var(--pill) / 0.94); }
+  .open-panel { top: 102px; right: 14px; }
+  .past[data-open] .dates button { padding: 6px 7px; font-size: 13px; }
   .days:has(.past[data-open]) > button:first-of-type { display: none; } /* room for the dates */
-  .past[data-open] ~ * { opacity: 1; pointer-events: auto; } /* these sit on the row below */
+  .past[data-open] ~ * { opacity: 1; pointer-events: auto; } /* these are not in the way here */
   /* Phones are too narrow: size by the length of the text and wrap if needed */
   .chapters button { flex: 0 1 auto !important; min-width: min-content; margin-right: 10px; font-size: 12px; line-height: 1.25; white-space: normal; }
   .turnback strong { font-size: 27px; }
@@ -494,6 +513,11 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
   .city-label { display: none; }
   .pointed.lower { top: 20px; }
 }
+/* The narrowest phones: all four dates still fit beside the button */
+@media (max-width: 385px) {
+  .past[data-open] .past-label { padding: 6px; font-size: 13px; gap: 5px; }
+  .past[data-open] .dates button { padding: 6px 4px; }
+}
 /* Short phones: smaller text leaves room for the map */
 @media (max-width: 700px) and (max-height: 740px) {
   h1 { font-size: 20px; }
@@ -502,7 +526,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .days button, .open-panel, .dates, .past-label svg { transition: none; }
+  .days button, .open-panel, .dates, .past-label svg, .unfold svg { transition: none; }
   .days button:hover, .open-panel:hover { transform: none; }
 }
 

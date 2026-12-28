@@ -601,7 +601,7 @@ header > p { min-height: 2.8em; margin-top: 4px; max-width: 62em; font-size: 15p
 .demo[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
 /* The box has the shape of the picture, because subtitles are placed by the box */
 .demo video { place-self: center; width: min(100vw, calc((100dvh - var(--bar)) * 16 / 9)); aspect-ratio: 16 / 9; background: #000; }
-.demo video::cue { background: transparent; font-size: 52%; text-shadow: 0 0 4px #000; }
+.demo video::cue { background: #04080fa6; font-size: 52%; text-shadow: 0 0 3px #000; }
 .demo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; min-height: var(--bar); padding: 6px 16px; }
 .demo-bar > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .demo button { padding: 7px 12px; border: 0; border-radius: 6px; background: #1d1d1f; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }

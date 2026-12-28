@@ -7,7 +7,7 @@ import text from "./demo-text.json";
 const SHARP = 'video/mp4; codecs="vp09.00.40.08, mp4a.40.2"';
 
 /** Change it with the film, or browsers that saw the old one show it with the new subtitles */
-const FILM = "2";
+const FILM = "3";
 
 /** The offline file finds the video next to itself in the same folder */
 export const DemoFiles = () =>
@@ -21,13 +21,19 @@ export const DemoFiles = () =>
 type Language = keyof typeof text.subtitles;
 const LANGUAGES = Object.keys(text.subtitles) as Language[];
 
+/** From, to, the words, and where they stand when the bottom is taken: centre, width and height in percent of the picture */
+type Cue = [number, number, string, [number, number, number]?];
+
 /** Adds the subtitles near the bottom, below the picture's own words */
 function addTrack(video: HTMLVideoElement, language: Language): TextTrack {
   const track = video.addTextTrack("subtitles", text.languages[language], language);
-  for (const [from, to, words] of text.subtitles[language] as [number, number, string][]) {
+  for (const [from, to, words, place] of text.subtitles[language] as Cue[]) {
+    const wide = words.replace(/[\u2e80-\uffff]/g, "$&$&").length; // A Chinese character is as wide as two letters
+    const fits = place && !(innerWidth <= 700 && wide > place[1] * 0.8); // Letters are larger on phones, and a long line would be cut off
+    const [position, size, line] = fits ? place : [50, 100, 91];
     const cue = new VTTCue(from, to, words);
     cue.snapToLines = false;
-    cue.line = 91.5;
+    Object.assign(cue, { position, size, line });
     track.addCue(cue);
   }
   return track;

@@ -15,7 +15,7 @@ test("Watch demo plays the video and shows subtitles in three languages", async 
   await page.waitForSelector("[data-arrived]");
   await page.getByRole("button", { name: "Watch demo" }).click();
   await expect.poll(async () => (await state(page)).time).toBeGreaterThan(0.3);
-  expect((await state(page)).length).toBeCloseTo(206.7, 0);
+  expect((await state(page)).length).toBeCloseTo(217.5, 0);
   expect((await state(page)).showing).toEqual(["en"]);
   expect(await demo(page).locator("video").evaluate((v: HTMLVideoElement) => v.currentSrc)).toContain("demo-sharp.mp4");
 
@@ -23,7 +23,7 @@ test("Watch demo plays the video and shows subtitles in three languages", async 
     await demo(page).getByRole("button", { name }).click();
     const { showing, cues } = await state(page);
     expect(showing).toEqual([code]);
-    expect(cues).toBe(59);
+    expect(cues).toBe(67);
   }
   await demo(page).getByRole("button", { name: "No subtitles" }).click();
   expect((await state(page)).showing).toEqual([]);
@@ -70,3 +70,15 @@ for (const [width, height] of [[1920, 1080], [1280, 720], [390, 780]] as const) 
     expect(picture.y + picture.height).toBeLessThanOrEqual(close.y + 1);
   });
 }
+
+test("on a phone, long subtitles get the whole width instead of being cut off", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.goto("/#pick");
+  await page.waitForSelector("[data-arrived]");
+  await page.getByRole("button", { name: "Watch demo" }).click();
+  await expect.poll(async () => (await state(page)).cues).toBe(67);
+  const narrow = await demo(page).locator("video").evaluate((v: HTMLVideoElement) =>
+    [...(v.textTracks[0]!.cues as unknown as VTTCue[])].filter((c) => c.size < 100).map((c) => c.text.length / c.size));
+  expect(narrow.length).toBeGreaterThan(0);
+  expect(Math.max(...narrow)).toBeLessThanOrEqual(0.8);
+});
